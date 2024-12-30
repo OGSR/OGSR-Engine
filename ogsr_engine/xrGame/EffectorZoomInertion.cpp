@@ -96,6 +96,9 @@ void CEffectorZoomInertion::SetParams(float disp)
 
 void CEffectorZoomInertion::CalcNextPoint()
 {
+    if (external_zoom_osc)
+        return;
+
     //	m_fEpsilon = 2*m_fFloatSpeed;
 
     float half_disp_radius = m_fDispRadius / 2.f;
