@@ -233,13 +233,11 @@ DetailSlot& CDetailManager::QueryDB(int sx, int sz)
         const u32 linear_id = db_z * dtH.size_x + db_x;
         return dtSlots[linear_id];
     }
-    else
-    {
-        // Empty slot
-        DS_empty.w_id(0, DetailSlot::ID_Empty);
-        DS_empty.w_id(1, DetailSlot::ID_Empty);
-        DS_empty.w_id(2, DetailSlot::ID_Empty);
-        DS_empty.w_id(3, DetailSlot::ID_Empty);
-        return DS_empty;
-    }
+
+    // Empty slot
+    DS_empty.w_id(0, DetailSlot::ID_Empty);
+    DS_empty.w_id(1, DetailSlot::ID_Empty);
+    DS_empty.w_id(2, DetailSlot::ID_Empty);
+    DS_empty.w_id(3, DetailSlot::ID_Empty);
+    return DS_empty;
 }

@@ -11,8 +11,9 @@ public:
     ID3DVertexBuffer* DetailVb{};
     ID3DIndexBuffer* DetailIb{};
 
-    void Load(IReader* S);
     void Optimize() const;
+
+    void Load(IReader* S, LPCSTR texture = nullptr);
     virtual void Unload();
 
     virtual void transfer(Fmatrix& mXform, fvfVertexOut* vDest, u32 C, u16* iDest, u32 iOffset);

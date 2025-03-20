@@ -110,15 +110,91 @@ void CDetailManager::Load()
 
     // Models
     IReader* m_fs = dtFS->open_chunk(1);
+
     objects.reserve(m_count);
-    for (u32 m_id = 0; m_id < m_count; m_id++)
+    for (u32 m_id{}; m_id < m_count; m_id++)
     {
-        CDetail& dt = objects.emplace_back();
         IReader* S = m_fs->open_chunk(m_id);
+        R_ASSERT(S);
+
+        auto& dt = objects.emplace_back();
         dt.Load(S);
+
+        Msg("- [%s] Loaded detail model [%u]: [%u] verts, [%u] inds", __FUNCTION__, m_id, dt.number_vertices, dt.number_indices);
         S->close();
     }
     m_fs->close();
+    Msg("- [%s] Loaded [%u] details models", __FUNCTION__, m_count);
+
+    // Models override
+    {
+        string_path ltx_file; 
+        if (FS.exist(ltx_file, fsgame::level, fsgame::level_files::level_details_ltx))
+        {
+            CInifile ltx_config{ltx_file};
+
+            for (const auto& level_details : ltx_config.sections_ordered() | std::views::keys)
+            {
+                LPCSTR texture = ltx_config.r_string(level_details.c_str(), "texture");
+
+                Msg("~ [%s] Applying details model override from file [%s], texture: [%s]...", __FUNCTION__, level_details.c_str(), texture);
+
+                string_path fn_override;
+                FS.update_path(fn_override, fsgame::level, level_details.c_str());
+                IReader* dtFS_override = FS.r_open(fn_override);
+
+                R_ASSERT(dtFS_override);
+
+                DetailHeader dtH_override;
+
+                // Header
+                dtFS_override->r_chunk_safe(0, &dtH_override, sizeof(dtH_override));
+                R_ASSERT(dtH_override.version == DETAIL_VERSION);
+
+                Msg("- [%s] Found [%u] details models in [%s]", __FUNCTION__, dtH_override.object_count, level_details.c_str());
+
+                IReader* m_fs_override = dtFS_override->open_chunk(1);
+
+                auto override_model_instance = [&](u32 to_replace, u32 from_id) {
+                    IReader* S = m_fs_override->open_chunk(from_id);
+                    R_ASSERT(S);
+
+                    auto& dt = objects.at(to_replace);
+                    dt.Unload();
+                    dt.Load(S, texture);
+
+                    Msg("~ [%s] Replaced detail model [%u] to [%u]: [%u] verts, [%u] inds", __FUNCTION__, to_replace, from_id, dt.number_vertices, dt.number_indices);
+                    S->close();
+                };
+
+                u32 cnt{};
+
+                for (u32 to_replace{}; to_replace < m_count; to_replace++)
+                {
+                    string32 section;
+                    sprintf_s(section, "%u", to_replace);
+
+                    if (ltx_config.line_exist(level_details.c_str(), section))
+                    {
+                        const u32 from_id = ltx_config.r_u32(level_details.c_str(), section);
+                        if (from_id < dtH_override.object_count)
+                        {
+                            override_model_instance(to_replace, from_id);
+                            cnt++;
+                        }
+                        else
+                            Msg("!![%s] from_id[%u] must be less then dtH_override.object_count[%u]!", __FUNCTION__, from_id, dtH_override.object_count);
+                    }
+                }
+
+                m_fs_override->close();
+
+                FS.r_close(dtFS_override);
+
+                Msg("~ [%s] Added [%u] details model from file [%s]!", __FUNCTION__, cnt, level_details.c_str());
+            }            
+        }
+    }
 
     // Get pointer to database (slots)
     IReader* m_slots = dtFS->open_chunk(2);

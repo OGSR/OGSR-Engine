@@ -133,13 +133,13 @@ void CDetail::LoadGeom()
     }
 }
 
-void CDetail::Load(IReader* S)
+void CDetail::Load(IReader* S, LPCSTR texture)
 {
     // Shader
     string256 fnT, fnS;
     S->r_stringZ(fnS, sizeof(fnS));
     S->r_stringZ(fnT, sizeof(fnT));
-    shader.create(fnS, fnT);
+    shader.create(fnS, texture && texture[0] ? texture : fnT);
 
     // Params
     m_Flags.assign(S->r_u32());

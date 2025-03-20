@@ -555,6 +555,20 @@ public:
 };
 #endif //	DEBUG
 
+class CCC_Details_Reload : public IConsole_Command
+{
+public:
+    CCC_Details_Reload(const char* N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(const char* args) override
+    {
+        RImplementation.Details->Unload();
+        xr_delete(RImplementation.Details);
+
+        RImplementation.Details = xr_new<CDetailManager>();
+        RImplementation.Details->Load();
+    }
+};
+
 class CCC_PART_Export : public IConsole_Command
 {
 public:
@@ -902,6 +916,8 @@ void xrRender_initconsole()
 #ifdef DEBUG
     CMD1(CCC_Fog_Reload, "r3_fog_reload");
 #endif //	DEBUG
+
+    CMD1(CCC_Details_Reload, "r_reload_details");
 
     CMD3(CCC_Mask64, "r3_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
     CMD4(CCC_Float, "r3_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);

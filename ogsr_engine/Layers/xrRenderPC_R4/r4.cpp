@@ -179,7 +179,7 @@ void CRender::reset_begin()
     reset_frame = Device.dwFrame;
 
     // AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && dm_current_size != dm_size)
+    if (b_loaded)
     {
         Details->Unload();
         xr_delete(Details);
@@ -195,7 +195,7 @@ void CRender::reset_end()
     Target = xr_new<CRenderTarget>();
 
     // AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && dm_current_size != dm_size)
+    if (b_loaded)
     {
         Details = xr_new<CDetailManager>();
         Details->Load();
