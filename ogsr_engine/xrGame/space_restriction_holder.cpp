@@ -110,6 +110,15 @@ SpaceRestrictionHolder::CBaseRestrictionPtr CSpaceRestrictionHolder::restriction
 
 void CSpaceRestrictionHolder::register_restrictor(CSpaceRestrictor* space_restrictor, const RestrictionSpace::ERestrictorTypes& restrictor_type)
 {
+    CSpaceRestrictionShape* shape = xr_new<CSpaceRestrictionShape>(space_restrictor, restrictor_type != RestrictionSpace::eDefaultRestrictorTypeNone);
+    if (shape->border().empty())
+    {
+        Msg("* [%s]: change restrictor_type of %s to eRestrictorTypeNone because border().empty()", __FUNCTION__, space_restrictor->cName().c_str());
+        space_restrictor->change_restrictor_type(RestrictionSpace::eRestrictorTypeNone);
+        xr_delete(shape);
+        return;
+    }
+
     string4096 m_temp_string;
     shared_str space_restrictors = space_restrictor->cName();
     if (restrictor_type != RestrictionSpace::eDefaultRestrictorTypeNone)
@@ -134,14 +143,6 @@ void CSpaceRestrictionHolder::register_restrictor(CSpaceRestrictor* space_restri
             on_default_restrictions_changed();
     }
 
-    CSpaceRestrictionShape* shape = xr_new<CSpaceRestrictionShape>(space_restrictor, restrictor_type != RestrictionSpace::eDefaultRestrictorTypeNone);
-    if (shape->border().empty())
-    {
-        Msg("* [%s]: change restrictor_type of %s to eRestrictorTypeNone because border().empty()", __FUNCTION__, space_restrictor->cName().c_str());
-        space_restrictor->change_restrictor_type(RestrictionSpace::eRestrictorTypeNone);
-        xr_delete(shape);
-        return;
-    }
     RESTRICTIONS::iterator I = m_restrictions.find(space_restrictors);
     if (I == m_restrictions.end())
     {
