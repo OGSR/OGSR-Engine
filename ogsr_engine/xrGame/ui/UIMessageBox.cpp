@@ -10,6 +10,8 @@ CUIMessageBox::CUIMessageBox()
     m_UIButtonYesOk = NULL;
     m_UIButtonNo = NULL;
     m_UIButtonCancel = NULL;
+
+    m_UIStaticBoxBG = NULL;
     m_UIStaticPicture = NULL;
     m_UIStaticText = NULL;
 
@@ -31,8 +33,11 @@ void CUIMessageBox::Clear()
     xr_delete(m_UIButtonYesOk);
     xr_delete(m_UIButtonNo);
     xr_delete(m_UIButtonCancel);
+
+    xr_delete(m_UIStaticBoxBG);
     xr_delete(m_UIStaticPicture);
     xr_delete(m_UIStaticText);
+
     xr_delete(m_UIEditPass);
     xr_delete(m_UIEditUserPass);
     xr_delete(m_UIEditHost);
@@ -53,6 +58,14 @@ void CUIMessageBox::Init(LPCSTR box_template)
     CUIXmlInit xml_init;
 
     string512 str;
+
+    strconcat(sizeof(str), str, box_template, ":bg");
+    if (uiXml.NavigateToNode(str, 0))
+    {
+        m_UIStaticBoxBG = xr_new<CUIStatic>();
+        AttachChild(m_UIStaticBoxBG);
+        xml_init.InitStatic(uiXml, str, 0, m_UIStaticBoxBG);
+    }
 
     strconcat(sizeof(str), str, box_template, ":picture");
     m_UIStaticPicture = xr_new<CUIStatic>();

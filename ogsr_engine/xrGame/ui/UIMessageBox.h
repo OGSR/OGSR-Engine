@@ -47,6 +47,7 @@ protected:
     CUI3tButton* m_UIButtonNo;
     CUI3tButton* m_UIButtonCancel;
 
+    CUIStatic* m_UIStaticBoxBG;
     CUIStatic* m_UIStaticPicture;
     CUIStatic* m_UIStaticText;
     CUIStatic* m_UIStaticHost;
