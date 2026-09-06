@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xr_fixed_map.h"
+#include "FLOD.h"
 
 class dxRender_Visual;
 
@@ -127,6 +128,17 @@ struct _LodItem
 {
     float ssa;
     dxRender_Visual* pVisual;
+
+    // render data for current frame
+    u32 uA; // alpha
+    u32 uF; // factor
+
+    FLOD::_face* FA;
+    FLOD::_face* FB;
+
+    Fvector shift;
+
+    ShaderElement* E{}; // impostor element (shader->E[4]), the sort and batch key
 };
 
 } // namespace R_dsgraph

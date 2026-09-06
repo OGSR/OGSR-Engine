@@ -200,6 +200,7 @@ Flags64 ps_r2_ls_flags = {
     | R2FLAG_SMAP_2SIDE
     | R2FLAGEXT_USE_ACES
     | R2FLAGEXT_LENS_FLARE
+    | R2FLAG_EXP_MT_LODS
 };
 
 BOOL ps_no_scale_on_fade = 0; // Alundaio
@@ -792,6 +793,7 @@ void xrRender_initconsole()
 
     CMD3(CCC_Mask64, "r2_disable_static_normal", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_NORMAL);
     CMD3(CCC_Mask64, "r2_disable_static_lod", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_LOD);
+    CMD3(CCC_Mask64, "r2_disable_static_lod_textures", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_LOD_TEXTURES);
     CMD3(CCC_Mask64, "r2_disable_static_progressive", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_PROGRESSIVE);
     CMD3(CCC_Mask64, "r2_disable_static_tree", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_TREE);
     CMD3(CCC_Mask64, "r2_disable_static_tree_progressive", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_TREE_PROGRESSIVE);
@@ -871,6 +873,7 @@ void xrRender_initconsole()
     CMD3(CCC_Mask64, "r_mt_particles", &ps_r2_ls_flags, R2FLAG_EXP_MT_PARTICLES);
     CMD3(CCC_Mask64, "r_mt_lights", &ps_r2_ls_flags, R2FLAG_EXP_MT_LIGHTS);
     CMD3(CCC_Mask64, "r_mt_bones", &ps_r2_ls_flags, R2FLAG_EXP_MT_BONES);
+    CMD3(CCC_Mask64, "r_mt_lods", &ps_r2_ls_flags, R2FLAG_EXP_MT_LODS);
 
     CMD3(CCC_Mask64, "r2_volumetric_lights", &ps_r2_ls_flags, R2FLAG_VOLUMETRIC_LIGHTS);
 
