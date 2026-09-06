@@ -14,8 +14,7 @@ CBackend::CBackend()
 
 constexpr class IndexBufferGen
 {
-    static constexpr size_t dwTriCount{4 * 1024};
-    static constexpr size_t dwIdxCount{dwTriCount * 2 * 3};
+    static constexpr size_t dwIdxCount{CRender::QuadIB_quads_max * 2 * 3};
 
     size_t ICnt{};
     u16 Cnt{};
@@ -25,7 +24,7 @@ public:
 
     consteval IndexBufferGen()
     {
-        for (size_t i{}; i < dwTriCount; i++)
+        for (size_t i{}; i < CRender::QuadIB_quads_max; i++)
         {
             Indices[ICnt++] = Cnt;
             Indices[ICnt++] = Cnt + 1;

@@ -21,12 +21,14 @@ void render_main::calculate_static()
 {
     static_calc_frame = Device.dwFrame;
 
-    static_waiter = TTAPI->submit([] {
+    static_waiter = TTAPI->submit([this] {
         ZoneScoped;
 
         RImplementation.HOM.DispatchRender();
 
         auto& dsgraph_main = RImplementation.get_imm_context();
+        dsgraph_main.lstLODs.clear(); // left over if the last frame did not render (r_dsgraph_render_lods clears it)
+        dsgraph_main.lods_prepared = false;
 
         Device.Statistic->RenderCALC.Begin();
         dsgraph_main.r_pmask(true, true, true); // enable priority "0,1",+ capture wmarks
@@ -36,6 +38,12 @@ void render_main::calculate_static()
         dsgraph_main.marker++;
 
         RImplementation.main_pass_static(dsgraph_main);
+
+        wait_lods();
+
+        // The impostors are only drawn after the G-buffer part 0: prepare them in their own task, so the main thread does not wait for it in
+        // wait_static. Read by the main thread only after wait_static (this task has set it by then) and wait_lods.
+        lods_task = TTAPI->submit([] { RImplementation.get_imm_context().r_dsgraph_prepare_lods(); });
     });
 }
 
@@ -78,11 +86,19 @@ void render_main::wait_dynamic() const
         dynamic_waiter.wait();
 }
 
+void render_main::wait_lods() const
+{
+    if (lods_task.valid())
+        lods_task.wait();
+}
+
 void render_main::sync() const
 {
     // just to be safe
 
     wait_static();
+
+    //wait_lods(); // after wait_static: started by the static task
 
     wait_dynamic();
 }

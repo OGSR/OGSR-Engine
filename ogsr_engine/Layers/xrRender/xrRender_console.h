@@ -195,7 +195,7 @@ enum : u64
     R2FLAGEXT_DISABLE_HOM = 1ull << 11,
     R2FLAGEXT_RAIN_DROPS = 1ull << 12,
     R2FLAGEXT_RAIN_DROPS_CONTROL = 1ull << 13,
-    // = 1ull << 14,
+    R2FLAGEXT_DISABLE_STATIC_LOD_TEXTURES = 1ull << 14,
     // = 1ull << 15,
     R2FLAG_DBG_TAA_JITTER_ENABLE = 1 << 16,
     R2FLAG_EXP_MT_RAIN_DRAW = 1 << 17,
@@ -257,6 +257,7 @@ enum : u64
     R2FLAGEXT_SMAP_LOW_LOD = 1ull << 59,
     R2FLAGEXT_SHADER_CACHE = 1ull << 60,
     R2FLAGEXT_DISABLE_PARTICLES_COLLISION = 1ull << 61,
+    R2FLAG_EXP_MT_LODS = 1ull << 62,
 };
 
 extern void xrRender_initconsole();

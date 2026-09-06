@@ -796,7 +796,7 @@ void R_dsgraph_structure::reset()
     val_feedback = nullptr;
 
     lstLODs.clear();
-    lstLODgroups.clear();
+    lods_prepared = false;
     lstRenderables.clear();
 
     for (int i = 0; i < SHADER_PASSES_MAX; ++i)

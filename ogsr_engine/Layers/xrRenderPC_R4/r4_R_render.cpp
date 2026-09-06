@@ -399,7 +399,10 @@ void CRender::Render()
 
         // level
         Target->phase_scene_begin(cmd_list);
+
+        r_main.wait_lods();
         dsgraph.r_dsgraph_render_lods();
+
         if (Details)
             Details->Render(cmd_list);
 
@@ -546,9 +549,6 @@ void CRender::render_forward()
     //******* Main render - second order geometry (the one, that doesn't support deffering)
     //.todo: should be done inside "combine" with estimation of of luminance, tone-mapping, etc.
     {
-        //	Igor: we don't want to render old lods on next frame.
-        dsgraph.lstLODs.clear();
-
         auto& Env = g_pGamePersistent->Environment();
         Env.RenderLast(cmd_list); // rain/thunder-bolts
 

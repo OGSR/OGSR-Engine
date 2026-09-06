@@ -1,5 +1,4 @@
 #include "common.h"
-#include "sload.h"
 
 struct vf
 {
@@ -9,27 +8,33 @@ struct vf
     float4 hpos_curr : TEXCOORD3;
     float4 hpos_old : TEXCOORD4;
     float4 af : COLOR1; // alpha&factor
+    float3 b0_i : TEXCOORD5; // facet 0 bake basis in view space (lod.vs.hlsl, facet_basis)
+    float3 b0_j : TEXCOORD6;
+    float3 b0_k : TEXCOORD7;
+    float3 b1_i : TEXCOORD8; // facet 1 bake basis
+    float3 b1_j : TEXCOORD9;
+    float3 b1_k : TEXCOORD10;
     float4 hpos : SV_Position;
 };
 
-void sample_Textures(inout float4 D, inout float4 H, float2 tc1, float2 tc0, float4 af, float2 pixeloffset)
+void sample_Textures(inout float4 D, inout float4 H, vf I)
 {
-    float2 ddx_tc0 = ddx(tc0);
-    float2 ddy_tc0 = ddy(tc0);
-    float2 ddx_tc1 = ddx(tc1);
-    float2 ddy_tc1 = ddy(tc1);
+    float4 D1 = s_base.Sample(smp_base, I.tc1);
+    float4 D0 = s_base.Sample(smp_base, I.tc0);
+    float4 H1 = s_hemi.Sample(smp_base, I.tc1);
+    float4 H0 = s_hemi.Sample(smp_base, I.tc0);
 
-    float4 D1 = s_base.Sample(smp_base, tc1 + pixeloffset.x * ddx_tc1 + pixeloffset.y * ddy_tc1);
-    float4 D0 = s_base.Sample(smp_base, tc0 + pixeloffset.x * ddx_tc0 + pixeloffset.y * ddy_tc0);
-    float4 H0 = s_hemi.Sample(smp_linear, tc0 + pixeloffset.x * ddx_tc0 + pixeloffset.y * ddy_tc0);
-    H0.xyz = H0.rgb * 2 - 1; // expand
-    float4 H1 = s_hemi.Sample(smp_linear, tc1 + pixeloffset.x * ddx_tc1 + pixeloffset.y * ddy_tc1);
-    H1.xyz = H1.rgb * 2 - 1; // expand
+    H0.xyz = H0.rgb * 2.0f - 1.0f; // expand
+    H1.xyz = H1.rgb * 2.0f - 1.0f; // expand
 
-    D = lerp(D0, D1, af.w);
-    D.w *= af.z; // multiply alpha
-    H = lerp(H0, H1, af.w);
-    H.w *= af.x; // multiply hemi
+    // bake camera space of each facet -> view space, then cross-fade
+    H0.xyz = H0.x * I.b0_i + H0.y * I.b0_j + H0.z * I.b0_k;
+    H1.xyz = H1.x * I.b1_i + H1.y * I.b1_j + H1.z * I.b1_k;
+
+    D = lerp(D0, D1, I.af.w);
+    D.w *= I.af.z; // multiply alpha
+    H = lerp(H0, H1, I.af.w);
+    H.w *= I.af.x; // multiply hemi
 }
 
 f_deffer main(vf I)
@@ -38,9 +43,9 @@ f_deffer main(vf I)
     float4 D;
     float4 H;
 
-    sample_Textures(D, H, I.tc1, I.tc0, I.af, float2(0, 0));
+    sample_Textures(D, H, I);
 
-    clip(D.w - (96.h / 255.h));
+    clip(D.w - (115.0f / 255.0f));
 
     float3 N = normalize(H.xyz);
 
