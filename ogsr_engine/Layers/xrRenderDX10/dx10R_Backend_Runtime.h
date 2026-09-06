@@ -67,17 +67,20 @@ IC void CBackend::set_ZB(ID3DDepthStencilView* ZB)
 
 IC void CBackend::ClearRT(ID3DRenderTargetView* rt, const Fcolor& color) const
 {
-    HW.get_context(context_id)->ClearRenderTargetView(rt, reinterpret_cast<const FLOAT*>(&color));
+    if (rt != nullptr)
+        HW.get_context(context_id)->ClearRenderTargetView(rt, reinterpret_cast<const FLOAT*>(&color));
 }
 
 IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH, depth, 0);
+    if (zb != nullptr)
+        HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH, depth, 0);
 }
 
 IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth, u8 stencil)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH | D3D_CLEAR_STENCIL, depth, stencil);
+    if (zb != nullptr)
+        HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH | D3D_CLEAR_STENCIL, depth, stencil);
 }
 
 ICF void CBackend::set_Format(SDeclaration* _decl)
@@ -737,11 +740,15 @@ IC void CBackend::set_Constants(R_constant_table* C)
 
 ICF void CBackend::ApplyRTandZB()
 {
-    if (m_bChangedRTorZB)
-    {
-        m_bChangedRTorZB = false;
-        HW.get_context(context_id)->OMSetRenderTargets(std::size(pRT), pRT, pZB);
-    }
+    if (!m_bChangedRTorZB)
+        return;
+
+    auto sz = std::size(pRT);
+    while (sz > 0 && pRT[sz - 1] == nullptr)
+        --sz;
+
+    HW.get_context(context_id)->OMSetRenderTargets(sz, pRT, pZB);
+    m_bChangedRTorZB = false;
 }
 
 IC void CBackend::get_ConstantDirect(const shared_str& n, u32 DataSize, void** pVData, void** pGData, void** pPData, bool assert)

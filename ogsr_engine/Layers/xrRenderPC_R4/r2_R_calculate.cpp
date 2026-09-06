@@ -553,5 +553,6 @@ void CRender::update_sector(xrXRC& Sectors_xrc, ISpatial* S) const
         const auto& entity_pos = S->spatial_sector_point();
         const auto sector_id = detect_sector(Sectors_xrc, entity_pos);
         S->spatial_updatesector(sector_id);
+        S->spatial.last_sector_check_pos = entity_pos;
     }
 }

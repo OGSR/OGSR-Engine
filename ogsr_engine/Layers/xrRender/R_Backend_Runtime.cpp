@@ -20,7 +20,7 @@ void CBackend::OnFrameBegin()
     //	DX9 sets base rt nd base zb by default
     RImplementation.rmNormal(*this);
     set_RT(RImplementation.Target->get_base_rt());
-    set_ZB(RImplementation.Target->rt_Base_Depth->pZRT[context_id]);
+    set_ZB(nullptr);
     set_Stencil(FALSE);
 
     set_CullMode(CULL_CW); // ???

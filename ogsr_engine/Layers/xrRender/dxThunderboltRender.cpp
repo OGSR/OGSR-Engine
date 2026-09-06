@@ -69,7 +69,7 @@ void dxThunderboltRender::Render(CBackend& cmd_list, CEffect_Thunderbolt& owner)
     }
     // center
     {
-        const u32 c_val = iFloor(owner.current->m_GradientTop->fOpacity * owner.lightning_phase * 255.f);
+        const u32 c_val = iFloor(owner.current->m_GradientCenter->fOpacity * owner.lightning_phase * 255.f);
         const u32 c = color_rgba(c_val, c_val, c_val, c_val);
         vecSx.mul(Device.vCameraRight, owner.current->m_GradientCenter->fRadius.x * owner.lightning_size);
         vecSy.mul(Device.vCameraTop, -owner.current->m_GradientCenter->fRadius.y * owner.lightning_size);

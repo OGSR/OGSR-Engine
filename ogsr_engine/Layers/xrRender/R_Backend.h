@@ -579,6 +579,9 @@ public:
         _RELEASE(pCommandList);
     }
 
+    
+    IC void set_CS_Samplers(const xr_vector<u32>& samplers) const { SSManager.CSApplySamplers(context_id, samplers, true); }
+
     //ICF void Compute(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ);
 
     void gpu_mark_begin(const wchar_t* name);

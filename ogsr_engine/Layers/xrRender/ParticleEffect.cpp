@@ -534,16 +534,14 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool)
     {
         if (m_Def && m_Def->m_Flags.is(CPEDef::dfSprite))
         {
-            u32 dwOffset, dwCount;
+            u32 dwOffset, dwCount{p_cnt * 4};
 
-            FVF::LIT* pv_start = (FVF::LIT*)RImplementation.Vertex.Lock(p_cnt * 4 * 4, geom->vb_stride, dwOffset);
+            FVF::LIT* pv_start = (FVF::LIT*)RImplementation.Vertex.Lock(dwCount, geom->vb_stride, dwOffset);
 
             ParticleRenderStream(*this, particles, pv_start, 0, p_cnt);
 
-            dwCount = p_cnt << 2;
-
             RImplementation.Vertex.Unlock(dwCount, geom->vb_stride);
-            if (dwCount)
+
             {
                 const CHUDTransformHelper initializer(cmd_list, false);
 

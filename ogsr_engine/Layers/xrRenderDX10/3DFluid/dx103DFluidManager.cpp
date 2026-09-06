@@ -667,6 +667,8 @@ void dx103DFluidManager::UpdateObstacles(CBackend& cmd_list, const dx103DFluidDa
     //	Reset to avoid confusion.
     cmd_list.set_RT(nullptr, 0);
     cmd_list.set_RT(nullptr, 1);
+    cmd_list.set_RT(nullptr, 2);
+    cmd_list.set_RT(nullptr, 3);
 }
 
 //	Allow real-time config reload

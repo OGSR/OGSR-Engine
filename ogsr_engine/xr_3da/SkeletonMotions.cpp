@@ -90,7 +90,7 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
             {
                 MP->r_stringZ(buf, sizeof(buf));
                 u16 m_idx = u16(MP->r_u32());
-                *b_it = find_bone_id(bones, buf);
+                *b_it = find_bone_id(bones, _strlwr(buf));
                 ASSERT_FMT_DBG(*b_it != BI_NONE, "!![%s][%s] Can't find bone: [%s]", __FUNCTION__, N, buf);
                 if (bRes)
                     rm_bones[m_idx] = u16(*b_it);
