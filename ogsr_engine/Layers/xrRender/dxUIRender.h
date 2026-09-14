@@ -11,7 +11,6 @@ public:
     virtual void DestroyUIGeom();
 
     virtual void SetShader(IUIShader& shader);
-    virtual void SetAlphaRef(int aref);
 
     virtual void SetScissor(Irect* rect = nullptr);
     virtual void GetActiveTextureResolution(Fvector2& res);

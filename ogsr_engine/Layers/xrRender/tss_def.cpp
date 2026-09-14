@@ -1,14 +1,6 @@
 #include "stdafx.h"
 
-
 #include "tss_def.h"
-
-IDirect3DStateBlock9* SimulatorStates::record()
-{
-//	TODO: DX10: Implement equivalent for SimulatorStates::record for DX10
-    // VERIFY(!"SimulatorStates::record not implemented!");
-    return nullptr;
-}
 
 void SimulatorStates::set_RS(u32 a, u32 b)
 {
@@ -89,7 +81,6 @@ void SimulatorStates::UpdateState(dx10State& state) const
             switch (S.v1)
             {
             case D3DRS_STENCILREF: state.UpdateStencilRef(S.v2); break;
-            case D3DRS_ALPHAREF: state.UpdateAlphaRef(S.v2); break;
             }
         }
     }

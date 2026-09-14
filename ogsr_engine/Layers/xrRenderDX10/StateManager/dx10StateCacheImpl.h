@@ -47,23 +47,16 @@ IDeviceState* dx10StateCache<IDeviceState, StateDecs>::FindState(const StateDecs
         {
             StateDecs descCandidate;
             m_StateArray[i].m_pState->GetDesc(&descCandidate);
-            // if ( !memcmp(&descCandidate, &desc, sizeof(desc)) )
             if (descCandidate == desc)
-            // break;
-            //	TEST
             {
                 res = i;
                 break;
             }
-            // else
-            //{
-            //	VERIFY(0);
-            // }
         }
     }
 
     if (res != 0xffffffff)
         return m_StateArray[res].m_pState;
-    else
-        return nullptr;
+
+    return nullptr;
 }

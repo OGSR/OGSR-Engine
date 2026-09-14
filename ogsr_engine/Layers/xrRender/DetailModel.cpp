@@ -186,14 +186,16 @@ void CDetail::Load(IReader* S)
 void CDetail::Optimize() const
 {
     xr_vector<u16> vec_indices, vec_permute;
-    const int cache = HW.Caps.geometry.dwVertexCache;
+
+    // TODO: Find a way to detect cache size
+    constexpr int dwVertexCache = 24;
 
     // Stripify
     vec_indices.assign(indices, indices + number_indices);
     vec_permute.resize(number_vertices);
-    const int vt_old = xrSimulate(vec_indices, cache);
-    xrStripify(vec_indices, vec_permute, cache, 0);
-    const int vt_new = xrSimulate(vec_indices, cache);
+    const int vt_old = xrSimulate(vec_indices, dwVertexCache);
+    xrStripify(vec_indices, vec_permute, dwVertexCache, 0);
+    const int vt_new = xrSimulate(vec_indices, dwVertexCache);
     if (vt_new < vt_old)
     {
         //Msg("* DM: %d verts, %d indices, VT: %d/%d",number_vertices,number_indices,vt_old,vt_new);

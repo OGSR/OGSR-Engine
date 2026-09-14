@@ -89,9 +89,9 @@ public:
             C->R().SetRS(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
         return *this;
     }
-    adopt_compiler& _fog(bool _fog)
+    adopt_compiler& _fog(bool)
     {
-        C->PassSET_LightFog(FALSE, _fog);
+        // тут ничего не происходит
         return *this;
     }
     adopt_compiler& _ZB(bool _test, bool _write)
@@ -109,9 +109,9 @@ public:
         C->PassSET_ablend_mode(_blend, abSRC, abDST);
         return *this;
     }
-    adopt_compiler& _aref(bool _aref, u32 aref)
+    adopt_compiler& _aref(bool, u32)
     {
-        C->PassSET_ablend_aref(_aref, aref);
+        //тут ничего не происходит
         return *this;
     }
     adopt_compiler& _dx10texture(LPCSTR _resname, LPCSTR _texname)

@@ -158,9 +158,6 @@ void CHW::CreateDevice(HWND m_hWnd)
     //	Warning: Desc.Description is wide string
     Msg("* Selected GPU [vendor:%X]-[device:%X]: %S", Desc.VendorId, Desc.DeviceId, Desc.Description);
 
-    Caps.id_vendor = Desc.VendorId;
-    Caps.id_device = Desc.DeviceId;
-
     const bool UseDXDBG = !!strstr(Core.Params, "-dxdbg");
 
     UINT createDeviceFlags{};

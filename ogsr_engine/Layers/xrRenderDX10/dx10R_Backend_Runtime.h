@@ -452,17 +452,6 @@ IC void CBackend::set_ZFunc(u32 _func)
     // }
 }
 
-IC void CBackend::set_AlphaRef(u32 _value)
-{
-    //	TODO: DX10: Implement rasterizer state update to support alpha ref
-    VERIFY(!"Not implemented.");
-    // if (alpha_ref != _value)
-    //{
-    //	alpha_ref = _value;
-    //	CHK_DX(HW.pDevice->SetRenderState(D3DRS_ALPHAREF,_value));
-    // }
-}
-
 IC void CBackend::set_ColorWriteEnable(u32 _mask)
 {
     StateManager.SetColorWriteEnable(_mask);
@@ -540,8 +529,6 @@ IC void CBackend::set_Constants(R_constant_table* C)
     xforms.unmap();
     hemi.unmap();
     lod.unmap();
-
-    StateManager.UnmapConstants();
 
     if (nullptr == C)
         return;

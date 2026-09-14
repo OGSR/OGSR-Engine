@@ -116,7 +116,6 @@ const u32 TEX_jitter_count = 2; // Simp: реально в шейдерах ис
 
 const u32 BLOOM_size_X = 256;
 const u32 BLOOM_size_Y = 256;
-const u32 LUMINANCE_size = 16;
 
 // deffer
 #define SE_R2_NORMAL_HQ 0 // high quality/detail

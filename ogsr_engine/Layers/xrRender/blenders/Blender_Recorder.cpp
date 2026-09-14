@@ -186,24 +186,9 @@ void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
     RS.SetRS(D3DRS_DESTBLENDALPHA, bABlend ? abDST : D3DBLEND_ZERO);
 }
 
-void CBlender_Compile::PassSET_ablend_aref(BOOL bATest, u32 aRef)
-{
-    clamp(aRef, 0u, 255u);
-    RS.SetRS(D3DRS_ALPHATESTENABLE, BC(bATest));
-    if (bATest)
-        RS.SetRS(D3DRS_ALPHAREF, u32(aRef));
-}
-
-void CBlender_Compile::PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL bATest, u32 aRef)
+void CBlender_Compile::PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL, u32)
 {
     PassSET_ablend_mode(bABlend, abSRC, abDST);
-    PassSET_ablend_aref(bATest, aRef);
-}
-
-void CBlender_Compile::PassSET_LightFog(BOOL bLight, BOOL bFog)
-{
-    RS.SetRS(D3DRS_LIGHTING, BC(bLight));
-    RS.SetRS(D3DRS_FOGENABLE, BC(bFog));
 }
 
 void CBlender_Compile::StageBegin()

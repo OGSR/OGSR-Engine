@@ -4,7 +4,7 @@
 //#include "dx10RSManager.h"
 #include "dx10StateCache.h"
 
-dx10State::dx10State() : m_pRasterizerState(nullptr), m_pDepthStencilState(nullptr), m_pBlendState(nullptr), m_uiStencilRef(UINT(-1)), m_uiAlphaRef(0) {}
+dx10State::dx10State() : m_pRasterizerState(nullptr), m_pDepthStencilState(nullptr), m_pBlendState(nullptr), m_uiStencilRef(UINT(-1)) {}
 
 dx10State::~dx10State()
 {
@@ -49,7 +49,6 @@ HRESULT dx10State::Apply(CBackend& cmd_list) const
         cmd_list.StateManager.SetStencilRef(m_uiStencilRef);
     VERIFY(m_pBlendState);
     cmd_list.StateManager.SetBlendState(m_pBlendState);
-    cmd_list.StateManager.SetAlphaRef(m_uiAlphaRef);
 
     // HACK to get current phase
     auto& dsgraph = RImplementation.get_context(context_id);

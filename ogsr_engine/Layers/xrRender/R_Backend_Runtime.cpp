@@ -76,9 +76,7 @@ void CBackend::Invalidate()
         m_aComputeConstants[i] = nullptr;
     }
     StateManager.Reset();
-    //	Redundant call. Just no note that we need to unmap const
-    //	if we create dedicated class.
-    StateManager.UnmapConstants();
+
     SRVSManager.ResetDeviceState();
 
     for (u32 gs_it = 0; gs_it < CTexture::mtMaxGeometryShaderTextures;)

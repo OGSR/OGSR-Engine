@@ -210,8 +210,6 @@ void CLevel::IR_OnKeyboardPress(int key)
     case DIK_RETURN:
     case DIK_NUMPADENTER: bDebug = !bDebug; return;
 
-    case DIK_BACK: HW.Caps.SceneMode = (HW.Caps.SceneMode + 1) % 3; return;
-
     case DIK_F4: {
         if (pInput->iGetAsyncKeyState(DIK_LALT))
             break;

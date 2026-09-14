@@ -60,13 +60,6 @@ static class cl_lod : public R_constant_setup_cap
     virtual void setup(CBackend& cmd_list, R_constant* C) { cmd_list.lod.set_lod(C); }
 } binder_lod;
 
-static class cl_alpha_ref : public R_constant_setup_cap
-{
-    virtual void setup(CBackend& cmd_list, R_constant* C) { cmd_list.StateManager.BindAlphaRef(C); }
-} binder_alpha_ref;
-
-// -- set R_constant !!!
-
 static class cl_texgen final : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -945,7 +938,6 @@ void CBlender_Compile::SetMapping() const
 
     r_Constant("L_hotness", &binder_heatvision_hotness);
     r_Constant("triLOD", &binder_lod);
-    r_Constant("m_AlphaRef", &binder_alpha_ref);
 
     // hemi cube
     r_Constant("hemi_cube_pos_faces", &binder_hemi_cube_pos_faces);

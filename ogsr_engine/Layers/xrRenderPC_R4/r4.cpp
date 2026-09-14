@@ -708,12 +708,6 @@ HRESULT CRender::shader_compile(LPCSTR name, DWORD const* pSrcData, UINT SrcData
     // HW smap PCF
     appendShaderOption(1, "USE_HWSMAP_PCF", "1");
 
-    // Branching
-    appendShaderOption(HW.Caps.raster_major >= 3, "USE_BRANCHING", "1");
-
-    // Vertex texture fetch
-    appendShaderOption(HW.Caps.geometry.bVTF, "USE_VTF", "1");
-
     // Motion blur
     appendShaderOption(ps_r2_ls_flags_ext.test(R2FLAGEXT_MOTION_BLUR), "USE_MBLUR", "1");
 
@@ -1037,15 +1031,6 @@ void CRender::End()
 
             if (frameTime < targetFrameTime)
             {
-                // считаем сколько спать
-                const auto remainingTime = targetFrameTime - frameTime;
-                const auto sleepTime = remainingTime / 1000ll;
-
-                if (sleepTime > 2ll)
-                {
-                    Sleep(static_cast<DWORD>(sleepTime - 2ll)); // поспать на 2мс меньше, чтоб не переспать
-                }
-
                 // spinwait оставшееся время
                 const auto spinWaitEnd = now + std::chrono::microseconds(targetFrameTime - frameTime);
                 while (std::chrono::high_resolution_clock::now() < spinWaitEnd)

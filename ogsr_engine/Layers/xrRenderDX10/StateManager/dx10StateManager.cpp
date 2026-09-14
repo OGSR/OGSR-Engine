@@ -21,14 +21,11 @@ dx10StateManager::dx10StateManager(CBackend& cmd_list_in) : cmd_list(cmd_list_in
 //	Set all states to default
 void dx10StateManager::Reset()
 {
-    UnmapConstants();
-
     m_pRState = nullptr;
     m_pDepthStencilState = nullptr;
     m_pBlendState = nullptr;
 
     m_uiStencilRef = 0;
-    m_uiAlphaRef = 0;
 
     m_bRSNeedApply = true;
     m_bDSSNeedApply = true;
@@ -50,8 +47,6 @@ void dx10StateManager::Reset()
     m_bOverrideScissoringValue = FALSE;
     m_uiSampleMask = 0xffffffff;
 }
-
-void dx10StateManager::UnmapConstants() { m_cAlphaRef = nullptr; }
 
 void dx10StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
 {
@@ -99,23 +94,6 @@ void dx10StateManager::SetStencilRef(UINT uiStencilRef)
         m_uiStencilRef = uiStencilRef;
         m_bDSSNeedApply = true;
     }
-}
-
-void dx10StateManager::SetAlphaRef(UINT uiAlphaRef)
-{
-    if (m_uiAlphaRef != uiAlphaRef)
-    {
-        m_uiAlphaRef = uiAlphaRef;
-        if (m_cAlphaRef)
-            cmd_list.set_c(m_cAlphaRef, (float)m_uiAlphaRef / 255.0f);
-    }
-}
-
-void dx10StateManager::BindAlphaRef(R_constant* C)
-{
-    m_cAlphaRef = C;
-    if (m_cAlphaRef)
-        cmd_list.set_c(m_cAlphaRef, (float)m_uiAlphaRef / 255.0f);
 }
 
 void dx10StateManager::ValidateRDesc()

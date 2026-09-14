@@ -18,7 +18,6 @@ class CUIStaticItem : public IUISimpleTextureControl, public CUICustomItem
     int iTileY;
     float iRemX;
     float iRemY;
-    int alpha_ref;
 
 protected:
     typedef CUICustomItem inherited;
@@ -32,8 +31,6 @@ public:
 
     CUIStaticItem();
     virtual ~CUIStaticItem();
-
-    void SetAlphaRef(int val) { alpha_ref = val; };
 
     virtual void CreateShader(const char* tex, const char* sh = "hud\\default");
 

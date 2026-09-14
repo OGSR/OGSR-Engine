@@ -13,7 +13,6 @@ CUIStaticItem::CUIStaticItem()
     iTileY = 1;
     iRemX = 0.0f;
     iRemY = 0.0f;
-    alpha_ref = -1;
 #ifdef DEBUG
     dbg_tex_name = NULL;
 #endif
@@ -49,8 +48,6 @@ void CUIStaticItem::Render()
     VERIFY(g_bRendering);
 
     UIRender->SetShader(*hShader);
-    if (alpha_ref != -1)
-        UIRender->SetAlphaRef(alpha_ref);
 
     // convert&set pos
     Fvector2 bp;
@@ -86,9 +83,6 @@ void CUIStaticItem::Render()
     UIRender->FlushPrimitive();
 
     UI()->PopScissor();
-
-    if (alpha_ref != -1)
-        UIRender->SetAlphaRef(0);
 }
 
 void CUIStaticItem::Render(float angle)
@@ -96,8 +90,6 @@ void CUIStaticItem::Render(float angle)
     VERIFY(g_bRendering);
 
     UIRender->SetShader(*hShader);
-    if (alpha_ref != -1)
-        UIRender->SetAlphaRef(alpha_ref);
 
     // convert&set pos
     Fvector2 bp_ns;
@@ -110,7 +102,4 @@ void CUIStaticItem::Render(float angle)
 
     //.	UIRender->FlushTriFan();
     UIRender->FlushPrimitive();
-
-    if (alpha_ref != -1)
-        UIRender->SetAlphaRef(alpha_ref);
 }

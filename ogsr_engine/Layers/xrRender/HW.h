@@ -6,8 +6,6 @@
 
 #include <dxgi1_4.h>
 
-#include "hwcaps.h"
-
 #include "stats_manager.h"
 
 class CHW
@@ -38,8 +36,6 @@ public:
     IDXGIFactory1* m_pFactory = nullptr;
     IDXGIAdapter1* m_pAdapter = nullptr;
     IDXGISwapChain2* m_pSwapChain = nullptr;
-
-    CHWCaps Caps;
 
     DXGI_SWAP_CHAIN_DESC m_ChainDesc;
     D3D_FEATURE_LEVEL FeatureLevel;

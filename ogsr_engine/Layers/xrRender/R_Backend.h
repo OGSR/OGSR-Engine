@@ -279,7 +279,6 @@ public:
 
     IC void set_Z(u32 _enable);
     IC void set_ZFunc(u32 _func);
-    IC void set_AlphaRef(u32 _value);
     IC void set_ColorWriteEnable(u32 _mask = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA);
 
     IC void set_CullMode(u32 _mode);

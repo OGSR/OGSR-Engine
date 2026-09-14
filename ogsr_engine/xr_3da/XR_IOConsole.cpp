@@ -229,10 +229,7 @@ void CConsole::OnFrame()
 {
 	m_editor->on_frame();
 
-	if (Device.dwFrame % 10 == 0)
-	{
-		update_tips();
-	}
+    update_tips();
 }
 
 void CConsole::OutFont(LPCSTR text, float& pos_y)

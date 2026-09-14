@@ -19,7 +19,6 @@ public:
 
     //	DX10 specific
     void UpdateStencilRef(UINT Ref) { m_uiStencilRef = Ref; }
-    void UpdateAlphaRef(UINT Ref) { m_uiAlphaRef = Ref; }
 
     //	User restricted interface
 private:
@@ -42,8 +41,4 @@ private:
     tSamplerHArray m_DSSamplers;
 
     UINT m_uiStencilRef;
-    UINT m_uiAlphaRef;
-
-    //	Private data
-private:
 };

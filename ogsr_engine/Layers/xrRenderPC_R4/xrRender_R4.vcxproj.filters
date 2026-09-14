@@ -315,9 +315,6 @@
     <ClInclude Include="..\xrRender\HW.h">
       <Filter>Refactored\HW</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRender\HWCaps.h">
-      <Filter>Refactored\HW</Filter>
-    </ClInclude>
     <ClInclude Include="..\xrRenderDX10\dx10R_Backend_Runtime.h">
       <Filter>Refactored\Backend</Filter>
     </ClInclude>
@@ -871,9 +868,6 @@
       <Filter>Core_Target\ColorMap</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRenderDX10\dx10HW.cpp">
-      <Filter>Refactored\HW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\xrRender\HWCaps.cpp">
       <Filter>Refactored\HW</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\R_Backend.cpp">
