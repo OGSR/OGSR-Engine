@@ -438,6 +438,7 @@ struct v_tree
     float4 m1 : COLOR1;
     float4 m2 : COLOR2;
     float4 consts : COLOR3;
+    float4 ext : COLOR4; // x: top of the model above the instance origin, m (WIND_BY_HEIGHT, screenspace_wind.h tree_flex_v)
 };
 
 ////////////////////////////////////////////////////////////////

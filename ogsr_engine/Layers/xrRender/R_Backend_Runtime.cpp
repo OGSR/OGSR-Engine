@@ -87,6 +87,9 @@ void CBackend::Invalidate()
         textures_ds[ds_it++] = nullptr;
     for (u32 cs_it = 0; cs_it < CTexture::mtMaxComputeShaderTextures;)
         textures_cs[cs_it++] = nullptr;
+    std::fill(std::begin(cs_uavs), std::end(cs_uavs), nullptr);
+    cs_uav_count = 0;
+    cs_srv_count = 0;
     for (u32 ps_it = 0; ps_it < CTexture::mtMaxPixelShaderTextures;)
         textures_ps[ps_it++] = nullptr;
     for (u32 vs_it = 0; vs_it < CTexture::mtMaxVertexShaderTextures;)
@@ -350,6 +353,7 @@ void CBackend::apply_lmaterial()
 {
     ZoneScoped;
 
+    static const shared_str c_sbase{"s_base"};
     const R_constant* C = get_c(c_sbase)._get(); // get sampler
     if (!C)
         return;

@@ -133,6 +133,8 @@
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\thermal_utils.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\check_screenspace_PUDDLES.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\settings_screenspace_TERRAIN.h" />
+    <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_benders.h" />
+    <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_benders_map.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\dx11\tess.ds">
@@ -592,5 +594,12 @@
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_sun_cascade2.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_sun_cascade2.s" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\effects_moon.s" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_volumetric_sun.vs" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map.cs" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map_debug.ps" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map_debug.s" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_heatvision_pp.ps" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\temporal_resolve.ps" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\temporal_resolve.s" />
   </ItemGroup>
 </Project>

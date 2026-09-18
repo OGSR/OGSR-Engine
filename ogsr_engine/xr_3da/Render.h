@@ -354,34 +354,19 @@ public:
 
 ENGINE_API extern ShExports shader_exports;
 
-// Увеличивая или уменьшая максимальное кол-во здесь, обязательно нужно сделать тоже самое в вершинном шейдере в объявлении benders_pos. Там должно быть это значение умноженное на два.
-constexpr size_t GRASS_SHADER_DATA_COUNT = 16;
+// The most benders the bend map gets per frame: BM_MAX in benders_map.cs.hlsl, one per thread of its 8 x 8 groups (tile culling; at most 64)
+constexpr size_t GRASS_SHADER_DATA_COUNT = 64;
 
-struct GRASS_SHADER_DATA
+// The benders the bend map gets this frame (agent/render_PLAN_bend_map.md B1, B5): with strength, the nearest to the camera (the actor
+// always) up to ssfx_grass_interactive.y; filled by IGame_Persistent::GrassBendersFrame in CRender::Calculate
+struct GRASS_BENDERS_GPU
 {
-    size_t index{};
-    s8 anim[GRASS_SHADER_DATA_COUNT]{};
-    u16 id[GRASS_SHADER_DATA_COUNT]{};
-
-    Fvector4 pos[GRASS_SHADER_DATA_COUNT]{}; //x,y,z - pos, w - radius_curr
-    Fvector4 dir[GRASS_SHADER_DATA_COUNT]{}; // x,y,z - dir, w - str
-
-    float radius[GRASS_SHADER_DATA_COUNT]{};
-    float str_target[GRASS_SHADER_DATA_COUNT]{};
-    float time[GRASS_SHADER_DATA_COUNT]{};
-    float fade[GRASS_SHADER_DATA_COUNT]{};
-    float speed[GRASS_SHADER_DATA_COUNT]{};
+    u32 count{};
+    Fvector4 pos[GRASS_SHADER_DATA_COUNT]{}; // x,y,z - pos, w - radius (<= 0: the default)
+    Fvector4 dir[GRASS_SHADER_DATA_COUNT]{}; // x,y,z - dir (y < -1: no direction limit), w - strength
 };
 
-
-struct GRASS_SHADER_DATA_OLD
-{
-    Fvector4 pos[GRASS_SHADER_DATA_COUNT]{}; // x,y,z - pos, w - radius_curr
-    Fvector4 dir[GRASS_SHADER_DATA_COUNT]{}; // x,y,z - dir, w - str
-};
-
-ENGINE_API extern GRASS_SHADER_DATA grass_shader_data;
-ENGINE_API extern GRASS_SHADER_DATA_OLD grass_shader_data_old;
+ENGINE_API extern GRASS_BENDERS_GPU grass_benders_gpu;
 
 extern Fvector4 ps_ssfx_grass_interactive;
 extern Fvector4 ps_ssfx_int_grass_params_2;

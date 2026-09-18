@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "ftreevisual.h"
+#include <Utilities\FlexibleVertexFormat.h>
 
 constexpr D3DVERTEXELEMENT9 FTreeVisualDecl[]{{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
                                               {0, 12, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
@@ -11,6 +12,7 @@ constexpr D3DVERTEXELEMENT9 FTreeVisualDecl[]{{0, 0, D3DDECLTYPE_FLOAT3, D3DDECL
                                               {1, 16, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 1},
                                               {1, 32, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 2},
                                               {1, 48, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 3},
+                                              {1, 64, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 4},
                                               D3DDECL_END()};
 constexpr u32 FTreeVisualVertBufferSize{32};
 
@@ -66,7 +68,8 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
 
     rm_geom.create(FTreeVisualDecl, p_rm_Vertices, p_rm_Indices);
 
-    for(size_t it{5}; it <= 8; ++it)
+    constexpr size_t last_it = FVF::GetDeclLength(FTreeVisualDecl) - 1;
+    for (size_t it{5}; it <= last_it; ++it)
     {
         auto& dcl = rm_geom->dcl->dx10_dcl_code.at(it);
         dcl.InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;
@@ -104,6 +107,8 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
             xform._12, xform._22, xform._32, xform._42,
             xform._13, xform._23, xform._33, xform._43,
             FTreeVisual_scale, FTreeVisual_scale, c_scale.hemi, c_bias.hemi,
+            // x: top of the model above the instance origin, world metres (the header box is in world space)
+            vis.box.max.y - xform._42,
         };
     }
 }

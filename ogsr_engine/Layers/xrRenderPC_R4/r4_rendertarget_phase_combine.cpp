@@ -325,6 +325,8 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     u_setrt(cmd_list, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, nullptr);
     RImplementation.rmNormal(cmd_list);
 
+    phase_benders_map_debug(cmd_list);
+
 #ifdef DEBUG
     cmd_list.set_CullMode(CULL_CCW);
     static xr_vector<Fplane> saved_dbg_planes;

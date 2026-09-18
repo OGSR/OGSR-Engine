@@ -62,11 +62,11 @@ struct v_model_skinned_4 // 40 bytes
 float4 u_position(float4 v) { return float4(v.xyz, 1.f); } // -12..+12
 
 #ifndef SKIN_0
-cbuffer sbones
-{
-    float4 sbones_array[128 * 3];
-    float4 sbones_array_old[128 * 3];
-}
+
+// Two cbuffers: passes without motion vectors (shadow maps, distortion, glass, lplanes...) do not read the previous frame bones and then do not
+// bind (and upload) them. The engine uploads each only up to the highest bone the mesh uses (CSkeletonX::_Render), the rest is undefined
+cbuffer sbones { float4 sbones_array[128 * 3]; }
+cbuffer sbones_old { float4 sbones_array_old[128 * 3]; }
 
 float3 skinning_dir(float3 dir, float3 m0, float3 m1, float3 m2)
 {

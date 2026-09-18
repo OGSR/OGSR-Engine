@@ -130,18 +130,31 @@ IC void dx10ConstantBuffer::seta(R_constant* C, R_constant_load& L, const u32 e,
     }
 }
 
-IC void* dx10ConstantBuffer::AccessDirect(R_constant_load& L, const u32 DataSize) // this always mark buffer as dirty
+IC void* dx10ConstantBuffer::AccessDirect(const R_constant_load& L, const u32 DataSize) // this always mark buffer as dirty
 {
-    //	Check buffer size in client code: don't know if actual data will cross buffer boundaries.
-    CBUF_ASSERT(L.index < m_uiBufferSize);
+    //Check buffer size in client code: don't know if actual data will cross buffer boundaries.
+    R_ASSERT(static_cast<u32>(L.index) + DataSize <= m_uiBufferSize);
 
-    if (L.index + DataSize <= m_uiBufferSize)
+    m_bChanged = true;
+
+    BYTE* res = reinterpret_cast<BYTE*>(m_pBufferData) + L.index;
+    return res;
+}
+
+IC void dx10ConstantBuffer::SetDirect(const R_constant_load& L, const void* data, const u32 DataSize)
+{
+    R_ASSERT(static_cast<u32>(L.index) + DataSize <= m_uiBufferSize);
+
+    void* dst = static_cast<BYTE*>(m_pBufferData) + L.index;
+    if (m_bChanged || memcmp(dst, data, DataSize))
     {
+        CopyMemory(dst, data, DataSize);
         m_bChanged = true;
-
-        BYTE* res = reinterpret_cast<BYTE*>(m_pBufferData) + L.index;
-        return res;
     }
-    else
-        return nullptr;
+}
+
+IC void dx10ConstantBuffer::LimitUpload(const u32 size)
+{
+    VERIFY(size <= m_uiBufferSize);
+    m_uiUploadLimit = size;
 }

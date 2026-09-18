@@ -75,6 +75,8 @@
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\pbr_cubemap_check.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\pbr_settings.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\reflections.h" />
+    <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_benders.h" />
+    <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_benders_map.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_common.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_common_noise.h" />
     <ClInclude Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\screenspace_common_ripples.h" />
@@ -148,8 +150,12 @@
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_volumetric.vs" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_volumetric_sun.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_volumetric_sun.s" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\accum_volumetric_sun.vs" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\base_lplanes.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\base_lplanes.vs" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map.cs" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map_debug.ps" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\benders_map_debug.s" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\bloom_build.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\bloom_filter.s" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\bloom_luminance.s" />
@@ -466,6 +472,7 @@
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_gasmask_blur.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_gasmask_breath.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_heatvision.s" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_heatvision_pp.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_lut.s" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_nightvision.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\ogsr_nightvision.s" />
@@ -550,6 +557,8 @@
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\stub_notransform_t_ma.vs" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\stub_screen_space.vs" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\temporal_antialiasing.s" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\temporal_resolve.ps" />
+    <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\temporal_resolve.s" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\vert.ps" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\vert.vs" />
     <None Include="..\Resources_SoC_1.0006\gamedata\shaders\r3\water.ps" />

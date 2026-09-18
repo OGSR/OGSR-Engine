@@ -5,10 +5,6 @@
 
 cbuffer dynamic_inter_grass
 {
-    float4 benders_pos[32];
-    float4 benders_pos_old[32];
-    float4 benders_setup;
-
     uniform float m_taa_jitter_disable;
     uniform int grass_align;
 }
@@ -16,6 +12,8 @@ cbuffer dynamic_inter_grass
 #ifdef SSFX_WIND
 #include "screenspace_wind.h"
 #endif
+
+#include "screenspace_benders.h"
 
 v2p_bumped main(v_detail v)
 {
@@ -36,9 +34,9 @@ v2p_bumped main(v_detail v)
 
     float4 pos = float4(P.xyz, 1);
     float4 w_pos_previous = pos;
-#ifdef SSFX_WIND
     if (use_wave)
     {
+#ifdef SSFX_WIND
         wind_setup wset = ssfx_wind_setup();
         float3 wind_result = ssfx_wind_grass(P.xyz, H, wset);
         pos = float4(P.xyz + wind_result.xyz, 1);
@@ -46,70 +44,21 @@ v2p_bumped main(v_detail v)
         wind_setup wset_old = ssfx_wind_setup(true);
         float3 wind_result_old = ssfx_wind_grass(P.xyz, H, wset_old, true);
         w_pos_previous = float4(P.xyz + wind_result_old.xyz, 1);
-    }
 #endif
 
     // INTERACTIVE GRASS - SSS Update 15.4
     // https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders/
 #ifdef SSFX_INTER_GRASS
-    if (use_wave)
-    {
-        for (int b = 0; b < benders_setup.w; b++)
-        {
-            // Direction, Radius & Bending Strength, Distance and Height Limit
-            float3 dir = benders_pos[b + 16].xyz;
-            float3 rstr = float3(benders_pos[b].w, benders_pos[b + 16].ww);
-            bool non_dynamic = rstr.x <= 0 ? true : false;
-            float dist = distance(pos.xz, benders_pos[b].xz);
-            float height_limit = 1.0f - saturate(abs(pos.y - benders_pos[b].y) / (non_dynamic ? 2.0f : rstr.x));
-            height_limit *= H;
+        // The bend map (render_PLAN_bend_map.md B3, the per-vertex loop gone in B5): the push of all benders at once, limited by the blade height
+        const bender_push bp = bender_sample(pos.xyz, false);
+        pos.xz += bp.xz * 2.0f * bp.height * H;
+        pos.y -= bp.down * 0.6f * bp.height * H;
 
-            // Adjustments ( Fix Radius or Dynamic Radius )
-            rstr.x = non_dynamic ? benders_setup.x : rstr.x;
-            rstr.yz *= non_dynamic ? benders_setup.yz : 1.0f;
-
-            // Strength through distance and bending direction.
-            float bend = 1.0f - saturate(dist / (rstr.x + 0.001f));
-            float3 bend_dir = normalize(pos.xyz - benders_pos[b].xyz) * bend;
-            float3 dir_limit = dir.y >= -1 ? saturate(dot(bend_dir.xyz, dir.xyz) * 5.0f) : 1.0f; // Limit if nedeed
-
-            // Apply direction limit
-            bend_dir.xz *= dir_limit.xz;
-
-            // Apply vertex displacement
-            pos.xz += bend_dir.xz * 2.0f * rstr.yy * height_limit; // Horizontal
-            pos.y -= bend * 0.6f * rstr.z * height_limit * dir_limit.y; // Vertical
-        }
-
-        // for old frame
-        for (int b = 0; b < benders_setup.w; b++)
-        {
-            // Direction, Radius & Bending Strength, Distance and Height Limit
-            float3 dir = benders_pos_old[b + 16].xyz;
-            float3 rstr = float3(benders_pos_old[b].w, benders_pos_old[b + 16].ww);
-            bool non_dynamic = rstr.x <= 0 ? true : false;
-            float dist = distance(w_pos_previous.xz, benders_pos_old[b].xz);
-            float height_limit = 1.0f - saturate(abs(w_pos_previous.y - benders_pos_old[b].y) / (non_dynamic ? 2.0f : rstr.x));
-            height_limit *= H;
-
-            // Adjustments ( Fix Radius or Dynamic Radius )
-            rstr.x = non_dynamic ? benders_setup.x : rstr.x;
-            rstr.yz *= non_dynamic ? benders_setup.yz : 1.0f;
-
-            // Strength through distance and bending direction.
-            float bend = 1.0f - saturate(dist / (rstr.x + 0.001f));
-            float3 bend_dir = normalize(w_pos_previous.xyz - benders_pos_old[b].xyz) * bend;
-            float3 dir_limit = dir.y >= -1 ? saturate(dot(bend_dir.xyz, dir.xyz) * 5.0f) : 1.0f; // Limit if nedeed
-
-            // Apply direction limit
-            bend_dir.xz *= dir_limit.xz;
-
-            // Apply vertex displacement
-            w_pos_previous.xz += bend_dir.xz * 2.0f * rstr.yy * height_limit; // Horizontal
-            w_pos_previous.y -= bend * 0.6f * rstr.z * height_limit * dir_limit.y; // Vertical
-        }
-    }
+        const bender_push bp_old = bender_sample(w_pos_previous.xyz, true);
+        w_pos_previous.xz += bp_old.xz * 2.0f * bp_old.height * H;
+        w_pos_previous.y -= bp_old.down * 0.6f * bp_old.height * H;
 #endif
+    }
 
     // FLORA FIXES & IMPROVEMENTS - SSS Update 22
     // https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders/

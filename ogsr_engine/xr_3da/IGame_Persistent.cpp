@@ -237,26 +237,60 @@ void IGame_Persistent::ProcessParticlesCreate()
     }
 }
 
+// Interactive grass and bushes (benders, SSS 15.4; agent/render_PLAN_bend_map.md): a pool of benders, entry 0 the actor. Callers keep
+// the index of their walking bender (0: none) and check it with GrassBenderFind: explosions take an entry from a walking bender when
+// the pool is full. GrassBendersFrame packs the ones the bend map gets once per frame
+IGame_Persistent::GrassBender* IGame_Persistent::GrassBenderFind(const size_t idx, const u16 id)
+{
+    if (idx == 0 || idx >= std::size(m_grass_benders))
+        return nullptr;
+    GrassBender& b = m_grass_benders[idx];
+    return b.used && b.kind == GrassBender::kWalk && b.id == id ? &b : nullptr;
+}
+
+size_t IGame_Persistent::GrassBendersFree() const
+{
+    for (size_t idx = 1; idx < std::size(m_grass_benders); ++idx)
+        if (!m_grass_benders[idx].used)
+            return idx;
+    return 0;
+}
+
+void IGame_Persistent::GrassBendersSetActor(const Fvector* position)
+{
+    GrassBender& b = m_grass_benders[0];
+    if (!position)
+    {
+        b = {};
+        return;
+    }
+    b.used = true;
+    b.kind = GrassBender::kWalk;
+    b.pos = *position;
+    b.radius_cur = -1.f; // the default radius and strength
+    b.dir.set(0.f, -99.f, 0.f);
+    b.str = 1.f;
+}
+
 void IGame_Persistent::GrassBendersUpdate(const u16 id, size_t& data_idx, u32& data_frame, const Fvector& position, const float init_radius, const float init_str)
 {
     if (ps_ssfx_grass_interactive.y < 1.f) // Interactive grass disabled
         return;
+
+    ZoneScoped;
 
     if (Device.dwFrame < data_frame)
     {
         // Just update position if not NULL
         if (data_idx)
         {
-            // Explosions can take the mem spot, unassign and try to get a spot later.
-            if (grass_shader_data.id[data_idx] != id)
-            {
-                data_idx = 0;
-                data_frame = Device.dwFrame + Random.randI(10, 35);
-            }
+            if (GrassBender* b = GrassBenderFind(data_idx, id))
+                b->pos = position;
             else
             {
-                const float saved_radius = grass_shader_data.pos[data_idx].w;
-                grass_shader_data.pos[data_idx].set(position.x, position.y, position.z, saved_radius);
+                // An explosion took the entry: unassign and try to get one later
+                data_idx = 0;
+                data_frame = Device.dwFrame + Random.randI(10, 35);
             }
         }
 
@@ -268,65 +302,59 @@ void IGame_Persistent::GrassBendersUpdate(const u16 id, size_t& data_idx, u32& d
     // Check Distance
     if (position.distance_to_xz_sqr(Device.vCameraPosition) > ps_ssfx_grass_interactive.z)
     {
-        GrassBendersRemoveByIndex(data_idx);
+        // only its own entry: an explosion may have taken it since the last check (the old code reset whatever bender was there)
+        if (GrassBenderFind(data_idx, id))
+            GrassBendersRemoveByIndex(data_idx);
+        data_idx = 0;
         return;
     }
 
-    const CFrustum& view_frust = ::Render->ViewBase;
-    u32 mask = 0xff;
-    float rad = data_idx == 0 ? 1.f : std::max(1.f, grass_shader_data.pos[data_idx].w + 0.5f);
-
-    // In view frustum?
-    if (!view_frust.testSphere(position, rad, mask))
+    // No view frustum test: a bender just outside the view bends the grass and bushes in it and their shadows (render_PLAN_bend_map.md P5)
+    if (GrassBender* b = GrassBenderFind(data_idx, id))
     {
-        GrassBendersRemoveByIndex(data_idx);
-        return;
-    }
-
-    // Empty slot, let's use this
-    if (data_idx == 0)
-    {
-        const size_t idx = grass_shader_data.index + 1;
-        // Add to grass blenders array
-        if (grass_shader_data.id[idx] == 0)
-        {
-            data_idx = idx;
-            GrassBendersSet(idx, id, position, {0.f, -99.f, 0.f}, 0.f, 0.f, 0.f, init_radius, BENDER_ANIM_DEFAULT, true);
-
-            grass_shader_data.str_target[idx] = init_str;
-            grass_shader_data.pos[idx].w = init_radius;
-        }
-        // Back to 0 when the array limit is reached
-        grass_shader_data.index = idx < (std::min(static_cast<size_t>(ps_ssfx_grass_interactive.y), std::size(grass_shader_data.id) - 1)) ? idx : 0;
-    }
-    else
-    {
-        // Already inview, let's add more time to re-check
+        // Already there, let's add more time to re-check
         data_frame += 60;
-        const float saved_radius = grass_shader_data.pos[data_idx].w;
-        grass_shader_data.pos[data_idx].set(position.x, position.y, position.z, saved_radius);
+        b->pos = position;
+        return;
     }
+
+    data_idx = GrassBendersFree();
+    if (!data_idx)
+        return;
+
+    GrassBender& b = m_grass_benders[data_idx];
+    GrassBendersSet(b, GrassBender::kWalk, id, position, {0.f, -99.f, 0.f}, 0.f, 0.f, 0.f, init_radius, BENDER_ANIM_DEFAULT, true);
+    b.str_target = init_str;
+    b.radius_cur = init_radius;
 }
 
-void IGame_Persistent::GrassBendersAddExplosion(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius)
+void IGame_Persistent::GrassBendersAddExplosion(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity,
+                                                const float radius)
 {
     if (ps_ssfx_grass_interactive.y < 1.f)
         return;
 
-    for (size_t idx = 1; idx < std::size(grass_shader_data.radius); ++idx)
+    // A free entry, else (the pool is full) the weakest one that is not an explosion
+    size_t idx = GrassBendersFree();
+    if (!idx)
     {
-        // Add explosion to any spot not already taken by an explosion.
-        if (grass_shader_data.anim[idx] != BENDER_ANIM_EXPLOSION)
+        for (size_t i = 1; i < std::size(m_grass_benders); ++i)
         {
-            // Add 99 to the ID to avoid conflicts between explosions and basic benders happening at the same time with the same ID.
-            GrassBendersSet(idx, id + 99, position, dir, fade, speed, intensity, radius, BENDER_ANIM_EXPLOSION, true);
-            grass_shader_data.str_target[idx] = intensity;
-            break;
+            const GrassBender& c = m_grass_benders[i];
+            if (c.kind != GrassBender::kExplosion && (!idx || std::abs(c.str) < std::abs(m_grass_benders[idx].str)))
+                idx = i;
         }
+        if (!idx)
+            return;
     }
+
+    GrassBender& b = m_grass_benders[idx];
+    GrassBendersSet(b, GrassBender::kExplosion, id, position, dir, fade, speed, intensity, radius, BENDER_ANIM_EXPLOSION, true);
+    b.str_target = intensity;
 }
 
-void IGame_Persistent::GrassBendersAddShot(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius)
+void IGame_Persistent::GrassBendersAddShot(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity,
+                                           const float radius)
 {
     // Is disabled?
     if (ps_ssfx_grass_interactive.y < 1.f || intensity <= 0.0f)
@@ -336,143 +364,134 @@ void IGame_Persistent::GrassBendersAddShot(const u16 id, const Fvector& position
     if (position.distance_to_xz_sqr(Device.vCameraPosition) > ps_ssfx_grass_interactive.z)
         return;
 
-    size_t AddAt = size_t(-1);
-    // Look for a spot
-    for (size_t idx = 1; idx < std::size(grass_shader_data.id); ++idx)
+    // Already exist, just update and increase intensity
+    for (size_t idx = 1; idx < std::size(m_grass_benders); ++idx)
     {
-        // Already exist, just update and increase intensity
-        if (grass_shader_data.id[idx] == id)
+        GrassBender& b = m_grass_benders[idx];
+        if (b.used && b.kind == GrassBender::kShot && b.id == id)
         {
-            const float currentSTR = grass_shader_data.dir[idx].w;
-            GrassBendersSet(idx, id, position, dir, fade, speed, currentSTR, radius, BENDER_ANIM_EXPLOSION, false);
-            grass_shader_data.str_target[idx] += intensity;
-            AddAt = size_t(-1);
-            break;
-        }
-        else
-        {
-            // Check all index and keep usable index to use later if needed...
-            if (AddAt == size_t(-1) && grass_shader_data.radius[idx] == 0.f)
-                AddAt = idx;
+            GrassBendersSet(b, GrassBender::kShot, id, position, dir, fade, speed, b.str, radius, BENDER_ANIM_EXPLOSION, false);
+            b.str_target += intensity;
+            return;
         }
     }
 
-    // We got an available index... Add bender at AddAt
-    if (AddAt != size_t(-1))
+    if (const size_t idx = GrassBendersFree())
     {
-        GrassBendersSet(AddAt, id, position, dir, fade, speed, 0.001f, radius, BENDER_ANIM_EXPLOSION, true);
-        grass_shader_data.str_target[AddAt] = intensity;
+        GrassBender& b = m_grass_benders[idx];
+        GrassBendersSet(b, GrassBender::kShot, id, position, dir, fade, speed, 0.001f, radius, BENDER_ANIM_EXPLOSION, true);
+        b.str_target = intensity;
     }
 }
 
 void IGame_Persistent::GrassBendersUpdateAnimations()
 {
-    for (size_t idx = 1; idx < std::size(grass_shader_data.radius); ++idx)
+    for (size_t idx = 1; idx < std::size(m_grass_benders); ++idx)
     {
-        if (grass_shader_data.radius[idx] != 0.f && grass_shader_data.id[idx] != 0)
+        GrassBender& b = m_grass_benders[idx];
+        if (!b.used || b.radius == 0.f)
+            continue;
+
+        switch (b.anim)
         {
-            switch (grass_shader_data.anim[idx])
+        case BENDER_ANIM_EXPLOSION: // Internal Only ( You can use BENDER_ANIM_PULSE for anomalies )
+        {
+            // Radius
+            b.time += Device.fTimeDelta * b.speed;
+            b.radius_cur = b.radius * std::min(1.0f, b.time);
+
+            b.str_target = std::min(1.0f, b.str_target);
+
+            // Easing
+            const float diff = std::max(0.1f, abs(b.str - b.str_target));
+
+            // Intensity
+            if (b.str_target <= b.str)
             {
-            case BENDER_ANIM_EXPLOSION: // Internal Only ( You can use BENDER_ANIM_PULSE for anomalies )
+                b.str -= Device.fTimeDelta * b.fade * diff;
+            }
+            else
             {
-                // Radius
-                grass_shader_data.time[idx] += Device.fTimeDelta * grass_shader_data.speed[idx];
-                grass_shader_data.pos[idx].w = grass_shader_data.radius[idx] * std::min(1.0f, grass_shader_data.time[idx]);
+                b.str += Device.fTimeDelta * b.speed * diff;
 
-                grass_shader_data.str_target[idx] = std::min(1.0f, grass_shader_data.str_target[idx]);
-
-                // Easing
-                const float diff = std::max(0.1f, abs(grass_shader_data.dir[idx].w - grass_shader_data.str_target[idx]));
-
-                // Intensity
-                if (grass_shader_data.str_target[idx] <= grass_shader_data.dir[idx].w)
-                {
-                    grass_shader_data.dir[idx].w -= Device.fTimeDelta * grass_shader_data.fade[idx] * diff;
-                }
-                else
-                {
-                    grass_shader_data.dir[idx].w += Device.fTimeDelta * grass_shader_data.speed[idx] * diff;
-
-                    if (grass_shader_data.dir[idx].w >= grass_shader_data.str_target[idx])
-                        grass_shader_data.str_target[idx] = 0;
-                }
-
-                // Remove Bender
-                if (grass_shader_data.dir[idx].w < 0.0f)
-                    GrassBendersReset(idx);
-
-                break;
+                if (b.str >= b.str_target)
+                    b.str_target = 0;
             }
 
-            case BENDER_ANIM_WAVY: {
-                // Anim Speed
-                grass_shader_data.time[idx] += Device.fTimeDelta * 1.5f * grass_shader_data.speed[idx];
+            // Remove Bender
+            if (b.str < 0.0f)
+                GrassBendersReset(idx);
 
-                // Curve
-                float curve = sin(grass_shader_data.time[idx]);
+            break;
+        }
 
-                // Intensity using curve
-                grass_shader_data.dir[idx].w = curve * cos(curve * 1.4f) * 1.8f * grass_shader_data.str_target[idx];
+        case BENDER_ANIM_WAVY: {
+            // Anim Speed
+            b.time += Device.fTimeDelta * 1.5f * b.speed;
 
-                break;
+            // Curve
+            float curve = sin(b.time);
+
+            // Intensity using curve
+            b.str = curve * cos(curve * 1.4f) * 1.8f * b.str_target;
+
+            break;
+        }
+
+        case BENDER_ANIM_SUCK: {
+            // Anim Speed
+            b.time += Device.fTimeDelta * b.speed;
+
+            // Perlin Noise
+            float curve = std::clamp(PerlinNoise1D->GetContinious(b.time) + 0.5f, 0.f, 1.f) * -1.0f;
+
+            // Intensity using Perlin
+            b.str = curve * b.str_target;
+
+            break;
+        }
+
+        case BENDER_ANIM_BLOW: {
+            // Anim Speed
+            b.time += Device.fTimeDelta * 1.2f * b.speed;
+
+            // Perlin Noise
+            float curve = std::clamp(PerlinNoise1D->GetContinious(b.time) + 1.0f, 0.f, 2.0f) * 0.25f;
+
+            // Intensity using Perlin
+            b.str = curve * b.str_target;
+
+            break;
+        }
+
+        case BENDER_ANIM_PULSE: {
+            // Anim Speed
+            b.time += Device.fTimeDelta * b.speed;
+
+            // Radius
+            b.radius_cur = b.radius * std::min(1.0f, b.time);
+
+            // Diminish intensity when radius target is reached
+            if (b.radius_cur >= b.radius)
+                b.str += GrassBenderToValue(b.str, 0.0f, b.speed * 0.6f, true);
+
+            // Loop when intensity is <= 0
+            if (b.str <= 0.0f)
+            {
+                b.str = b.str_target;
+                b.radius_cur = 0.0f;
+                b.time = 0.0f;
             }
 
-            case BENDER_ANIM_SUCK: {
-                // Anim Speed
-                grass_shader_data.time[idx] += Device.fTimeDelta * grass_shader_data.speed[idx];
+            break;
+        }
 
-                // Perlin Noise
-                float curve = std::clamp(PerlinNoise1D->GetContinious(grass_shader_data.time[idx]) + 0.5f, 0.f, 1.f) * -1.0f;
+        case BENDER_ANIM_DEFAULT: {
+            // Just fade to target strength
+            b.str += GrassBenderToValue(b.str, b.str_target, 2.0f, true);
 
-                // Intensity using Perlin
-                grass_shader_data.dir[idx].w = curve * grass_shader_data.str_target[idx];
-
-                break;
-            }
-
-            case BENDER_ANIM_BLOW: {
-                // Anim Speed
-                grass_shader_data.time[idx] += Device.fTimeDelta * 1.2f * grass_shader_data.speed[idx];
-
-                // Perlin Noise
-                float curve = std::clamp(PerlinNoise1D->GetContinious(grass_shader_data.time[idx]) + 1.0f, 0.f, 2.0f) * 0.25f;
-
-                // Intensity using Perlin
-                grass_shader_data.dir[idx].w = curve * grass_shader_data.str_target[idx];
-
-                break;
-            }
-
-            case BENDER_ANIM_PULSE: {
-                // Anim Speed
-                grass_shader_data.time[idx] += Device.fTimeDelta * grass_shader_data.speed[idx];
-
-                // Radius
-                grass_shader_data.pos[idx].w = grass_shader_data.radius[idx] * std::min(1.0f, grass_shader_data.time[idx]);
-
-                // Diminish intensity when radius target is reached
-                if (grass_shader_data.pos[idx].w >= grass_shader_data.radius[idx])
-                    grass_shader_data.dir[idx].w += GrassBenderToValue(grass_shader_data.dir[idx].w, 0.0f, grass_shader_data.speed[idx] * 0.6f, true);
-
-                // Loop when intensity is <= 0
-                if (grass_shader_data.dir[idx].w <= 0.0f)
-                {
-                    grass_shader_data.dir[idx].w = grass_shader_data.str_target[idx];
-                    grass_shader_data.pos[idx].w = 0.0f;
-                    grass_shader_data.time[idx] = 0.0f;
-                }
-
-                break;
-            }
-
-            case BENDER_ANIM_DEFAULT: {
-                // Just fade to target strength
-                grass_shader_data.dir[idx].w += GrassBenderToValue(grass_shader_data.dir[idx].w, grass_shader_data.str_target[idx], 2.0f, true);
-
-                break;
-            }
-
-            }
+            break;
+        }
         }
     }
 }
@@ -486,37 +505,100 @@ void IGame_Persistent::GrassBendersRemoveByIndex(size_t& idx)
     }
 }
 
+void IGame_Persistent::GrassBendersPlace(const u16 id, const Fvector& position, const Fvector3& dir, const float radius, const float strength)
+{
+    if (ps_ssfx_grass_interactive.y < 1.f)
+        return;
+
+    size_t at = 0;
+    for (size_t idx = 1; !at && idx < std::size(m_grass_benders); ++idx)
+        if (m_grass_benders[idx].used && m_grass_benders[idx].kind == GrassBender::kPlaced && m_grass_benders[idx].id == id)
+            at = idx;
+    if (!at)
+        at = GrassBendersFree();
+    if (!at)
+    {
+        Msg("! GrassBendersPlace: no free entry for [%u]", id);
+        return;
+    }
+
+    GrassBender& b = m_grass_benders[at];
+    const float r = radius > 0.f ? radius : -1.f;
+    GrassBendersSet(b, GrassBender::kPlaced, id, position, dir, 0.f, 0.f, strength, r, BENDER_ANIM_DEFAULT, false);
+    b.radius_cur = r;
+    b.str_target = strength;
+}
+
 void IGame_Persistent::GrassBendersRemoveById(const u16 id)
 {
-    // Search by Object ID ( Used when removing benders CPHMovementControl::DestroyCharacter() )
-    for (size_t idx = 1; idx < std::size(grass_shader_data.id); ++idx)
-        if (grass_shader_data.id[idx] == id)
+    // Search by Object ID ( Used when removing benders CPHMovementControl::DestroyCharacter() ): walking, shots, placed; explosions run out
+    for (size_t idx = 1; idx < std::size(m_grass_benders); ++idx)
+        if (m_grass_benders[idx].used && m_grass_benders[idx].kind != GrassBender::kExplosion && m_grass_benders[idx].id == id)
             GrassBendersReset(idx);
 }
 
-void IGame_Persistent::GrassBendersReset(const size_t idx)
-{
-    // Reset Everything
-    GrassBendersSet(idx, 0, {}, {0.f, -99.f, 0.f}, 0.f, 0.f, 0.f, 0.f, BENDER_ANIM_DEFAULT, true);
-    grass_shader_data.str_target[idx] = 0;
-}
+void IGame_Persistent::GrassBendersReset(const size_t idx) { m_grass_benders[idx] = {}; }
 
-void IGame_Persistent::GrassBendersSet(const size_t idx, const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius, const GrassBenders_Anim anim, const bool resetTime)
+void IGame_Persistent::GrassBendersSet(GrassBender& b, const GrassBender::Kind kind, const u16 id, const Fvector& position, const Fvector3& dir, const float fade,
+                                       const float speed, const float intensity, const float radius, const GrassBenders_Anim anim, const bool resetTime)
 {
-    // Set values
-    const float saved_radius = grass_shader_data.pos[idx].w;
-    grass_shader_data.pos[idx].set(position.x, position.y, position.z, saved_radius);
-    grass_shader_data.anim[idx] = anim;
-    grass_shader_data.id[idx] = id;
-    grass_shader_data.radius[idx] = radius;
-    grass_shader_data.fade[idx] = fade;
-    grass_shader_data.speed[idx] = speed;
-    grass_shader_data.dir[idx].set(dir.x, dir.y, dir.z, intensity);
+    b.used = true;
+    b.kind = kind;
+    b.id = id;
+    b.pos = position;
+    b.anim = static_cast<s8>(anim);
+    b.radius = radius;
+    b.fade = fade;
+    b.speed = speed;
+    b.dir = dir;
+    b.str = intensity;
     if (resetTime)
     {
-        grass_shader_data.pos[idx].w = 0.01f;
-        grass_shader_data.time[idx] = 0.f;
+        b.radius_cur = 0.01f;
+        b.time = 0.f;
     }
+}
+
+void IGame_Persistent::GrassBendersFrame()
+{
+    ZoneScoped;
+
+    // The bend map (render_PLAN_bend_map.md) sums the benders, so their order doesn't matter; the previous frame is the map's own copy
+    GRASS_BENDERS_GPU& g = grass_benders_gpu;
+    g = {};
+
+    if (ps_ssfx_grass_interactive.y >= 1.f)
+    {
+        struct Candidate
+        {
+            float dist;
+            Fvector4 pos, dir;
+        };
+        Candidate list[GRASS_BENDERS_MAX];
+        size_t n = 0;
+
+        // Benders with no strength move nothing, they are left out
+        for (size_t idx = 0; idx < std::size(m_grass_benders); ++idx)
+        {
+            const GrassBender& b = m_grass_benders[idx];
+            if (!b.used || b.str == 0.f)
+                continue;
+            const float dist = idx == 0 ? -1.f : b.pos.distance_to_sqr(Device.vCameraPosition); // the actor always
+            list[n++] = {dist, {b.pos.x, b.pos.y, b.pos.z, b.radius_cur}, {b.dir.x, b.dir.y, b.dir.z, b.str}};
+        }
+
+        // The nearest ones up to ssfx_grass_interactive.y
+        g.count = static_cast<u32>(std::min({n, std::size(g.pos), static_cast<size_t>(ps_ssfx_grass_interactive.y)}));
+        if (n > g.count)
+            std::nth_element(list, list + g.count, list + n, [](const Candidate& a, const Candidate& b) { return a.dist < b.dist; });
+        for (u32 i = 0; i < g.count; ++i)
+        {
+            g.pos[i] = list[i].pos;
+            g.dir[i] = list[i].dir;
+        }
+    }
+
+    TracyPlot("grass benders", static_cast<s64>(g.count));
 }
 
 float IGame_Persistent::GrassBenderToValue(float& current, const float go_to, const float intensity, const bool use_easing)

@@ -3,6 +3,7 @@
 #include "../xrRender/ColorMapManager.h"
 
 class light;
+class BendersMapResources;
 
 static void dummy(){}
 
@@ -19,6 +20,7 @@ private:
     bool m_resetTemporalHistory{true};
     u32 dwAccumulatorClearMark;
     u32 dwFlareClearMark;
+    BendersMapResources* m_benders{};
 
 public:
     u32 dwLightMarkerID;
@@ -278,6 +280,10 @@ public:
     void phase_ssfx_bloom(CBackend& cmd_list);
     void phase_luminance(CBackend& cmd_list);
     void phase_combine(CBackend& cmd_list);
+    void phase_benders_map(CBackend& cmd_list); // bend map fill (render_PLAN_bend_map.md B2), before the G-buffer
+    void phase_benders_map_debug(CBackend& cmd_list);
+    // bm_cur / bm_old of screenspace_benders_map.h: corner, reference height, 1 / extent (w = 0: that map holds nothing)
+    void benders_map_constants(Fvector4& cur, Fvector4& old) const;
     void phase_pp(CBackend& cmd_list);
     void phase_combine_volumetric(CBackend& cmd_list);
 
@@ -367,6 +373,9 @@ private:
     void DestroyFSR();
 
     bool reset_3dss_rendertarget(const bool need_reset = false);
+
+    void InitBendersMap();
+    void DestroyBendersMap();
 
     void ProcessCAS(CBackend& cmd_list);
     void BeginPostprocess(CBackend& cmd_list, bool temporalOutput);

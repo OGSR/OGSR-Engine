@@ -13,6 +13,8 @@
 #include "screenspace_wind.h"
 #endif
 
+//#include "screenspace_benders.h"
+
 #ifdef USE_AREF
 v2p_shadow_direct_aref main(v_tree I)
 #else
@@ -37,14 +39,19 @@ v2p_shadow_direct main(v_tree I)
 
 #if defined(SSFX_WIND) && !defined(DISABLE_WIND)
 #ifdef USE_AREF
-    wind_result = ssfx_wind_tree_branches(m_xform, pos, H, tc.y, ssfx_wind_setup());
+    wind_result = ssfx_wind_tree_branches(m_xform, pos, H, tree_flex_v(tc.y, H, I.ext.x), ssfx_wind_setup());
 #else
     wind_result.xz = ssfx_wind_tree_trunk(m_xform, pos, H, ssfx_wind_setup()).xy;
 #endif
 #endif
 
     float4 f_pos = float4(pos.xyz + wind_result.xyz, 1);
-
+/* //В движке отключено для теней
+#if defined(USE_AREF) && defined(SSFX_INTER_BRANCHES)
+    // branches / bushes: the same bending by actors as their G-buffer VS (deffer_tree_branch_*), so the shadow follows the drawn branch
+    f_pos = tree_benders(f_pos, pos.y, tree_flex_v(tc.y, H, I.ext.x), false);
+#endif
+*/
     O.hpos = mul(m_VP, f_pos);
 
 #ifndef USE_HWSMAP

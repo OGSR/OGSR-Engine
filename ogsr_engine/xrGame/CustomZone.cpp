@@ -64,8 +64,8 @@ CCustomZone::CCustomZone(void)
 
 CCustomZone::~CCustomZone(void)
 {
-    if (grassbender_id)
-        g_pGamePersistent->GrassBendersRemoveByIndex(grassbender_id);
+    GrassBenderRelease();
+
     m_idle_sound.destroy();
     m_accum_sound.destroy();
     m_awaking_sound.destroy();
@@ -653,12 +653,12 @@ void CCustomZone::shedule_Update(u32 dt)
             if (grassbender_id)
             {
                 // If the ID doesn't match... Just remove the grassbender_id.
-                if (grass_shader_data.id[grassbender_id] == ID())
+                if (auto* b = g_pGamePersistent->GrassBenderFind(grassbender_id, ID()))
                 {
-                    grass_shader_data.str_target[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.str_target[grassbender_id], 0.0f, 4.0f, false);
+                    b->str_target += IGame_Persistent::GrassBenderToValue(b->str_target, 0.0f, 4.0f, false);
 
                     // Remove ( Don't worry, GrassBenderToValue() it's going to get the == 0 )
-                    if (grass_shader_data.str_target[grassbender_id] <= 0.f)
+                    if (b->str_target <= 0.f)
                         g_pGamePersistent->GrassBendersRemoveByIndex(grassbender_id);
                 }
                 else
@@ -667,7 +667,6 @@ void CCustomZone::shedule_Update(u32 dt)
                 }
             }
         }
-
     }
     else if (m_keep_update)
         inherited::shedule_Update(dt);
@@ -1174,12 +1173,8 @@ void CCustomZone::OnMove()
         if (grassbender_id)
         {
             // Check ID, just in case...
-            if (grass_shader_data.id[grassbender_id] == ID())
-            {
-                const float saved_radius = grass_shader_data.pos[grassbender_id].w;
-                const Fvector pos = Position();
-                grass_shader_data.pos[grassbender_id].set(pos.x, pos.y, pos.z, saved_radius);
-            }
+            if (auto* b = g_pGamePersistent->GrassBenderFind(grassbender_id, ID()))
+                b->pos = Position();
         }
     }
 }
@@ -1619,6 +1614,13 @@ BOOL CCustomZone::AlwaysTheCrow()
         return inherited::AlwaysTheCrow();
 }
 
+void CCustomZone::GrassBenderRelease()
+{
+    if (g_pGamePersistent->GrassBenderFind(grassbender_id, ID()))
+        g_pGamePersistent->GrassBendersRemoveByIndex(grassbender_id);
+    grassbender_id = 0;
+}
+
 void CCustomZone::GrassZoneUpdate()
 {
     if (m_BendGrass_idle_anim <= -1 && m_BendGrass_whenactive_anim <= -1)
@@ -1634,25 +1636,27 @@ void CCustomZone::GrassZoneUpdate()
         IsActive = m_fBlowoutTimeLeft > Device.dwTimeGlobal;
 
     // Target animation depending if Zone is active
-    targetAnim = (IsActive && m_BendGrass_whenactive_anim > -1) ? m_BendGrass_whenactive_anim : m_BendGrass_idle_anim;
+    targetAnim = IsActive && m_BendGrass_whenactive_anim > -1 ? m_BendGrass_whenactive_anim : m_BendGrass_idle_anim;
 
     // Update grass bender if the animation is > -1
-    if (targetAnim > -1 || (grassbender_id > 0 && grass_shader_data.anim[grassbender_id] > -1))
+    const auto* owned = g_pGamePersistent->GrassBenderFind(grassbender_id, ID());
+    if (targetAnim > -1 || (owned && owned->anim > -1))
         g_pGamePersistent->GrassBendersUpdate(ID(), grassbender_id, grassbender_frame, Position(), m_BendGrass_idle_radius, 0.0f);
     else
-        g_pGamePersistent->GrassBendersRemoveByIndex(grassbender_id);
+        GrassBenderRelease();
 
     // Return if grassbender_id doesn't exist
-    if (grassbender_id == 0)
+    auto* b = g_pGamePersistent->GrassBenderFind(grassbender_id, ID());
+    if (!b)
         return;
 
     // Animation transition, diminish intensity to 0 and change.
-    if (grass_shader_data.anim[grassbender_id] != targetAnim)
+    if (b->anim != targetAnim)
     {
-        grass_shader_data.str_target[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.str_target[grassbender_id], 0.0f, 7.5f, false);
+        b->str_target += IGame_Persistent::GrassBenderToValue(b->str_target, 0.0f, 7.5f, false);
 
-        if (grass_shader_data.str_target[grassbender_id] <= 0.05f)
-            grass_shader_data.anim[grassbender_id] = targetAnim;
+        if (b->str_target <= 0.05f)
+            b->anim = targetAnim;
 
         return;
     }
@@ -1661,14 +1665,14 @@ void CCustomZone::GrassZoneUpdate()
     if (IsActive)
     {
         if (m_BendGrass_whenactive_speed >= 0)
-            grass_shader_data.speed[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.speed[grassbender_id], m_BendGrass_whenactive_speed, 10.0f, true);
+            b->speed += IGame_Persistent::GrassBenderToValue(b->speed, m_BendGrass_whenactive_speed, 10.0f, true);
 
         if (m_BendGrass_whenactive_str >= 0)
-            grass_shader_data.str_target[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.str_target[grassbender_id], m_BendGrass_whenactive_str, 10.0f, true);
+            b->str_target += IGame_Persistent::GrassBenderToValue(b->str_target, m_BendGrass_whenactive_str, 10.0f, true);
     }
     else
     {
-        grass_shader_data.speed[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.speed[grassbender_id], m_BendGrass_idle_speed, 10.0f, true);
-        grass_shader_data.str_target[grassbender_id] += g_pGamePersistent->GrassBenderToValue(grass_shader_data.str_target[grassbender_id], m_BendGrass_idle_str, 10.0f, true);
+        b->speed += IGame_Persistent::GrassBenderToValue(b->speed, m_BendGrass_idle_speed, 10.0f, true);
+        b->str_target += IGame_Persistent::GrassBenderToValue(b->str_target, m_BendGrass_idle_str, 10.0f, true);
     }
 }

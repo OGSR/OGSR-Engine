@@ -119,9 +119,7 @@ constexpr xr_token qsun_quality_token[] = {{"st_opt_low", 0},
                                            {"st_opt_extreme", 4},
                                            {nullptr, 0}};
 
-//	“Off”
-//	“DX10.0 style [Standard]”
-//	“DX10.1 style [Higher quality]”
+int ps_r_benders_map_debug{};
 
 // Common
 extern int psSkeletonUpdate;
@@ -192,6 +190,7 @@ Flags64 ps_r2_ls_flags = {
     R2FLAGEXT_SSLR |
     R2FLAGEXT_SHADER_CACHE |
     R2FLAGEXT_SSFX_INTER_GRASS |
+    R2FLAGEXT_SSFX_INTER_BRANCHES |
     R2FLAGEXT_FONT_SHADOWS
 //    | R2FLAGEXT_SSFX_SHADOWS
 //    | R2FLAGEXT_SSFX_SSS
@@ -285,7 +284,7 @@ Fvector4 ps_ssfx_rain_3{0.15f, 1.f, 0.0f, 0.0f}; // Alpha, Refraction ( Splashes
 
 Fvector3 ps_ssfx_shadow_cascades{25.f, 60.f, 160.f};
 Fvector4 ps_ssfx_grass_shadows = {0.0f, 0.0f, 50.0f, 0.0f}; // X - каскады на которых будут рендериться тени (0 - на первом, 1 - на первом и втором, 2 - на всех трёх), Y - устарело и более не используется, Z - дальность на которой будут рендериться тени от источников света (НЕ СОЛНЦА)
-Fvector4 ps_ssfx_grass_interactive{1.f, static_cast<float>(GRASS_SHADER_DATA_COUNT), 2000.f, 1.0f};
+Fvector4 ps_ssfx_grass_interactive{1.f, static_cast<float>(GRASS_SHADER_DATA_COUNT), 2000.f, 1.0f}; // X - включено ли для актора (0/1), Y - максимальное кол-во обрабатываемых объектов (максимально 64), Z - дальность действия (в distance_to_sqr), W - сила эффекта взрывов (0..1? не понятно зачем но ок)
 Fvector4 ps_ssfx_int_grass_params_1{2.0f, 1.0f, 1.0f, 25.f};
 Fvector4 ps_ssfx_int_grass_params_2{1.0f, 5.0f, 1.0f, 1.0f};
 
@@ -749,7 +748,7 @@ void xrRender_initconsole()
 
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 70, 300);
     CMD4(CCC_detail_reset, "r__detail_density", &ps_current_detail_density, 0.2f, 0.9f);
-    CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 1.5f);
+    CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 2.0f);
 
     CMD4(CCC_Float, "r2_no_details_radius", &ps_r2_no_details_radius, 0.f, 5.f);
     CMD4(CCC_Float, "r2_no_rain_radius", &ps_r2_no_rain_radius, 0.f, 5.f);
@@ -909,6 +908,7 @@ void xrRender_initconsole()
     CMD3(CCC_Mask64, "r2_detail_bump", &ps_r2_ls_flags, R2FLAG_DETAIL_BUMP);
 
     CMD3(CCC_Token, "r2_sun_quality", &ps_r_sun_quality, qsun_quality_token);
+    CMD4(CCC_Integer, "r_benders_map_debug", &ps_r_benders_map_debug, 0, 2); // bend map in the top left corner: 1 push / down, 2 height
 
     CMD3(CCC_Mask64, "r2_visor_refl", &ps_r2_ls_flags_ext, R2FLAGEXT_VISOR_REFL);
     CMD3(CCC_Mask64, "r2_visor_refl_control", &ps_r2_ls_flags_ext, R2FLAGEXT_VISOR_REFL_CONTROL);
@@ -987,6 +987,7 @@ void xrRender_initconsole()
 
     CMD4(CCC_Vector4, "ssfx_wind_grass", &ps_ssfx_wind_grass, (Fvector4{}), (Fvector4{20.0f, 5.0f, 5.0f, 5.0f}));
     CMD4(CCC_Vector4, "ssfx_wind_trees", &ps_ssfx_wind_trees, (Fvector4{}), (Fvector4{20.0f, 5.0f, 5.0f, 1.0f}));
+    CMD3(CCC_Mask64, "ssfx_wind_by_height", &ps_r2_ls_flags, R2FLAGEXT_WIND_BY_HEIGHT);
 
     CMD4(CCC_Vector4, "ssfx_florafixes_1", &ps_ssfx_florafixes_1, (Fvector4{}), (Fvector4{1.0f, 1.0f, 1.0f, 1.0f}));
     CMD4(CCC_Vector4, "ssfx_florafixes_2", &ps_ssfx_florafixes_2, (Fvector4{}), (Fvector4{10.0f, 1.0f, 1.0f, 1.0f}));

@@ -53,6 +53,15 @@ void CBlender_Tree::LoadIni(CInifile* ini_file, LPCSTR section)
     ReadBool(ini_file, section, "object_lod", oNotAnTree);
 }
 
+// The bend map the branch VS read (screenspace_benders_map.h, render_PLAN_bend_map.md B4); unused by the trunk / LOD shaders
+static void bind_benders_map(CBlender_Compile& C)
+{
+    C.r_dx10Texture("s_benders", r2_RT_benders);
+    C.r_dx10Texture("s_benders_aux", r2_RT_benders_aux);
+    C.r_dx10Texture("s_benders_old", r2_RT_benders_old);
+    C.r_dx10Texture("s_benders_aux_old", r2_RT_benders_aux_old);
+    C.r_dx10Sampler("smp_rtlinear");
+}
 
 //////////////////////////////////////////////////////////////////////////
 // R3
@@ -96,6 +105,7 @@ void CBlender_Tree::Compile(CBlender_Compile& C)
         C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
         C.r_StencilRef(0x01);
         C.r_dx10Texture("s_waves", "fx\\wind_wave");
+        bind_benders_map(C);
         C.r_dx10Sampler("smp_linear2");
         C.r_End();
 
@@ -124,6 +134,7 @@ void CBlender_Tree::Compile(CBlender_Compile& C)
         C.r_dx10Sampler("smp_base");
         C.r_dx10Sampler("smp_linear");
         C.r_dx10Texture("s_waves", "fx\\wind_wave");
+        bind_benders_map(C);
         C.r_dx10Sampler("smp_linear2");
         C.r_ColorWriteEnable(false, false, false, false);
         C.r_End();

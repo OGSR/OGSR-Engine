@@ -12,6 +12,12 @@
 #define r2_RT_P "$user$position" // MRT
 #define r2_RT_albedo "$user$albedo" // MRT
 
+// Bend map (render_PLAN_bend_map.md B2): this frame's map and the previous frame's
+#define r2_RT_benders "$user$benders"
+#define r2_RT_benders_aux "$user$benders_aux"
+#define r2_RT_benders_old "$user$benders_old"
+#define r2_RT_benders_aux_old "$user$benders_aux_old"
+
 // other
 #define r2_RT_accum "$user$accum" // ---	16 bit fp or 16 bit fx
 
@@ -86,8 +92,6 @@
 
 #define r2_RT_ssr1 "$user$ssr1" // [Ascii1457] SSS new Phase
 #define r2_RT_ssr2 "$user$ssr2" // [ SSS ] Full res - D3DFMT_A8B8G8R8F
-
-constexpr const char* c_sbase = "s_base";
 
 #define r2_RT_ssfx_bloom1 "$user$ssfx_bloom1" // Bloom
 #define r2_RT_ssfx_bloom_emissive "$user$ssfx_bloom_emissive" // Bloom
