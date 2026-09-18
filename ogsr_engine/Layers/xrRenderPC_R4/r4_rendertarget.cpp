@@ -327,7 +327,7 @@ CRenderTarget::CRenderTarget()
     s_flare.create("effects\\lensflare", "shaders\\lensflare");
     s_lut.create("ogsr_lut");
     s_ssr.create("ogsr_ssr");
-
+    InitBendersMap();
     s_ssfx_bloom.create("ogsr_bloom");
     s_ssfx_bloom_lens.create("ogsr_bloom_flares");
     s_ssfx_bloom_downsample.create("ogsr_bloom_downsample");
@@ -594,6 +594,7 @@ CRenderTarget::~CRenderTarget()
 
     DestroyDLSS();
     DestroyFSR();
+    DestroyBendersMap();
 
     _RELEASE(m_ImguiSRV);
     _RELEASE(m_ImguiTex);

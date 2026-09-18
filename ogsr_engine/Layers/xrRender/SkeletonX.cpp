@@ -39,28 +39,12 @@ void CSkeletonX::_Copy(CSkeletonX* B)
     m_Indices = B->m_Indices;
 }
 
-bool fill_array(Fvector4* bones_array, CKinematics* parent, bool need_old, u32 size)
-{
-    if (!bones_array)
-        return false;
-
-    for (u32 mid = 0; mid < size; mid++)
-    {
-        const Fmatrix& M = (need_old) ? parent->LL_GetTransform_R_old(u16(mid)) : parent->LL_GetTransform_R(u16(mid));
-
-        bones_array->set(M._11, M._21, M._31, M._41);
-        bones_array++;
-        bones_array->set(M._12, M._22, M._32, M._42);
-        bones_array++;
-        bones_array->set(M._13, M._23, M._33, M._43);
-        bones_array++;
-    }
-    return true;
-}
-
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
 {
+    if (!visible)
+        return;
+
     Parent->StoreVisualMatrix(cmd_list.xforms.m_w);
     cmd_list.set_xform_world_old(Parent->mOldWorldMartrix);
 
@@ -87,24 +71,51 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
     case RM_SKINNING_3B:
     case RM_SKINNING_4B: {
         // transfer matrices
-        const u32 c_bones_array_size = RMS_bonecount * sizeof(Fvector4) * 3;
-        const u32 c_bones_array_size_old = c_bones_array_size;
-
         static const shared_str s_bones_array_const{"sbones_array"}, s_bones_array_const_old{"sbones_array_old"};
 
-        Fvector4* c_bones_array{};
-        Fvector4* c_bones_array_old{};
-        cmd_list.get_ConstantDirect(s_bones_array_const, c_bones_array_size, reinterpret_cast<void**>(&c_bones_array), nullptr, nullptr);
-        cmd_list.get_ConstantDirect(s_bones_array_const_old, c_bones_array_size_old, reinterpret_cast<void**>(&c_bones_array_old), nullptr, nullptr);
+        // The vertices only index BonesUsed: the shader reads the arrays no further than the highest of them, so only that prefix is uploaded
+        // (cbuffers sbones / sbones_old in skin.h, see agent/render_REVIEW_cbuffers.md)
+        u16 max_bone_id{};
+        for (u32 mid = 0; mid < BonesUsed.size(); mid++)
+            max_bone_id = std::max(max_bone_id, BonesUsed[mid]);
+        const u32 used_size = (max_bone_id + 1u) * 3u * sizeof(Fvector4);
 
-        if (!fill_array(c_bones_array, Parent, false, RMS_bonecount) || !fill_array(c_bones_array_old, Parent, true, RMS_bonecount))
+        Fvector4* c_bones_array = static_cast<Fvector4*>(cmd_list.get_ConstantDirectPrefix(s_bones_array_const, used_size));
+        // nullptr in passes without motion vectors (shadow maps, distortion, glass...): their shaders don't declare the previous frame bones
+        Fvector4* c_bones_array_old = static_cast<Fvector4*>(cmd_list.get_ConstantDirectPrefix(s_bones_array_const_old, used_size));
+
+        if (!c_bones_array) [[unlikely]]
         {
             static bool logged{}; // чтоб не спамить в лог по сто раз за кадр.
             if (!logged)
             {
                 logged = true;
-                Msg("!![%s] Can't get/create some bone array for model [%s] with [%u] bones. Most likely, an incorrect shader is assigned there.", __FUNCTION__,
-                    this->Parent->dbg_name.c_str(), RMS_bonecount);
+                Msg("!![%s] Can't get/create bone array for model [%s] with [%u] used bones. Most likely, an incorrect shader is assigned there.", __FUNCTION__,
+                    this->Parent->dbg_name.c_str(), BonesUsed.size());
+            }
+            return;
+        }
+
+        for (u32 mid = 0; mid < BonesUsed.size(); mid++)
+        {
+            u16 bone_id = BonesUsed[mid];
+            int i = bone_id * 3;
+
+            const auto& bone = Parent->LL_GetBoneInstance(bone_id);
+
+            const Fmatrix& m = bone.mRenderTransform;
+
+            c_bones_array[i + 0].set(m._11, m._21, m._31, m._41);
+            c_bones_array[i + 1].set(m._12, m._22, m._32, m._42);
+            c_bones_array[i + 2].set(m._13, m._23, m._33, m._43);
+
+            if (c_bones_array_old)
+            {
+                const Fmatrix& m_old = bone.mRenderTransform_old;
+
+                c_bones_array_old[i + 0].set(m_old._11, m_old._21, m_old._31, m_old._41);
+                c_bones_array_old[i + 1].set(m_old._12, m_old._22, m_old._32, m_old._42);
+                c_bones_array_old[i + 2].set(m_old._13, m_old._23, m_old._33, m_old._43);
             }
         }
 
@@ -290,19 +301,16 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     }
 }
 
-BOOL CSkeletonX::has_visible_bones()
+bool CSkeletonX::has_visible_bones()
 {
     if (RM_SINGLE == RenderMode)
-    {
         return Parent->LL_GetBoneVisible((u16)RMS_boneid);
-    }
 
     for (u32 it = 0; it < BonesUsed.size(); it++)
         if (Parent->LL_GetBoneVisible(BonesUsed[it]))
-        {
-            return TRUE;
-        }
-    return FALSE;
+            return true;
+
+    return false;
 }
 
 void get_pos_bones(const vertBoned1W& v, Fvector& p, CKinematics* Parent)

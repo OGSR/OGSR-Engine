@@ -139,11 +139,16 @@ private:
 
     // Lists-expanded
     CTexture* textures_ps[CTexture::mtMaxPixelShaderTextures]; // stages
-    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // 4 vs
+    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // 8 vs
     CTexture* textures_gs[CTexture::mtMaxGeometryShaderTextures]; // 4 vs
     CTexture* textures_hs[CTexture::mtMaxHullShaderTextures]; // 4 vs
     CTexture* textures_ds[CTexture::mtMaxDomainShaderTextures]; // 4 vs
     CTexture* textures_cs[CTexture::mtMaxComputeShaderTextures]; // 4 vs
+
+    // Compute bindings for the next Dispatch: SRV slots [0, cs_srv_count) and UAV slots [0, cs_uav_count)
+    ID3D11UnorderedAccessView* cs_uavs[D3D11_PS_CS_UAV_REGISTER_COUNT]{};
+    u32 cs_uav_count{};
+    u32 cs_srv_count{};
 
     static constexpr u32 FloraVbufSizes[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 32, 64, 128, 256, 512, 1024, 1500, 2048, 3000, 4096, 5000, 6000, 7000, 8192};
     std::map<u32, ID3DVertexBuffer*> FloraVbuffers;
@@ -198,7 +203,11 @@ public:
         }
     }
 
-    IC void get_ConstantDirect(const shared_str& n, u32 DataSize, void** pVData, void** pGData, void** pPData, bool assert = false);
+    // get_ConstantDirect for a vertex-shader array whose draw reads only its first used_size bytes (bones): the next upload of its cbuffer copies
+    // only up to there. nullptr if the current shader has no such constant
+    IC void* get_ConstantDirectPrefix(const shared_str& n, u32 used_size) const;
+    // Copy data into a constant, marking its cbuffer changed only if the data differs (get_ConstantDirect always marks it). false: no such constant
+    IC bool set_ConstantDirect(const shared_str& n, const void* data, u32 size) const;
 
     IC void set_xform_world(const Fmatrix& M) { xforms.set_W(M); } // position of item 
     IC void set_xform_view(const Fmatrix& M) { xforms.set_V(M); }
@@ -297,13 +306,7 @@ public:
     void apply_lmaterial();
 
     // constants
-    ICF ref_constant get_c(LPCSTR n)
-    {
-        if (ctable)
-            return ctable->get(n);
-        return nullptr;
-    }
-    ICF ref_constant get_c(const shared_str& n)
+    ICF ref_constant get_c(const shared_str& n) const
     {
         if (ctable)
             return ctable->get(n);
@@ -584,6 +587,45 @@ public:
 
     
     IC void set_CS_Samplers(const xr_vector<u32>& samplers) const { SSManager.CSApplySamplers(context_id, samplers, true); }
+
+    ICF void set_CS_Texture(const u32 slot, const ref_rt& rt)
+    {
+        SRVSManager.SetCSResource(slot, rt->pTexture->get_SRView());
+        cs_srv_count = _max(cs_srv_count, slot + 1);
+    }
+
+    ICF void set_CS_UAV(const u32 slot, const ref_rt& rt, const u32 mip = 0)
+    {
+        VERIFY(slot < std::size(cs_uavs));
+        cs_uavs[slot] = rt->get_UAV(mip);
+        cs_uav_count = _max(cs_uav_count, slot + 1);
+    }
+
+    IC void Dispatch(const u32 groups_x, const u32 groups_y, const u32 groups_z)
+    {
+        R_ASSERT(cs);
+        stat.calls++;
+
+        auto* context = HW.get_context(context_id);
+
+        // SRVs first: this also applies the previous dispatch's unbinds, so a resource it read can be written here
+        SRVSManager.Apply(context_id);
+        if (cs_uav_count)
+            context->CSSetUnorderedAccessViews(0, cs_uav_count, cs_uavs, nullptr);
+        constants.flush();
+
+        context->Dispatch(groups_x, groups_y, groups_z);
+
+        if (cs_uav_count)
+        {
+            std::fill_n(cs_uavs, cs_uav_count, nullptr);
+            context->CSSetUnorderedAccessViews(0, cs_uav_count, cs_uavs, nullptr);
+            cs_uav_count = 0;
+        }
+        for (u32 slot = 0; slot < cs_srv_count; ++slot)
+            SRVSManager.SetCSResource(slot, nullptr);
+        cs_srv_count = 0;
+    }
 
     //ICF void Compute(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ);
 

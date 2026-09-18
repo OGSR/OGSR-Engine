@@ -13,7 +13,7 @@ public:
     {
         //	Actually these values are 128
         mtMaxPixelShaderTextures = 16,
-        mtMaxVertexShaderTextures = 4,
+        mtMaxVertexShaderTextures = 8, // the grass VS: wind + the 4 bend maps (render_PLAN_bend_map.md B3)
         mtMaxGeometryShaderTextures = 16,
         mtMaxHullShaderTextures = 16,
         mtMaxDomainShaderTextures = 16,

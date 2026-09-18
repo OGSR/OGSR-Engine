@@ -425,10 +425,9 @@ void CRender::Calculate()
     if (m_bFirstFrameAfterReset)
         return;
 
-    std::copy(std::begin(grass_shader_data.pos), std::end(grass_shader_data.pos), std::begin(grass_shader_data_old.pos));
-    std::copy(std::begin(grass_shader_data.dir), std::end(grass_shader_data.dir), std::begin(grass_shader_data_old.dir));
+    // this frame's benders for the grass and tree shaders (and the same ones last frame)
+    g_pGamePersistent->GrassBendersFrame();
 
-    //
     Lights.UpdateSun();
 
     // Clear selection

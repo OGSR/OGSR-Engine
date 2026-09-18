@@ -57,6 +57,8 @@ enum : u32
 };
 extern ECORE_API u32 ps_r_ao_mode;
 
+extern int ps_r_benders_map_debug; // bend map view in a corner: 0 off, 1 push / down, 2 height (render_PLAN_bend_map.md B2)
+
 extern ECORE_API u32 ps_r_sun_quality; //	=	0;
 
 extern ECORE_API int ps_r__LightSleepFrames;
@@ -199,7 +201,7 @@ enum : u64
     R2FLAGEXT_RAIN_DROPS = 1ull << 12,
     R2FLAGEXT_RAIN_DROPS_CONTROL = 1ull << 13,
     R2FLAGEXT_DISABLE_STATIC_LOD_TEXTURES = 1ull << 14,
-    // = 1ull << 15,
+    R2FLAGEXT_WIND_BY_HEIGHT = 1ull << 15,
     R2FLAG_DBG_TAA_JITTER_ENABLE = 1 << 16,
     R2FLAG_EXP_MT_RAIN_DRAW = 1 << 17,
     R2FLAGEXT_TERRAIN_PARALLAX = 1ull << 18,

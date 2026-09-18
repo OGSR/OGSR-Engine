@@ -54,6 +54,17 @@ dx10ConstantBuffer& R_constants::GetCBuffer<R_constants::BT_DomainBuffer>(R_cons
     return *cmd_list.m_aDomainConstants[iBufferIndex];
 }
 
+template <>
+dx10ConstantBuffer& R_constants::GetCBuffer<R_constants::BT_Compute>(R_constant* C) const
+{
+    //	Decode index
+    const int iBufferIndex = (C->destination & RC_dest_compute_cb_index_mask) >> RC_dest_compute_cb_index_shift;
+
+    VERIFY(iBufferIndex < CBackend::MaxCBuffers);
+    VERIFY(cmd_list.m_aComputeConstants[iBufferIndex]);
+    return *cmd_list.m_aComputeConstants[iBufferIndex];
+}
+
 void R_constants::flush_cache() const
 {
     const auto context_id = cmd_list.context_id; // TODO: constant buffer should be encapsulated, so no ctx ID needed

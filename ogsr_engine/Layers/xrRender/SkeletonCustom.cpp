@@ -485,13 +485,17 @@ void CKinematics::CalculateBones_Invalidate()
 void CKinematics::Spawn()
 {
     inherited::Spawn();
+
     // bones
     for (u32 i = 0; i < bones->size(); i++)
         bone_instances[i].construct();
     Update_Callback = nullptr;
+
     CalculateBones_Invalidate();
+
     // wallmarks
     ClearWallmarks();
+
     Visibility_Invalidate();
     LL_SetBoneRoot(0);
 }
@@ -499,6 +503,7 @@ void CKinematics::Spawn()
 void CKinematics::Depart()
 {
     inherited::Depart();
+
     // wallmarks
     ClearWallmarks();
 
@@ -513,6 +518,12 @@ void CKinematics::Depart()
     // visibility
     children.insert(children.end(), children_invisible.begin(), children_invisible.end());
     children_invisible.clear();
+
+    for (auto& c_it : children)
+    {
+        CSkeletonX* _c = smart_cast<CSkeletonX*>(c_it);
+        _c->set_simple_visible(true);
+    }
 }
 
 void CKinematics::Release()
@@ -575,6 +586,37 @@ void CKinematics::LL_SetBonesVisible(VisMask mask)
     }
     CalculateBones_Invalidate();
     Visibility_Invalidate();
+}
+
+void CKinematics::LL_SetMeshVisible(u16 bone_id, bool val, bool bRecursive)
+{
+    for (auto& c_it : children)
+    {
+        CSkeletonX* _c = smart_cast<CSkeletonX*>(c_it);
+        if (_c->uses_bone(bone_id))
+        {
+            _c->set_simple_visible(val);
+            // can we have more that one child using the same bone? if so, we should not break here
+        }
+
+        if (bRecursive)
+            for (const auto& C : LL_GetData(bone_id).children)
+                LL_SetMeshVisible(C->GetSelfID(), val, bRecursive);
+    }
+}
+
+bool CKinematics::LL_GetMeshVisible(u16 bone_id)
+{
+    for (auto& c_it : children)
+    {
+        CSkeletonX* _c = smart_cast<CSkeletonX*>(c_it);
+        if (_c->uses_bone(bone_id))
+        {
+            return _c->get_simple_visible();
+        }
+    }
+
+    return true;
 }
 
 void CKinematics::Visibility_Update()

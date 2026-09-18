@@ -81,6 +81,9 @@ public:
     virtual VisMask LL_GetBonesVisible() = 0;
     virtual void LL_SetBonesVisible(VisMask mask) = 0;
 
+	virtual void LL_SetMeshVisible(u16 bone_id, bool val, bool bRecursive) {}
+    virtual bool LL_GetMeshVisible(u16 bone_id) { return false; }
+
     // Main functionality
     virtual void CalculateBones(BOOL bForceExact = FALSE) = 0; // Recalculate skeleton
     virtual void CalculateBones_Invalidate() = 0;

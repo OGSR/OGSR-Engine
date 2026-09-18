@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "detailmodel.h"
+#include <Utilities\FlexibleVertexFormat.h>
 
 constexpr D3DVERTEXELEMENT9 dwDecl[]{
     {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
@@ -125,7 +126,8 @@ void CDetail::LoadGeom()
 
     DetailGeom.create(dwDecl, DetailVb, DetailIb);
 
-    for (size_t it{2}; it <= 6; ++it)
+    constexpr size_t last_it = FVF::GetDeclLength(dwDecl) - 1;
+    for (size_t it{2}; it <= last_it; ++it)
     {
         auto& dcl = DetailGeom->dcl->dx10_dcl_code.at(it);
         dcl.InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;

@@ -78,9 +78,12 @@ void dx10ConstantBuffer::Flush(const u32 context_id)
 {
     if (m_bChanged)
     {
+        // A limited upload leaves the rest of the discarded buffer undefined: the draw it was set for does not read it
+        const u32 size = m_uiUploadLimit ? m_uiUploadLimit : m_uiBufferSize;
+
         D3D11_MAPPED_SUBRESOURCE pSubRes;
         R_CHK(HW.get_context(context_id)->Map(m_pBuffer, 0, D3D_MAP_WRITE_DISCARD, 0, &pSubRes));
-        CopyMemory(pSubRes.pData, m_pBufferData, m_uiBufferSize);
+        CopyMemory(pSubRes.pData, m_pBufferData, size);
         HW.get_context(context_id)->Unmap(m_pBuffer, 0);
         m_bChanged = false;
     }
@@ -88,6 +91,8 @@ void dx10ConstantBuffer::Flush(const u32 context_id)
     //{
     //    Msg("skip buffer set [%s]", m_strBufferName.c_str());
     //}
+
+    m_uiUploadLimit = 0;
 }
 
 void dx10ConstantBuffer::dbg_dump() const

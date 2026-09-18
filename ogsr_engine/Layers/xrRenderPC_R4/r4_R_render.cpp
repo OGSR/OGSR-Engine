@@ -351,6 +351,9 @@ void CRender::Render()
     // r_main.sync();
     // Main calc end
 
+      // Before every pass that bends grass or bushes: the shadow passes on deferred contexts run after this one (render_PLAN_bend_map.md 2.3)
+    Target->phase_benders_map(cmd_list);
+
     Target->phase_scene_prepare();
 
     {

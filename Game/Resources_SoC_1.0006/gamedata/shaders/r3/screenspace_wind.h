@@ -92,10 +92,17 @@ float3 ssfx_wind_grass(float3 pos, float H, wind_setup W, const bool for_old_fra
 
 #else // Non Grass
 
+float hash12(float2 p)
+{
+    float3 p3 = frac(float3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 19.19);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
 float3 ssfx_wind_tree_trunk(const float3x4 m_xform, float3 pos, float Tree_H, wind_setup W, const bool for_old_frame = false)
 {
-    // Phase ( from matrix ) + Offset
-    float Phase = m_xform._24 + (for_old_frame ? ssfx_wind_anim_old.z : ssfx_wind_anim.z) * W.trees_trunk_animspeed;
+    // Phase ( per tree, from its xz position ) + Offset. OGSR: was the base height m_xform._24, so trees on flat ground swayed in lockstep
+    float Phase = hash12(m_xform._14_34) * 6.28318f + (for_old_frame ? ssfx_wind_anim_old.z : ssfx_wind_anim.z) * W.trees_trunk_animspeed;
 
     // Trunk wave
     float TWave = (cos(Phase) * sin(Phase * 5.0f) + 0.5f) * W.trees_bend;
@@ -152,7 +159,27 @@ float3 ssfx_wind_tree_branches(const float3x4 m_xform, float3 pos, float Tree_H,
     // Add trunk animation
     branchMotion.xz += Trunk.xy;
 
+#ifdef WIND_BY_HEIGHT
+    // OGSR: whole plants bend (tc_y from tree_flex_v): keep the stems about as long, a point swung aside by d at height H drops by d^2 / 2H
+    branchMotion.y -= dot(branchMotion.xz, branchMotion.xz) / (2.0f * max(Tree_H, 0.5f));
+#endif
+
     return branchMotion;
+}
+
+// The v that limits how far a branch / bush vertex moves, for the branch wind (screenspace_wind.h) and the benders: they move it by
+// (1 - v), v = 1 stays put. SSS takes the base texture v, right for cards with the stem at v = 1. WIND_BY_HEIGHT (textures listed in
+// [tree_wind_by_height], configs\tree_wind.ltx, BlenderTree.cpp) takes the height in the model instead (H: above the instance origin,
+// model_top: the instance's v_tree.ext.x), so atlases (reeds) and upside-down cards (young firs) bend as one plant: stiff at the
+// ground, free at the top (agent/render_REVIEW_atmos_weather.md section 10.2)
+float tree_flex_v(float tc_y, float H, float model_top)
+{
+#ifdef WIND_BY_HEIGHT
+    const float t = saturate(H / max(model_top, 0.5f));
+    return 1.0f - t * t;
+#else
+    return tc_y;
+#endif
 }
 
 #endif

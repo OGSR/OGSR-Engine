@@ -786,6 +786,8 @@ HRESULT CRender::shader_compile(LPCSTR name, DWORD const* pSrcData, UINT SrcData
 
     appendShaderOption(ps_r2_ls_flags.test(R2FLAGEXT_SSFX_INTER_BRANCHES), "SSFX_INTER_BRANCHES", "1");
 
+    appendShaderOption(ps_r2_ls_flags.test(R2FLAGEXT_WIND_BY_HEIGHT), "WIND_BY_HEIGHT", "1");
+
     if (ps_ssfx_rain_1.w > 0.f)
     {
         sprintf_s(c_rain_quality, "%.0f", ps_ssfx_rain_1.w);

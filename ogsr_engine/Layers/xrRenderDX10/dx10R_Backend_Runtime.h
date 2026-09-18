@@ -285,17 +285,6 @@ IC void CBackend::ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology)
     }
 }
 
-//IC void CBackend::Compute(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ)
-//{
-//    stat.calls++;
-//
-//    SRVSManager.Apply(context_id);
-//    StateManager.Apply();
-//    //	State manager may alter constants
-//    constants.flush();
-//    HW.get_context(context_id)->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
-//}
-
 IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC, u32 inst_cnt)
 {
     D3D_PRIMITIVE_TOPOLOGY Topology = TranslateTopology(T);
@@ -738,31 +727,29 @@ ICF void CBackend::ApplyRTandZB()
     m_bChangedRTorZB = false;
 }
 
-IC void CBackend::get_ConstantDirect(const shared_str& n, u32 DataSize, void** pVData, void** pGData, void** pPData, bool assert)
+IC void* CBackend::get_ConstantDirectPrefix(const shared_str& n, const u32 used_size) const
 {
-    const ref_constant C = get_c(n);
+    R_constant* C = get_c(n)._get();
+    if (!C || !(C->destination & RC_dest_vertex))
+        return nullptr;
 
-    if (assert && !C)
+    void* data{};
+    constants.access_direct(C, used_size, &data, nullptr, nullptr);
+    if (data)
     {
-        if (ctable)
-            ctable->dbg_dump(context_id);
-        else
-            Msg("! ERROR: ctable is null!");
+        constants.limit_upload_vs(C, used_size);
+        //C->was_inited = true;
+    }
+    return data;
+}
 
-        ASSERT_FMT(FALSE, "! ERROR: failed to find shader constant '%s'", n.c_str());
-    }
+IC bool CBackend::set_ConstantDirect(const shared_str& n, const void* data, const u32 size) const
+{
+    R_constant* C = get_c(n)._get();
+    if (!C)
+        return false;
 
-    if (C)
-    {
-        constants.access_direct(&*C, DataSize, pVData, pGData, pPData);
-    }
-    else
-    {
-        if (pVData)
-            *pVData = nullptr;
-        if (pGData)
-            *pGData = nullptr;
-        if (pPData)
-            *pPData = nullptr;
-    }
+    constants.set_direct(C, data, size);
+    //C->was_inited = true;
+    return true;
 }

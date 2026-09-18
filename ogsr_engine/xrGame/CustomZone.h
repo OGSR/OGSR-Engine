@@ -252,8 +252,9 @@ protected:
     size_t grassbender_id{};
     u32 grassbender_frame{};
 
+    void GrassBenderRelease();
     void GrassZoneUpdate();
-
+    
     //объект партиклов обычного состояния зоны
     CParticlesObject* m_pIdleParticles;
 

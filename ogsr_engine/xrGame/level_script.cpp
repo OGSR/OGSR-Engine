@@ -1051,6 +1051,13 @@ void CLevel::script_register(lua_State* L)
             def("set_weather_next", &set_weather_next), def("set_weather_fx", &set_weather_fx), def("start_weather_fx_from_time", &start_weather_fx_from_time),
             def("is_wfx_playing", &is_wfx_playing), def("get_wfx_time", &get_wfx_time), def("stop_weather_fx", &stop_weather_fx), def("environment", &environment),
 
+            // interactive grass / bushes: a still bender (id, position, radius (<= 0: default), strength[, direction: pushes only along it]) until removed by id (tests)
+            def("grass_bender_place", [](u16 id, const Fvector& pos, float radius, float strength) { g_pGamePersistent->GrassBendersPlace(id, pos, {0.f, -99.f, 0.f}, radius, strength); }),
+            def("grass_bender_place", [](u16 id, const Fvector& pos, float radius, float strength, const Fvector& dir) { g_pGamePersistent->GrassBendersPlace(id, pos, dir, radius, strength); }),
+            def("grass_bender_remove", [](u16 id) { g_pGamePersistent->GrassBendersRemoveById(id); }),
+            // an explosion bender like a grenade's (Explosive.cpp: radius = blast radius x 2), runs out by itself
+            def("grass_bender_explosion", [](u16 id, const Fvector& pos, float radius) { g_pGamePersistent->GrassBendersAddExplosion(id, pos, {0.f, -99.f, 0.f}, 1.33f, ps_ssfx_int_grass_params_2.y, ps_ssfx_int_grass_params_2.x, radius); }),
+
             def("set_time_factor", &set_time_factor), def("get_time_factor", &get_time_factor),
 
             def("set_game_difficulty", &set_game_difficulty), def("get_game_difficulty", &get_game_difficulty),

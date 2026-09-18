@@ -24,7 +24,12 @@ public:
     template <typename T>
     void seta(R_constant* C, R_constant_load& L, const u32 e, const T& A);
 
-    void* AccessDirect(R_constant_load& L, const u32 DataSize);
+    void* AccessDirect(const R_constant_load& L, const u32 DataSize);
+    // Copies data into the member at L and marks the buffer changed only if it differs (AccessDirect always marks it)
+    void SetDirect(const R_constant_load& L, const void* data, u32 size);
+    // The next Flush copies only the first `size` bytes: the draw it is set for reads no further (with WRITE_DISCARD the rest is undefined).
+    // For buffers whose readers index into one member (bones); reset by every Flush
+    void LimitUpload(u32 size);
 
     void dbg_dump() const;
 
@@ -44,6 +49,7 @@ private:
     u32 m_uiBufferSize; //	Cache buffer size for debug validation
     void* m_pBufferData;
     bool m_bChanged;
+    u32 m_uiUploadLimit{}; // LimitUpload, 0 = whole buffer
 
     //	Never try to copy objects of this class due to the pointer and autoptr members
     dx10ConstantBuffer(const dx10ConstantBuffer&) = delete;
