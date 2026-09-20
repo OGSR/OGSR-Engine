@@ -1454,6 +1454,7 @@ bool CCar::Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos)
     if (!Owner())
     {
         if (Enter(pos, dir, foot_pos))
+            Actor()->StopAnyMove();
             return true;
     }
 
