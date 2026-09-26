@@ -6,10 +6,14 @@ v2p_bumped _main(v_model I)
     float4 w_pos = I.P;
 
     // Eye-space pos/normal
-    v2p_bumped O;
+    v2p_bumped O = (v2p_bumped)0; // tess.hs reads every field (RDrops is only written by the HUD VS)
     O.hpos = mul(m_WVP, w_pos);
     O.hpos_curr = O.hpos;
+#ifdef SKIN_NONE
+    O.hpos_old = mul(m_WVP_old, I.P);
+#else
     O.hpos_old = mul(m_WVP_old, I.P_old);
+#endif
     O.hpos.xy = get_taa_jitter(O.hpos);
     float2 tc = I.tc;
     float3 Pe = mul(m_WV, w_pos);

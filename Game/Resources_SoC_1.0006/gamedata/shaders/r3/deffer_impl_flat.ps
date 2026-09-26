@@ -169,7 +169,7 @@ f_deffer main(p_flat I)
     float3 dt = d_R + d_G + d_B + d_A;
     D.rgb = 2 * D.rgb * dt;
 
-    G = g_R + g_G + g_B + g_A;
+    //G = g_R + g_G + g_B + g_A;
 
 #ifdef SSFX_PUDDLES // Puddles Mix
     if (need_render_puddles)

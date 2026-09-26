@@ -369,7 +369,7 @@ f_deffer main(p_bumped I)
     C.rgb = (Sr.base.rgb + Sg.base.rgb + Sb.base.rgb + Sa.base.rgb) * C.rgb * 2.0;
 
     // Gloss
-    float G = Sr.gloss + Sg.gloss + Sb.gloss + Sa.gloss;
+    float G = 0.001; //float G = Sr.gloss + Sg.gloss + Sb.gloss + Sa.gloss;
 
 #ifdef SSFX_PUDDLES // Puddles Mix
     if (need_render_puddles)
