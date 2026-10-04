@@ -251,6 +251,7 @@ public:
     void phase_smap_direct(CBackend& cmd_list, light* L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L) const;
+    void phase_smap_spot_end(CBackend& cmd_list) const;
     void phase_accumulator(CBackend& cmd_list);
     void phase_vol_accumulator(CBackend& cmd_list, bool cascade);
     void phase_blur(CBackend& cmd_list);

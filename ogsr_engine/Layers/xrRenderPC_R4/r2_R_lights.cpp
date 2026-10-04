@@ -24,13 +24,19 @@ struct light_ctx
 void CRender::render_lights_shadowed_one(light_ctx& task)
 {
     auto build = [this, &task] {
+        ZoneScopedN("smap_light_build");
+
         auto& dsgraph = get_context(task.context_id);
         light* L = task.lights[task.curr];
+
+        // Point lights come in as 6 OMNIPART lights; value = shadow map size
+        ZoneText(L->flags.type == IRender_Light::OMNIPART ? "omnipart" : "spot", L->flags.type == IRender_Light::OMNIPART ? 8 : 4);
+        ZoneValue(L->X.S.size);
 
         // use smapvis only for static light sources
         if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS) && !L->get_moveable())
         {
-            L->svis[dsgraph.context_id].begin();
+            L->svis[dsgraph.context_id].begin(L->X.S.size);
         }
 
         dsgraph.phase = PHASE_SMAP_LIGHTS;
@@ -56,7 +62,17 @@ void CRender::render_lights_shadowed_one(light_ctx& task)
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(L->X.S.view);
                 dsgraph.cmd_list.set_xform_project(L->X.S.project);
-                dsgraph.r_dsgraph_render_graph(0);
+
+                // smapvis tests a static caster against what is in the shadow map so far, and a caster found invisible stays culled until the light
+                // changes. So the test runs before dynamic objects (NPCs, doors) and grass are drawn: they come and go and must not hide a static caster
+                dsgraph.r_dsgraph_render_graph_static(0);
+
+                if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS) && !L->get_moveable())
+                {
+                    L->svis[dsgraph.context_id].end();
+                }
+
+                dsgraph.r_dsgraph_render_graph_dynamic(0);
 
                 if (ps_r2_ls_flags.test(R2FLAG_LIGHT_DETAILS))
                 {
@@ -67,10 +83,7 @@ void CRender::render_lights_shadowed_one(light_ctx& task)
                     }
                 }
 
-                if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS) && !L->get_moveable())
-                {
-                    L->svis[dsgraph.context_id].end();
-                }
+                Target->phase_smap_spot_end(dsgraph.cmd_list);
 
                 if (++task.curr < task.lights.size())
                     render_lights_shadowed_one(task);
@@ -132,8 +145,10 @@ void CRender::render_lights_shadowed(light_Package& LP)
             {
                 L->optimize_smap_size();
 
-                if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS) && !L->get_moveable())
+                // A light may already be in the list: one whose smapvis query was still pending at the last flush stays there
+                if (!ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS) && !L->get_moveable() && !L->in_last_frame)
                 {
+                    L->in_last_frame = true;
                     Lights_LastFrame.push_back(L);
                 }
             }
@@ -329,7 +344,7 @@ void CRender::render_lights(light_Package& LP)
                 //p_light->vis_update();
                 if (p_light->vis.visible)
                 {
-                    p_light->optimize_smap_size();
+                    p_light->smap_xform_calc(); // no shadow map: only the matrices, for the projective texture
                     Target->accum_spot(cmd_list, p_light);
                 }
             }

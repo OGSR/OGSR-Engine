@@ -492,21 +492,26 @@ void CRender::Render()
         ZoneScopedN("Lights_LastFrame/flushoccq");
 
         PIX_EVENT(DEFER_FLUSH_OCCLUSION);
-        for (const auto& it : Lights_LastFrame)
+        for (auto* it : Lights_LastFrame)
         {
             if (nullptr == it)
                 continue;
-            // try
-            //{
-            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-                it->svis[id].flush();
-            /*}
-            catch (...)
-            {
-                Msg("! Failed to flush-OCCq on light [%d] %X", it, *(u32*)(&Lights_LastFrame[it]));
-            }*/
+
+#pragma todo("SIMP: словил тут какой то краш разок на загрузке, надо иметь ввиду если я снова решу включить smapvis")
+            for (auto& svi : it->svis)
+                svi.flush();
         }
-        Lights_LastFrame.clear();
+
+        // Keep the lights whose query is not ready yet, so it is polled every frame even if the light is not visible: a query nobody polls for 100 frames
+        // is freed by R_occlusion::cleanup_lost, and the light would lose that test (a stale handle reads as "not available")
+        std::erase_if(Lights_LastFrame, [](light* L) {
+            if (!L)
+                return true;
+            if (std::ranges::any_of(L->svis, [](const smapvis& svi) { return svi.waiting(); }))
+                return false;
+            L->in_last_frame = false;
+            return true;
+        });
     }
 
     // Lighting

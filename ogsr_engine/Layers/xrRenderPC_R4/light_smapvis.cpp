@@ -15,16 +15,36 @@ smapvis::~smapvis()
 
 void smapvis::invalidate()
 {
+    // The light moved or changed while a test was pending: its result means nothing now, give the query back
+    if (state == state_waiting)
+    {
+        RImplementation.occq_free(testQ_id);
+        testQ_id = R_occlusion::iInvalidHandle;
+    }
+
     state = state_sleeping;
     testQ_V = nullptr;
     frame_sleep = Device.dwFrame + ps_r__LightSleepFrames;
     invisible.clear();
+    cull_size = std::numeric_limits<u32>::max();
 }
 
-void smapvis::begin()
+void smapvis::begin(const u32 size)
 {
     auto& dsgraph = RImplementation.get_context(context_id);
     dsgraph.clear_Counters();
+
+    smap_size = size;
+
+    // With r2_disable_smapvis nothing is tested either: the known invisible casters are not skipped, so they would shift 'test_current' and be tested again.
+    // Read once here so that a console toggle between begin() and end() can not mix the two modes
+    active = !ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS);
+    if (!active)
+        return;
+
+    // Casters found invisible at a smaller shadow map may cast a visible shadow at this one: test again. A pending query is left to finish first
+    if (state != state_waiting && !invisible.empty() && size > cull_size)
+        invalidate();
 
     switch (state)
     {
@@ -58,6 +78,9 @@ void smapvis::end()
 
     dsgraph.set_Feedback(nullptr, 0);
 
+    if (!active)
+        return;
+
     switch (state)
     {
     case state_sleeping:
@@ -81,8 +104,15 @@ void smapvis::end()
             dsgraph.r_dsgraph_render_graph(0);
 
             RImplementation.occq_end(testQ_id, dsgraph.cmd_list.context_id);
+            testQ_size = smap_size;
 
             state = state_waiting;
+        }
+        else if (ts <= test_current)
+        {
+            // Fewer casters than already tested (the caster set changed): the breakpoint was never reached and never will be.
+            // The rest were found visible, use the result as it is
+            state = state_using;
         }
         break;
     case state_using:
@@ -115,6 +145,7 @@ void smapvis::finish()
         ZoneScoped;
 
         const auto fragments = RImplementation.occq_free(testQ_id, true);
+        testQ_id = R_occlusion::iInvalidHandle;
         handle_occ_result(fragments);
     }
     invalidate();
@@ -129,6 +160,7 @@ void smapvis::handle_occ_result(const R_occlusion::occq_result fragments)
         // this is invisible shadow-caster, register it
         // next time we will not get this caster, so 'test_current' remains the same
         invisible.push_back(testQ_V);
+        cull_size = std::min(cull_size, testQ_size);
 
         test_total--;
     }
