@@ -45,6 +45,9 @@ void dx10StateManager::Reset()
 
     m_bOverrideScissoring = false;
     m_bOverrideScissoringValue = FALSE;
+    m_bOverrideDepthBias = false;
+    m_fOverrideSlopeScaledDepthBias = 0.f;
+    m_fOverrideDepthBiasClamp = 0.f;
     m_uiSampleMask = 0xffffffff;
 }
 
@@ -61,6 +64,9 @@ void dx10StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
 
     if (m_bOverrideScissoring)
         EnableScissoring(m_bOverrideScissoringValue);
+
+    if (m_bOverrideDepthBias)
+        SetDepthBias(m_fOverrideSlopeScaledDepthBias, m_fOverrideDepthBiasClamp);
 }
 
 void dx10StateManager::SetDepthStencilState(ID3DDepthStencilState* pDSState)
@@ -388,4 +394,27 @@ void dx10StateManager::OverrideScissoring(bool bOverride, BOOL bValue)
             m_RDesc.ScissorEnable = tmpDesc.ScissorEnable;
         }
     }
+}
+
+void dx10StateManager::SetDepthBias(const float SlopeScaled, const float Clamp)
+{
+    ValidateRDesc();
+
+    if (m_RDesc.DepthBias != 0 || m_RDesc.SlopeScaledDepthBias != SlopeScaled || m_RDesc.DepthBiasClamp != Clamp)
+    {
+        m_bRSChanged = true;
+        m_RDesc.DepthBias = 0;
+        m_RDesc.SlopeScaledDepthBias = SlopeScaled;
+        m_RDesc.DepthBiasClamp = Clamp;
+    }
+}
+
+void dx10StateManager::OverrideDepthBias(const bool bOverride, const float SlopeScaled, const float Clamp)
+{
+    m_bOverrideDepthBias = bOverride;
+    m_fOverrideSlopeScaledDepthBias = bOverride ? SlopeScaled : 0.f;
+    m_fOverrideDepthBiasClamp = bOverride ? Clamp : 0.f;
+
+    // Off: back to no bias, what every material pass state has
+    SetDepthBias(m_fOverrideSlopeScaledDepthBias, m_fOverrideDepthBiasClamp);
 }

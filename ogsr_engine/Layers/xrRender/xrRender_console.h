@@ -2,6 +2,7 @@
 
 // Common
 extern ECORE_API u32 r2_SmapCascade0Size, /*r2_SmapCascade1Size,*/ r2_SmapCascade2Size, r2_SmapLightsSize, r2_SmapRainSize;
+extern int r_lights_smap_min, r_lights_smap_max;
 
 extern ECORE_API u32 ps_r_pp_aa_mode;
 extern ECORE_API u32 ps_r_dlss_preset;
@@ -71,6 +72,9 @@ extern ECORE_API float ps_r__LOD;
 extern ECORE_API float ps_r__ssaDISCARD;
 extern ECORE_API int ps_r__tf_Anisotropic, ps_r__tf_Anisotropic_SMAP;
 extern ECORE_API float ps_r__tf_Mipbias, ps_r__tf_Mipbias_SMAP;
+
+extern float ps_r2_ls_slope_bias;
+extern float ps_r2_ls_slope_bias_clamp;
 
 extern float ps_r2_no_details_radius;
 extern float ps_r2_no_rain_radius;
@@ -143,7 +147,6 @@ extern ECORE_API float ps_ssfx_wpn_dof_2;
 extern Fvector4 ps_ssfx_int_grass_params_1;
 extern ECORE_API Fvector4 ps_ssfx_grass_shadows;
 extern Fvector3 ps_ssfx_shadow_cascades;
-extern ECORE_API Fvector3 ps_ssfx_shadows;
 extern Fvector4 ps_ssfx_wind_grass, ps_ssfx_wind_trees;
 extern ECORE_API Fvector4 ps_ssfx_rain_1;
 extern ECORE_API Fvector4 ps_ssfx_rain_2;

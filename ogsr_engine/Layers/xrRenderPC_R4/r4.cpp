@@ -159,19 +159,15 @@ void CRender::reset_begin()
     // BUG-ID: 10646
     if (!Lights_LastFrame.empty() && !ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS))
     {
-        for (const auto& it : Lights_LastFrame)
+        for (auto* it : Lights_LastFrame)
         {
             if (nullptr == it)
                 continue;
-            //try
-            //{
-            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-                it->svis[id].finish();
-            /*}
-            catch (...)
-            {
-                Msg("! Failed to flush-OCCq on light [%d] %X", it, *(u32*)(&Lights_LastFrame[it]));
-            }*/
+
+            for (auto& svi : it->svis)
+                svi.finish();
+
+            it->in_last_frame = false;
         }
         Lights_LastFrame.clear();
     }

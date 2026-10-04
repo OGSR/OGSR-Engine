@@ -106,12 +106,18 @@ void R_occlusion::occq_end(const u32& ID, u32 context_id)
 R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
 {
     if (!enabled || ID == iInvalidHandle)
+    {
+        ID = iInvalidHandle;
         return OCC_NOT_AVAIL;
+    }
 
     std::scoped_lock slock(lock);
 
     if (ID >= used.size() || !used.at(ID).Q)
+    {
+        ID = iInvalidHandle;
         return OCC_NOT_AVAIL;
+    }
 
     ZoneScoped;
 
@@ -145,7 +151,7 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     {
         // remove from used and shrink as nesessary
         occq_free(ID);
-        ID = 0;
+        ID = iInvalidHandle;
     }
 
     return fragments;

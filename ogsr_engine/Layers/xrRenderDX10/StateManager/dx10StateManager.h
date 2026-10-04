@@ -38,7 +38,14 @@ public:
     //	Reset value to current state's value if override is disabled.
     void OverrideScissoring(bool bOverride = true, BOOL bValue = TRUE);
 
+    // Depth bias for every rasterizer state set while the override is on (material passes have none: the recorder rejects RS_DEPTHBIAS).
+    // Off restores no bias. Used by the local light shadow map pass only
+    void OverrideDepthBias(bool bOverride, float SlopeScaled = 0.f, float Clamp = 0.f);
+    bool IsDepthBiasOverridden() const { return m_bOverrideDepthBias; }
+
 private:
+    void SetDepthBias(float SlopeScaled, float Clamp);
+
     void ValidateRDesc();
     void ValidateDSDesc();
     void ValidateBDesc();
@@ -76,6 +83,9 @@ private:
 
     bool m_bOverrideScissoring;
     BOOL m_bOverrideScissoringValue;
+    bool m_bOverrideDepthBias;
+    float m_fOverrideSlopeScaledDepthBias;
+    float m_fOverrideDepthBiasClamp;
     UINT m_uiSampleMask;
 
     CBackend& cmd_list;
