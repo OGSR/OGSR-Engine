@@ -4,7 +4,7 @@
 
 float psShedulerCurrent = 10.f;
 float psShedulerTarget = 10.f;
-float psShedulerMax = 10.f;
+float psShedulerMax = 5.f;
 constexpr float psShedulerReaction = 1.f; // 0.1f;
 
 void CSheduler::Initialize() { m_processing_now = false; }
@@ -312,7 +312,7 @@ void CSheduler::ProcessStep()
             {
                 // Msg("Break ProcessStep. Processed: [%u], left in queue: [%u]", ItemsProcessed.size(), Items.size());
                 if (ItemsProcessed.size() == 1) // кто то жрет все время на кадре
-                    Msg("! Single item [%s] took whole update frame!!!", ItemsProcessed.front().scheduled_name.c_str());
+                    MsgDbg("! Single item [%s] took whole update frame!!!", ItemsProcessed.front().scheduled_name.c_str());
             }
 
             stopped = true;

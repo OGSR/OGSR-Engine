@@ -632,7 +632,7 @@ void CCC_Register()
     }
 
     extern float psShedulerMax;
-    CMD4(CCC_Float, "rs_sheduler_max", &psShedulerMax, 3.f, 66.f);
+    CMD4(CCC_Float, "rs_sheduler_max", &psShedulerMax, 3.f, 10.f);
 
     CMD1(CCC_DbgLALibDump, "dbg_lalib_dump");
 
