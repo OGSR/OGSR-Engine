@@ -157,7 +157,7 @@
     <ClCompile Include="trivial_encryptor.cpp">
       <Filter>FS</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\3rd_party\Src\tracy\public\TracyClient.cpp">
+    <ClCompile Include="..\..\3rd_party\Src\tracy\tracy\public\TracyClient.cpp">
       <Filter>Profiler</Filter>
     </ClCompile>
     <ClCompile Include="arc_db.cpp">
