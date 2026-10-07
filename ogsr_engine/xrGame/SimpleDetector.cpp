@@ -117,6 +117,7 @@ void CUIArtefactDetectorSimple::setup_internals()
     m_flash_light->set_type(IRender_Light::POINT);
     m_flash_light->set_range(pSettings->r_float(m_parent->HudItemData()->m_sect_name, "flash_light_range"));
     m_flash_light->set_hud_mode(true);
+    m_flash_light->set_moveable(true);
 
     R_ASSERT(!m_on_off_light);
     m_on_off_light = ::Render->light_create();
@@ -124,6 +125,7 @@ void CUIArtefactDetectorSimple::setup_internals()
     m_on_off_light->set_type(IRender_Light::POINT);
     m_on_off_light->set_range(pSettings->r_float(m_parent->HudItemData()->m_sect_name, "onoff_light_range"));
     m_on_off_light->set_hud_mode(true);
+    m_on_off_light->set_moveable(true);
 
     IKinematics* K = m_parent->HudItemData()->m_model;
     R_ASSERT(K);

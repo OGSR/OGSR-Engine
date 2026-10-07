@@ -19,6 +19,7 @@
 #include "script_callback_ex.h"
 #include "game_object_space.h"
 #include "script_game_object.h"
+#include "TorridZone.h"
 
 //////////////////////////////////////////////////////////////////////////
 #define PREFETCHED_ARTEFACTS_NUM 1 //количество предварительно проспавненых артефактов
@@ -413,6 +414,7 @@ BOOL CCustomZone::net_Spawn(CSE_Abstract* DC)
             m_pIdleLight->set_volumetric_intensity(IdleLightVolumetricIntensity);
             m_pIdleLight->set_volumetric_distance(IdleLightVolumetricDistance);
         }
+        m_pIdleLight->set_moveable(smart_cast<CTorridZone*>(this));
     }
     else
         m_pIdleLight = NULL;
@@ -428,6 +430,7 @@ BOOL CCustomZone::net_Spawn(CSE_Abstract* DC)
             m_pLight->set_volumetric_intensity(BlowLightVolumetricIntensity);
             m_pLight->set_volumetric_distance(BlowLightVolumetricDistance);
         }
+        m_pLight->set_moveable(smart_cast<CTorridZone*>(this));
     }
     else
         m_pLight = NULL;
