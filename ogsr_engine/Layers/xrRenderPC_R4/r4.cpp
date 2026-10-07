@@ -1060,6 +1060,7 @@ void CRender::End()
     }
 
     TracyD3D11Collect(HW.profiler_ctx);
+    gpu_zones::collect();
 
     Target->reset_target_dimensions();
 }

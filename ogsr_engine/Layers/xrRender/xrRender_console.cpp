@@ -1069,4 +1069,8 @@ void xrRender_initconsole()
     CMD1(CCC_OCC_Enable, "r_occ_enable");
     CMD4(CCC_Integer, "r_occ_delay_invisible_min", &delay_invisible_min, 1, 10);
     CMD4(CCC_Integer, "r_occ_delay_invisible_max", &delay_invisible_max, 1, 10);
+
+#ifdef TRACY_ENABLE
+    CMD4(CCC_Integer, "r_tracy_gpu_zones", &gpu_zones::enabled, 0, 1); // GPU_ZONE / GPU_ZONE_STR zones (Debug/dxGpuZones.h)
+#endif
 }

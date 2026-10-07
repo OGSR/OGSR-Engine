@@ -130,6 +130,7 @@
     <ClInclude Include="..\xrRenderDX10\imgui\Stratum2_Bold.hpp" />
     <ClInclude Include="..\xrRenderDX10\imgui\imgui_styles.hpp" />
     <ClInclude Include="..\xrRenderDX10\imgui_impl_win32.h" />
+    <ClInclude Include="..\xrRender\Debug\dxGpuZones.h" />
     <ClInclude Include="..\xrRender\DetailFormat.h" />
     <ClInclude Include="..\xrRender\ParticleEffectActions.h" />
     <ClInclude Include="..\..\Include\xrRender\RainRender.h" />
@@ -278,6 +279,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\xrRenderDX10\imgui_impl_win32.cpp" />
+    <ClCompile Include="..\xrRender\Debug\dxGpuZones.cpp" />
     <ClCompile Include="..\xrRender\ParticleEffectActions.cpp" />
     <ClCompile Include="..\xrRenderDX10\3DFluid\blender_fluid.cpp" />
     <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidData.cpp" />
