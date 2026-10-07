@@ -14,7 +14,7 @@ CPS_Instance::CPS_Instance(bool destroy_on_game_load) : ISpatial(g_SpatialSpace)
 
     g_pGamePersistent->ps_active.insert(this);
 
-    renderable.pROS_Allowed = FALSE;
+    renderable.pROS_Allowed = false;
 
     spatial.type |= STYPE_PARTICLE;
     spatial.dbg_name = "CPS_Instance";

@@ -181,6 +181,14 @@ void R_dsgraph_structure::r_dsgraph_render_graph_dynamic(u32 _priority)
                 const mapMatrixItems& items = it.second;
                 for (auto& item : *items.items)
                 {
+                    const bool need_near_projection = item.pObject && item.pObject->renderable_ForceNearProjection();
+
+                    if (need_near_projection)
+                    {
+                        cmd_list.set_xform_project(Device.mProjectNear);
+                        RImplementation.rmNear(cmd_list);
+                    }
+
                     cmd_list.set_xform_world(item.Matrix);
                     RImplementation.apply_object(cmd_list, item.pObject, phase == CRender::PHASE_NORMAL);
                     cmd_list.apply_lmaterial();
@@ -188,6 +196,12 @@ void R_dsgraph_structure::r_dsgraph_render_graph_dynamic(u32 _priority)
                     const float lod = calcLOD(item.ssa);
                     cmd_list.lod.set_lod(lod);
                     item.pVisual->Render(cmd_list, lod, phase != CRender::PHASE_NORMAL);
+
+                    if (need_near_projection)
+                    {
+                        cmd_list.set_xform_project(Device.mProject);
+                        RImplementation.rmNormal(cmd_list);
+                    }
                 }
                 items.items->clear();
             }

@@ -422,8 +422,6 @@ void CActor::cam_Update(float dt, float fFOV)
     {
         fPrevCamPos = flCurrentPlayerY;
     }
-    
-    float _viewport_near = VIEWPORT_NEAR;
 
     // calc point
     xform.transform_tiny(point);
@@ -440,6 +438,8 @@ void CActor::cam_Update(float dt, float fFOV)
         cameras[eacFirstEye]->Update(point, dangle);
         cameras[eacFirstEye]->f_fov = fFOV;
     }
+
+    float _viewport_near = VIEWPORT_NEAR;
 
     if (Level().CurrentEntity() == this && cam_active == eacFirstEye && psActorFlags.test(AF_CAM_COLLISION))
     {
