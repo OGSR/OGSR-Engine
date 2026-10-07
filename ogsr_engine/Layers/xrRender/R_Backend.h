@@ -23,6 +23,8 @@
 #include "smap_allocator.h"
 #include <comdef.h> // for _com_error
 
+#include "../xrRender/Debug/dxGpuZones.h"
+
 constexpr u32 CULL_CCW = D3DCULL_CCW;
 constexpr u32 CULL_CW = D3DCULL_CW;
 constexpr u32 CULL_NONE = D3DCULL_NONE;
@@ -576,6 +578,8 @@ public:
         }
 
         _RELEASE(pCommandList);
+
+        gpu_zones::on_submit(context_id);
     }
 
     

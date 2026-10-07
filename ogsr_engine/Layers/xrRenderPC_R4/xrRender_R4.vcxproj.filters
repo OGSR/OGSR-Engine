@@ -634,6 +634,9 @@
     <ClInclude Include="..\xrRenderDX10\imgui\imgui_styles.hpp">
       <Filter>imgui_render</Filter>
     </ClInclude>
+    <ClInclude Include="..\xrRender\Debug\dxGpuZones.h">
+      <Filter>Debug</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp">
@@ -1148,6 +1151,9 @@
     </ClCompile>
     <ClCompile Include="r4_imgui.cpp">
       <Filter>imgui_render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\xrRender\Debug\dxGpuZones.cpp">
+      <Filter>Debug</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

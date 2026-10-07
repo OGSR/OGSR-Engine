@@ -204,6 +204,7 @@ void CHW::CreateDevice(HWND m_hWnd)
 
      // Register immediate context in profiler
     profiler_ctx = TracyD3D11Context(pDevice, pContext);
+    gpu_zones::create();
 
     SetFullscreenState(psDeviceFlags.test(rsFullscreen));
 
@@ -272,6 +273,8 @@ void CHW::CreateDevice(HWND m_hWnd)
 
 void CHW::DestroyDevice()
 {
+    gpu_zones::destroy();
+
     ImGui_ImplDX11_Shutdown();
 
     //	Destroy state managers

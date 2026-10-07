@@ -217,6 +217,9 @@ void CImGuiMainWnd::Render()
     ImGui::PlotHistogram("##FPS", frames.data(), frames.size(), 0, nullptr, 0.0f, 300.0f, ImVec2{ImGui::GetContentRegionAvail().x, 100});
 
 #ifdef TRACY_ENABLE
+    if (!tracy::GetProfiler().IsConnected())
+    {
+
     ImGui::Separator();
 
     static int stack_levels = 8;
@@ -232,6 +235,8 @@ void CImGuiMainWnd::Render()
             float time_milliseconds = (float)time_micros * 0.001f;
             ImGui::Text("%*s%s: %.3fms", event.stack * 2, " ", event.name.c_str(), time_milliseconds);
         }
+    }
+
     }
 #endif
 
