@@ -59,7 +59,10 @@ public:
 
     Fmatrix mView{};
     Fmatrix mInvView{};
+
     Fmatrix mProject{};
+    Fmatrix mProjectNear{}; // special cases: mProject with near plane = HUD_VIEWPORT_NEAR. Same view, same vectors.
+
     Fmatrix mFullTransform{};
     Fmatrix mInvFullTransform{};
 

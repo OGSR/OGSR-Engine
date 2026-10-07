@@ -442,10 +442,9 @@ bool CActorCameraManager::ProcessCameraEffector(CEffectorCam* eff)
     {
         if (eff->GetHudAffect())
         {
-            SCamEffectorInfo affected = m_cam_info;
             SCamEffectorInfo diff;
 
-            cam_effector_sub(affected, prev, diff);
+            cam_effector_sub(m_cam_info, prev, diff);
 
             cam_effector_add(diff, m_cam_info_hud); // m_cam_info_hud += difference
         }

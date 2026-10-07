@@ -8,6 +8,7 @@ void CRenderDevice::_SetupStates()
     // General Render States
     mView.identity();
     mProject.identity();
+    mProjectNear.identity();
     mFullTransform.identity();
     vCameraPosition.set(0, 0, 0);
     vCameraDirection.set(0, 0, 1);
