@@ -43,7 +43,7 @@ enum
     rsHWInfo = (1ul << 14ul),
     rsCameraPos = (1ul << 15ul),
     rs_SSFX_HUD_RAINDROPS = 1ul << 16ul,
-    //rsR3 = (1ul << 17ul),
+    rsPHEF_ANGULAR_DRAG = 1ul << 17ul,
     //rsR4 = (1ul << 18ul),
     rsExclusiveMode = 1ul << 19ul,
     rsOcclusionDraw = 1ul << 20ul,

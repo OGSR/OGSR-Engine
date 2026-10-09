@@ -25,6 +25,9 @@
 #include "PHShell.h"
 #include "PHElement.h"
 #include "PHElementInline.h"
+
+#include "../xr_3da/defines.h"
+
 extern CPHWorld* ph_world;
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -511,7 +514,30 @@ void CPHElement::PhDataUpdate(dReal step)
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     if (!fis_zero(k_w))
-        dBodyAddTorque(m_body, -angular_velocity[0] * k_w, -angular_velocity[1] * k_w, -angular_velocity[2] * k_w);
+    {
+        // AD1: the drag is explicit: with k_w * fixed_step above the body inertia it reverses the angular velocity and grows it every step up to m_w_limit
+        // (light car doors with a heavy car's angular_factor fly off their hinges). ph_exp_fix_angular_drag validates it like l_air below: the drag may at most stop the rotation
+        // in one step.
+        dVector3 drag = {-angular_velocity[0] * k_w, -angular_velocity[1] * k_w, -angular_velocity[2] * k_w};
+        if (psDeviceFlags.test(rsPHEF_ANGULAR_DRAG))
+        {
+            dMatrix3 tmp, invI;
+            dMULTIPLY2_333(tmp, m_body->invI, m_body->R);
+            dMULTIPLY0_333(invI, m_body->R, tmp);
+            dVector3 dw;
+            dMULTIPLY0_331(dw, invI, drag);
+            const dReal dw_smag = dDOT(dw, dw) * fixed_step * fixed_step;
+            const dReal w_smag = dDOT(angular_velocity, angular_velocity);
+            if (dw_smag > w_smag)
+            {
+                const dReal k = _sqrt(w_smag / dw_smag);
+                drag[0] *= k;
+                drag[1] *= k;
+                drag[2] *= k;
+            }
+        }
+        dBodyAddTorque(m_body, drag[0], drag[1], drag[2]);
+    }
 
     dMass mass;
     dBodyGetMass(m_body, &mass);

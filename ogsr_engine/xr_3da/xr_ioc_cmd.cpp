@@ -647,4 +647,6 @@ void CCC_Register()
 
     extern BOOL g_console_show_always;
     CMD2(CCC_Bool, "g_console_show_always", &g_console_show_always);
+
+    CMD3(CCC_Mask, "ph_exp_fix_angular_drag", &psDeviceFlags, rsPHEF_ANGULAR_DRAG);
 };
