@@ -142,6 +142,7 @@ void CHW::CreateSwapChain2(HWND hw)
     _RELEASE(swapchain);
 
     R_CHK(m_pSwapChain->SetMaximumFrameLatency(2));
+    m_swapchain_waited = false;
     m_frameLatencyWaitableObject = m_pSwapChain->GetFrameLatencyWaitableObject();
 }
 
@@ -286,6 +287,12 @@ void CHW::DestroyDevice()
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
+    if (m_frameLatencyWaitableObject)
+    {
+        CloseHandle(m_frameLatencyWaitableObject);
+        m_frameLatencyWaitableObject = nullptr;
+    }
+
     for (auto& id : d3d_contexts_pool)
     {
         _SHOW_REF("refCount:pContext", id);
@@ -373,22 +380,18 @@ bool CHW::ThisInstanceIsGlobal() const
     return this == &HW;
 }
 
-void CHW::WaitOnSwapChain() const 
+void CHW::WaitOnSwapChain()
 { 
-    // https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitforsingleobject
+    // https://learn.microsoft.com/en-us/windows/uwp/gaming/reduce-latency-with-dxgi-1-3-swap-chains
+    // Every successful wait takes a present-queue slot and only Present gives it back, so wait at most once per presented frame:
+    // a frame that waited but did not present (window inactive, device lost) would otherwise eat a slot and the next waits would block forever.
+    if (m_swapchain_waited || !m_frameLatencyWaitableObject)
+        return;
 
-    /*
-       [in] dwMilliseconds
+    m_swapchain_waited = true;
 
-       If dwMilliseconds is zero, the function does not enter a wait state if the object is not signaled; it always returns immediately.
-    */
-
-    while (WaitForSingleObject(m_frameLatencyWaitableObject, 0))
-    {
-        // Issue X86 PAUSE or ARM YIELD instruction to reduce contention between
-        // hyper-threads
-        YieldProcessor();
-    }
+    // Blocking wait (no spinning). The timeout only guards against a hung GPU / lost signal
+    WaitForSingleObjectEx(m_frameLatencyWaitableObject, 1000, TRUE);
 }
 
 void CHW::DumpVideoMemoryUsage() const

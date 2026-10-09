@@ -1011,10 +1011,11 @@ void CRender::End()
     {
         ZoneScopedN("PresentWait");
 
-        HW.WaitOnSwapChain(); // wait for prev Present to finish. not sure that it is best place to wait, but it works
+        // Normally a no-op: the slot for this Present was taken after the previous one (end of this function). Waits on the first frame only
+        HW.WaitOnSwapChain();
     }
 
-    {
+    auto fps_lock = [] {
         ZoneScopedN("fps_lock");
 
         const auto now = std::chrono::high_resolution_clock::now();
@@ -1041,7 +1042,7 @@ void CRender::End()
         }
 
         s_LastPresentTime = std::chrono::high_resolution_clock::now();
-    }
+    };
 
     PIX_FRAME_END();
 
@@ -1049,18 +1050,30 @@ void CRender::End()
         ZoneScopedN("Present");
 
         if (psDeviceFlags.test(rsVSync))
-            {
-                // 512: DXGI_PRESENT_ALLOW_TEARING - allows for true V-Sync off with flip model
-                HW.m_pSwapChain->Present(1, 0);
-            }
+        {
+            // 512: DXGI_PRESENT_ALLOW_TEARING - allows for true V-Sync off with flip model
+            CHK_DX(HW.m_pSwapChain->Present(1, 0));
+        }
         else
-            {
-                HW.m_pSwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING);
-            }
+        {
+            CHK_DX(HW.m_pSwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING));
+        }
+
+        HW.OnPresent(); // the next WaitOnSwapChain takes a slot again
     }
 
     TracyD3D11Collect(HW.profiler_ctx);
     gpu_zones::collect();
 
     Target->reset_target_dimensions();
+
+    // Frame limiter and the wait for the next present-queue slot right after Present, not before it: nothing that reads input runs between them and
+    // the next frame's input (lower latency, as at the frame start), and the second thread tasks (joined after process_render) keep running meanwhile
+    fps_lock();
+
+    {
+        ZoneScopedN("PresentWaitNext");
+
+        HW.WaitOnSwapChain();
+    }
 }
