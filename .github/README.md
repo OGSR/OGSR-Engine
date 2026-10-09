@@ -62,6 +62,7 @@
 * [SkyLoader](https://github.com/SkyLoaderr)
 * [Shoker](https://github.com/ShokerStlk)
 * [OpenXRay](https://github.com/OpenXRay/xray-16)
+* [Advanced-X-Ray](https://github.com/DanceManiac/Advanced-X-Ray-Public)
 * [vTurbine](https://github.com/vTurbine)
 * [solbjorn](https://github.com/solbjorn)
 * [abramcumner](https://github.com/abramcumner)
