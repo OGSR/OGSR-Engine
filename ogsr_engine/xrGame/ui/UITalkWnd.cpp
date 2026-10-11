@@ -24,6 +24,7 @@
 
 CUITalkWnd::CUITalkWnd()
 {
+    SetFadeDurationDefault();
     m_pActor = NULL;
 
     m_pOurInvOwner = NULL;
@@ -96,6 +97,7 @@ void CUITalkWnd::InitTalkDialog()
     UITalkDialogWnd->Show();
 
     UITradeWnd->Hide();
+    UITradeWnd->FinishFade();
 }
 
 void CUITalkWnd::InitOthersStartDialog()

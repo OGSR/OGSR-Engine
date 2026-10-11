@@ -118,6 +118,11 @@ void CUIWindow::script_register(lua_State* L)
                   .def("IsShown", &CUIWindow::IsShown)
                   .def("SetFont", &CUIWindow::SetFont)
                   .def("GetFont", &CUIWindow::GetFont)
+                  .def("SetFadeDuration", &CUIWindow::SetFadeDuration)
+                  .def("SetFadeDurationDefault", &CUIWindow::SetFadeDurationDefault)
+                  .def("GetFadeDuration", &CUIWindow::GetFadeDuration)
+                  .def("IsFading", &CUIWindow::IsFading)
+                  .def("FinishFade", &CUIWindow::FinishFade)
 
                   .def("DetachFromParent", &CUIWindow::DetachFromParent)
 

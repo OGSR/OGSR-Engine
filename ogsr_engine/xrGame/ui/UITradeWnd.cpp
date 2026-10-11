@@ -78,6 +78,7 @@ bool others_zero_trade;
 
 CUITradeWnd::CUITradeWnd() : m_bDealControlsVisible(false), m_pTrade(NULL), m_pOthersTrade(NULL), bStarted(false)
 {
+    SetFadeDurationDefault();
     m_uidata = xr_new<CUITradeInternal>();
     Init();
     Hide();

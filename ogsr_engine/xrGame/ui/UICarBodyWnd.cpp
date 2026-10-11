@@ -35,6 +35,7 @@ void move_item(u16 from_id, u16 to_id, u16 what_id);
 
 CUICarBodyWnd::CUICarBodyWnd()
 {
+    SetFadeDurationDefault();
     m_pInventoryBox = NULL;
     Init();
     Hide();

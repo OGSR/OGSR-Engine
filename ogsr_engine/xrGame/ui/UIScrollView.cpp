@@ -199,7 +199,7 @@ void CUIScrollView::Draw()
         (*it)->GetAbsoluteRect(item_rect);
         if (visible_rect.intersected(item_rect))
         {
-            (*it)->Draw();
+            (*it)->DrawFaded();
             bDone = true;
         }
         else if (bDone)

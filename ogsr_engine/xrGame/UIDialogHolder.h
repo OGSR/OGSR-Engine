@@ -54,6 +54,10 @@ public:
     virtual void StartStopMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators);
     void AddDialogToRender(CUIWindow* pDialog);
     void RemoveDialogToRender(CUIWindow* pDialog);
+
+    // Drops the entry immediately, without fading. Called from ~CUIWindow().
+    void ForceRemoveDialogToRender(CUIWindow* pDialog);
+
     virtual void OnFrame();
     virtual bool UseIndicators() { return true; }
 };

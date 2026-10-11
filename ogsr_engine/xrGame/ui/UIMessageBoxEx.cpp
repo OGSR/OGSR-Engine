@@ -6,6 +6,7 @@
 
 CUIMessageBoxEx::CUIMessageBoxEx()
 {
+    SetFadeDurationDefault();
     m_pMessageBox = xr_new<CUIMessageBox>();
     m_pMessageBox->SetWindowName("msg_box");
     //	m_pMessageBox->SetAutoDelete(true);

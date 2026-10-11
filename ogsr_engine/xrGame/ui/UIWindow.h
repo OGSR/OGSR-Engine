@@ -89,13 +89,25 @@ public:
     virtual bool IsEnabled() { return m_bIsEnabled; }
 
     //убрать/показать окно и его дочерние окна
-    virtual void Show(bool status)
-    {
-        SetVisible(status);
-        Enable(status);
-    }
-    IC bool IsShown() { return this->GetVisible(); }
+    // With SetFadeDuration() > 0 the window fades in/out, otherwise it toggles instantly.
+    virtual void Show(bool status);
+    // Logical state: false as soon as Show(false) is called, even while the fade-out is still drawing.
+    IC bool IsShown() { return GetVisible() && m_fade_state != eFadeOut; }
     void ShowChildren(bool show);
+
+    void SetFadeDuration(float seconds) { m_fade_duration = seconds; }
+    void SetFadeDurationDefault() { m_fade_duration = -1.f; } //-- -1 == value from g_UIFadeTime
+    float GetFadeDuration() const { return m_fade_duration; }
+    IC bool IsFading() const { return m_fade_state != eFadeNone; }
+
+    // Jumps to the end of the current fade (e.g. to hide a window instantly regardless of its duration).
+    void FinishFade();
+    // Current opacity of this window alone (not multiplied by parents), 0..1.
+    float GetFadeAlpha() const;
+
+    // Draws the window with its fade opacity applied to everything it renders, including children.
+    // Use this instead of Draw() wherever a window that may fade is drawn by its owner.
+    void DrawFaded();
 
     //абсолютные координаты
     IC void GetAbsoluteRect(Frect& r);
@@ -214,6 +226,24 @@ protected:
 #endif
 
     static void create_ui_snd(ref_sound& S, LPCSTR fName);
+
+    // Fade in/out. Opacity is not written into child colors: DrawFaded() multiplies g_UIAlphaMul,
+    // which the UI renderer and fonts apply to everything drawn, so nested fades combine naturally.
+    enum EFadeState
+    {
+        eFadeNone = 0,
+        eFadeIn,
+        eFadeOut
+    };
+    EFadeState m_fade_state{eFadeNone};
+    float m_fade_duration{0.f};
+    u32 m_fade_start_time{0}; // shifted back when a fade reverses midway, so it continues from the current opacity
+    // A window is visible right after construction, so its first Show(true) must still fade in from zero.
+    bool m_fade_used{false};
+
+    float GetEffectiveFadeDuration() const;
+    float GetFadeProgress() const;
+    void UpdateFade();
 
 public:
     inline float GetMousePosX() const { return cursor_pos.x; }

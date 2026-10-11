@@ -132,11 +132,12 @@ void CDialogHolder::AddDialogToRender(CUIWindow* pDialog)
 {
     dlgItem itm(pDialog);
     xr_vector<dlgItem>::iterator it = std::find(m_dialogsToRender.begin(), m_dialogsToRender.end(), itm);
-    if ((it == m_dialogsToRender.end()) || (it != m_dialogsToRender.end() && (*it).enabled == false))
-    {
+    if (it == m_dialogsToRender.end())
         m_dialogsToRender.push_back(itm);
-        pDialog->Show(true);
-    }
+    else
+        (*it).enabled = true; // reuse the entry of a window that is still fading out
+
+    pDialog->Show(true);
 }
 
 void CDialogHolder::RemoveDialogToRender(CUIWindow* pDialog)
@@ -146,10 +147,20 @@ void CDialogHolder::RemoveDialogToRender(CUIWindow* pDialog)
     if (it != m_dialogsToRender.end())
     {
         (*it).wnd->Show(false);
-        (*it).wnd->Enable(false);
-        (*it).enabled = false;
-        m_dialogsToRender.erase(it);
+        // a fading window keeps its entry until the fade-out ends, see shedule_Update()
+        if ((*it).wnd->IsFading())
+            (*it).enabled = false;
+        else
+            m_dialogsToRender.erase(it);
     }
+}
+
+void CDialogHolder::ForceRemoveDialogToRender(CUIWindow* pDialog)
+{
+    dlgItem itm(pDialog);
+    xr_vector<dlgItem>::iterator it = std::find(m_dialogsToRender.begin(), m_dialogsToRender.end(), itm);
+    if (it != m_dialogsToRender.end())
+        m_dialogsToRender.erase(it);
 }
 
 void CDialogHolder::DoRenderDialogs()
@@ -157,8 +168,8 @@ void CDialogHolder::DoRenderDialogs()
     xr_vector<dlgItem>::iterator it = m_dialogsToRender.begin();
     for (; it != m_dialogsToRender.end(); ++it)
     {
-        if ((*it).enabled && (*it).wnd->IsShown())
-            (*it).wnd->Draw();
+        if (((*it).enabled || (*it).wnd->IsFading()) && (*it).wnd->GetVisible())
+            (*it).wnd->DrawFaded();
     }
 }
 
@@ -228,8 +239,9 @@ void CDialogHolder::OnFrame()
         MainInputReceiver()->CommitFocus(false);
     }
 
+    // fading windows (including closed ones fading out) must keep updating to finish the fade
     for (auto& it : m_dialogsToRender)
-        if (it.enabled && it.wnd->IsEnabled())
+        if (it.wnd->IsFading() || (it.enabled && it.wnd->IsEnabled()))
             it.wnd->Update();
 }
 
@@ -240,7 +252,10 @@ void CDialogHolder::shedule_Update(u32 dt)
     if (m_dialogsToRender.empty())
         return;
 
-    m_dialogsToRender.erase(std::remove_if(m_dialogsToRender.begin(), m_dialogsToRender.end(), [](const auto& it) { return !it.enabled; }), m_dialogsToRender.end());
+    // keep closed windows until their fade-out has finished
+    m_dialogsToRender.erase(
+        std::remove_if(m_dialogsToRender.begin(), m_dialogsToRender.end(), [](const auto& it) { return !it.enabled && !it.wnd->IsFading(); }),
+        m_dialogsToRender.end());
 }
 
 float CDialogHolder::shedule_Scale() { return 0.5f; }

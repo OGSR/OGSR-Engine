@@ -10,6 +10,8 @@ ENGINE_API Fvector2 g_current_font_scale = {1.f, 1.f};
 ENGINE_API float g_fontWidthScale = 1.f;
 ENGINE_API float g_fontHeightScale = 1.f;
 
+ENGINE_API float g_UIAlphaMul = 1.f;
+
 #include "../Include/xrAPI/xrAPI.h"
 #include "../Include/xrRender/RenderFactory.h"
 #include "../Include/xrRender/FontRender.h"
@@ -324,7 +326,7 @@ void CGameFont::MasterOut(BOOL bCheckDevice, BOOL bUseCoords, BOOL bScaleCoords,
 
     rs.x = (bUseCoords ? (bScaleCoords ? (DI2PX(_x)) : _x) : fCurrentX);
     rs.y = (bUseCoords ? (bScaleCoords ? (DI2PY(_y)) : _y) : fCurrentY);
-    rs.color = dwCurrentColor;
+    rs.color = UIApplyAlphaMul(dwCurrentColor);
     rs.height = fCurrentHeight;
     rs.align = eCurrentAlignment;
 

@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "dxUIRender.h"
 
+#include "../../xr_3da/GameFont.h"
+
 #include "dxUIShader.h"
 
 dxUIRender UIRenderImpl;
@@ -50,6 +52,8 @@ LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
 void dxUIRender::PushPoint(float x, float y, float z, u32 C, float u, float v)
 {
     //.	VERIFY(m_PointType==pttLIT);
+    C = UIApplyAlphaMul(C);
+
     switch (m_PointType)
     {
     case pttLIT:

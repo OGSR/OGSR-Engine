@@ -131,3 +131,14 @@ public:
     shared_str m_font_name;
     bool m_bCustom{};
 };
+
+// Alpha multiplier applied to all UI geometry (IUIRender::PushPoint) and font output.
+// Set by CUIWindow while drawing a fading window, 1.0 otherwise.
+ENGINE_API extern float g_UIAlphaMul;
+
+IC u32 UIApplyAlphaMul(u32 color)
+{
+    if (g_UIAlphaMul >= 1.f)
+        return color;
+    return subst_alpha(color, u32(color_get_A(color) * g_UIAlphaMul + 0.5f));
+}

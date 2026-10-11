@@ -18,7 +18,11 @@
 
 //////////////////////////////////////////////////////////////////////////
 
-CUITalkDialogWnd::CUITalkDialogWnd() : m_pNameTextFont(NULL) { m_ClickedQuestionID = ""; }
+CUITalkDialogWnd::CUITalkDialogWnd() : m_pNameTextFont(NULL) 
+{ 
+    SetFadeDurationDefault();
+    m_ClickedQuestionID = "";
+}
 
 CUITalkDialogWnd::~CUITalkDialogWnd() { xr_delete(m_uiXml); }
 
@@ -170,6 +174,8 @@ void CUITalkDialogWnd::AddQuestion(LPCSTR str, LPCSTR value, int number)
     }
 
     itm->Init(value, question_text.c_str());
+    itm->SetFadeDurationDefault();
+    itm->Show(true);
     itm->SetWindowName("question_item");
     UIQuestionsList->AddWindow(itm, true);
     Register(itm);
@@ -182,6 +188,8 @@ void CUITalkDialogWnd::AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor)
 {
     CUIAnswerItem* itm = xr_new<CUIAnswerItem>(m_uiXml, bActor ? "actor_answer_item" : "other_answer_item");
     itm->Init(str, SpeakerName);
+    itm->SetFadeDurationDefault();
+    itm->Show(true);
     UIAnswersList->AddWindow(itm, true);
     UIAnswersList->ScrollToEnd();
 
@@ -212,6 +220,8 @@ void CUITalkDialogWnd::AddIconedAnswer(LPCSTR text, LPCSTR texture_name, Frect t
 {
     CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
     itm->Init(text, texture_name, texture_rect);
+    itm->SetFadeDurationDefault();
+    itm->Show(true);
     UIAnswersList->AddWindow(itm, true);
     UIAnswersList->ScrollToEnd();
 }

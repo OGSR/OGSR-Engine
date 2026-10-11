@@ -243,6 +243,7 @@ void CUIGameSP::ShowHidePda(const bool show)
 
 CChangeLevelWnd::CChangeLevelWnd()
 {
+    SetFadeDurationDefault();
     m_messageBox = xr_new<CUIMessageBox>();
     m_messageBox->SetAutoDelete(true);
     AttachChild(m_messageBox);
