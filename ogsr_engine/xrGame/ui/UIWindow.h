@@ -58,6 +58,7 @@ public:
     virtual bool OnMouseUp(int mouse_btn);
     virtual void OnFocusReceive();
     virtual void OnFocusLost();
+    virtual void ResetFocus();
     virtual void UpdateFocus(bool = false);
     virtual void CommitFocus(bool = false);
     virtual bool CapturesFocusToo();

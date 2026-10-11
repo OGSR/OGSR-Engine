@@ -42,6 +42,7 @@ void CUIButton::Reset()
     m_eButtonState = BUTTON_NORMAL;
     m_bButtonClicked = false;
     m_bCursorOverWindow = false;
+    m_bMouseDown = false;
     inherited::Reset();
 }
 
@@ -73,12 +74,14 @@ bool CUIButton::OnMouse(float x, float y, EUIMessages mouse_action)
             {
                 m_eButtonState = BUTTON_PUSHED;
                 GetMessageTarget()->SendMessage(this, BUTTON_DOWN, NULL);
+                m_bMouseDown = true;
             }
         }
         else if (m_eButtonState == BUTTON_PUSHED)
         {
             if (mouse_action == WINDOW_LBUTTON_UP)
             {
+                m_bMouseDown = false;
                 if (m_bCursorOverWindow)
                     OnClick();
 
@@ -102,6 +105,7 @@ bool CUIButton::OnMouse(float x, float y, EUIMessages mouse_action)
             else if (mouse_action == WINDOW_LBUTTON_UP)
             {
                 m_eButtonState = BUTTON_NORMAL;
+                m_bMouseDown = false;
             }
         }
         break;
@@ -242,9 +246,24 @@ void CUIButton::Update()
     }
 }
 
+// The mouse button was pressed on us but its release will never arrive (cursor left / window hidden).
+void CUIButton::ReleaseMousePress()
+{
+    if (m_bMouseDown && !m_bIsSwitch)
+        m_eButtonState = BUTTON_NORMAL;
+    m_bMouseDown = false;
+}
+
+void CUIButton::ResetFocus()
+{
+    inherited::ResetFocus();
+    ReleaseMousePress(); // the cursor may already be outside, so OnFocusLost() is not called
+}
+
 void CUIButton::OnFocusLost()
 {
     inherited::OnFocusLost();
+    ReleaseMousePress();
     if (g_btnHint->Owner() == this)
         g_btnHint->Discard();
 }

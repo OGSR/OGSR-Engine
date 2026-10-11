@@ -274,6 +274,9 @@ float CUIWindow::GetEffectiveFadeDuration() const
 
 void CUIWindow::Show(bool status)
 {
+    if (!status && IsShown())
+        ResetFocus();
+
     const float duration = GetEffectiveFadeDuration();
     const bool first_fade = !m_fade_used;
 
@@ -561,6 +564,16 @@ bool CUIWindow::OnDbClick()
 bool CUIWindow::OnMouseDown(int mouse_btn) { return false; }
 
 bool CUIWindow::OnMouseUp(int mouse_btn) { return false; }
+
+void CUIWindow::ResetFocus()
+{
+    if (m_bCursorOverWindow)
+        OnFocusLost();
+    m_bCursorOverWindowChanged = false;
+
+    for (auto* child : m_ChildWndList)
+        child->ResetFocus();
+}
 
 void CUIWindow::OnFocusReceive()
 {
