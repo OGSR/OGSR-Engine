@@ -75,7 +75,9 @@ void CUI3tButton::OnFocusLost()
 void CUI3tButton::OnFocusReceive()
 {
     CUIButton::OnFocusReceive();
-    PlaySoundH();
+
+    if (IsEnabled())
+        PlaySoundH();
 }
 
 void CUI3tButton::InitSoundH(LPCSTR sound_file) { ::Sound->create(m_sound_h, sound_file, st_Effect, sg_SourceType); }
