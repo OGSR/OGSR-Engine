@@ -146,18 +146,31 @@
 			<list_font_s r="240" g="217" b="182"/>
 			<list_font r="216" g="186" b="140" font="letterica16"/>
 		</list_fps_lock>
+
+		<cap_mm_fps_lock x="20" y="230" width="143" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_mm_menu_fps_lock</text>
+		</cap_mm_fps_lock>
+		<list_mm_fps_lock x="194" y="225" width="261" height="21" list_length="5" always_show_scroll="1">
+			<options_item entry="r_mm_fps_lock" group="mm_opt_video"/>
+			<text_color>
+				<e r="216" g="186" b="140"/>
+				<d r="227" g="199" b="178"/>
+			</text_color>
+			<list_font_s r="240" g="217" b="182"/>
+			<list_font r="216" g="186" b="140" font="letterica16"/>
+		</list_mm_fps_lock>
 		
-		<cap_fullscreen x="20" y="230" width="143" height="21">
+		<cap_fullscreen x="20" y="260" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_fullscreen</text>
 		</cap_fullscreen>
-		<check_fullscreen x="194" y="225" width="30" height="21">
+		<check_fullscreen x="194" y="255" width="30" height="21">
 			<options_item entry="rs_fullscreen" group="mm_opt_video"/>
 		</check_fullscreen>
 
-		<cap_always_active x="55" y="260" width="143" height="21">
+		<cap_always_active x="55" y="290" width="143" height="21">
 			<text font="letterica16" r="215" g="195" b="170">ui_mm_always_active</text>
 		</cap_always_active>
-		<check_always_active x="20" y="258" width="30" height="21">
+		<check_always_active x="20" y="288" width="30" height="21">
 			<options_item entry="rs_always_active" group="mm_opt_video"/>
 		</check_always_active>
 
