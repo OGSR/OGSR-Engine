@@ -23,18 +23,18 @@
 	<string id="ui_st_want_to_leave_game_q">
 		<text>Do you really want to leave the ZONE?</text>
 	</string>
-	<!-- Ïåðâûé ýêðàí (èãðà çàãðóæåíà, íåäîñòàþùèå ñòðîêè) -->
+	<!-- ÐŸÐµÑ€Ð²Ñ‹Ð¹ ÑÐºÑ€Ð°Ð½ (Ð¸Ð³Ñ€Ð° Ð·Ð°Ð³Ñ€ÑƒÐ¶ÐµÐ½Ð°, Ð½ÐµÐ´Ð¾ÑÑ‚Ð°ÑŽÑ‰Ð¸Ðµ ÑÑ‚Ñ€Ð¾ÐºÐ¸) -->
 	<string id="ui_mm_return_game">
 		<text>Return to game</text>
 	</string>
 	<string id="ui_mm_quit_game">
 		<text>Quit game</text>
 	</string>
-	<!-- Ïåðâûé ýêðàí (ïîñëå ñìåðòè, íåäîñòàþùèå ñòðîêè) -->
+	<!-- ÐŸÐµÑ€Ð²Ñ‹Ð¹ ÑÐºÑ€Ð°Ð½ (Ð¿Ð¾ÑÐ»Ðµ ÑÐ¼ÐµÑ€Ñ‚Ð¸, Ð½ÐµÐ´Ð¾ÑÑ‚Ð°ÑŽÑ‰Ð¸Ðµ ÑÑ‚Ñ€Ð¾ÐºÐ¸) -->
 	<string id="st_game_over_press_jump">
 		<text>Press ($$ACTION_JUMP$$) to go to the main menu</text>
 	</string>
-	<!-- Îêíî âûáîðà ñëîæíîñòè -->
+	<!-- ÐžÐºÐ½Ð¾ Ð²Ñ‹Ð±Ð¾Ñ€Ð° ÑÐ»Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸ -->
 	<string id="ui_mm_novice">
 		<text>Novice</text>
 	</string>
@@ -50,11 +50,11 @@
 	<string id="ui_mm_back">
 		<text>Back</text>
 	</string>
-	<!-- Îêíî çàãðóçêè -->
+	<!-- ÐžÐºÐ½Ð¾ Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ¸ -->
 	<string id="ui_mm_load">
 		<text>Load</text>
 	</string>
-	<!-- çàãðóçêà ðàçíîå -->
+	<!-- Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ° Ñ€Ð°Ð·Ð½Ð¾Ðµ -->
 	<string id="ui_st_load_game_confirm">
 		<text>Loading the game will result in the loss of unsaved data. Would you like to continue?</text>
 	</string>
@@ -67,7 +67,7 @@
 	<string id="ui_load_press_any_key_to_start">
 		<text>Press any key to go to the game</text>
 	</string>
-	<!-- Îêíî ñîõðàíåíèÿ -->
+	<!-- ÐžÐºÐ½Ð¾ ÑÐ¾Ñ…Ñ€Ð°Ð½ÐµÐ½Ð¸Ñ -->
 	<string id="ui_mm_save_game">
 		<text>Save game</text>
 	</string>
@@ -80,15 +80,15 @@
 	<string id="ui_st_file_name_is_empty">
 		<text>The file name is empty</text>
 	</string>
-	<!-- Çàïðîñ íà ïðåðûâàíèå èãðû -->
+	<!-- Ð—Ð°Ð¿Ñ€Ð¾Ñ Ð½Ð° Ð¿Ñ€ÐµÑ€Ñ‹Ð²Ð°Ð½Ð¸Ðµ Ð¸Ð³Ñ€Ñ‹ -->
 	<string id="ui_mm_quit_game_message">
 		<text>Are you sure you want to quit the game?</text>
 	</string>
-	<!-- Çàïðîñ íà âûõîä â Windows -->
+	<!-- Ð—Ð°Ð¿Ñ€Ð¾Ñ Ð½Ð° Ð²Ñ‹Ñ…Ð¾Ð´ Ð² Windows -->
 	<string id="ui_mm_quit_windows_message">
 		<text>Are you sure you want to exit to Windows?</text>
 	</string>
-	<!-- Îáùèå -->
+	<!-- ÐžÐ±Ñ‰Ð¸Ðµ -->
 	<string id="ui_mm_cancel">
 		<text>Cancel</text>
 	</string>
@@ -98,15 +98,15 @@
 	<string id="ui_mm_delete">
 		<text>Delete</text>
 	</string>
-	<!-- Îêíî íàñòðîåê -->
+	<!-- ÐžÐºÐ½Ð¾ Ð½Ð°ÑÑ‚Ñ€Ð¾ÐµÐº -->
 	<string id="ui_mm_options">
 		<text>OPTIONS</text>
 	</string>
-	<!-- Ýêðàí "Âèäåî" -->
+	<!-- Ð­ÐºÑ€Ð°Ð½ "Ð’Ð¸Ð´ÐµÐ¾" -->
 	<string id="ui_mm_video">
 		<text>Video</text>
 	</string>
-	<!-- Ïðåñåòû -->
+	<!-- ÐŸÑ€ÐµÑÐµÑ‚Ñ‹ -->
 	<string id="Minimum">
 		<text>Minimum</text>
 	</string>
@@ -122,7 +122,7 @@
 	<string id="Extreme">
 		<text>Maximum</text>
 	</string>
-	<!-- áàçîâûå íàñòðîéêè âèäåî -->
+	<!-- Ð±Ð°Ð·Ð¾Ð²Ñ‹Ðµ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ¸ Ð²Ð¸Ð´ÐµÐ¾ -->
 	<string id="ui_mm_quality_presets">
 		<text>Quality settings</text>
 	</string>
@@ -131,6 +131,9 @@
 	</string>
 	<string id="ui_mm_fps_lock">
 		<text>FPS Limit</text>
+	</string>
+	<string id="ui_mm_menu_fps_lock">
+		<text>Main Menu FPS Limit</text>
 	</string>
 	<string id="ui_mm_always_active">
 		<text>Disable pause on Alt + Tab</text>
@@ -153,7 +156,7 @@
 		<text>Advanced</text>
 	</string>
 
-	<!-- Îêíî ðàñøèðåííûõ íàñòðîåê âèäåî -->
+	<!-- ÐžÐºÐ½Ð¾ Ñ€Ð°ÑÑˆÐ¸Ñ€ÐµÐ½Ð½Ñ‹Ñ… Ð½Ð°ÑÑ‚Ñ€Ð¾ÐµÐº Ð²Ð¸Ð´ÐµÐ¾ -->
 
 	<string id="qt_off">
 		<text>Off</text>
@@ -553,6 +556,9 @@
 	<string id="fpslock144">
 		<text>144 fps limit</text>
 	</string>
+	<string id="fpslock165">
+		<text>165 fps limit</text>
+	</string>
 	<string id="fpslock240">
 		<text>240 fps limit</text>
 	</string>
@@ -627,7 +633,7 @@
 		<text>Ammunition on belt (not recommended)</text>
 	</string>
 
-	<!-- Îêíî "Çâóê" -->
+	<!-- ÐžÐºÐ½Ð¾ "Ð—Ð²ÑƒÐº" -->
 	<string id="ui_mm_sound">
 		<text>Sound</text>
 	</string>
@@ -643,11 +649,11 @@
 	<string id="ui_mm_eax">
 		<text>EAX</text>
 	</string>
-	<!-- íåàêòèâíûå íàñòðîéêè çâóêà -->
+	<!-- Ð½ÐµÐ°ÐºÑ‚Ð¸Ð²Ð½Ñ‹Ðµ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ¸ Ð·Ð²ÑƒÐºÐ° -->
 	<string id="ui_mm_sound_quality">
 		<text>Sound quality</text>
 	</string>
-	<!-- Îêíî "Èãðà" -->
+	<!-- ÐžÐºÐ½Ð¾ "Ð˜Ð³Ñ€Ð°" -->
 	<string id="ui_mm_gameplay">
 		<text>Game</text>
 	</string>
@@ -715,7 +721,7 @@
 		<text>Weapon bobbing</text>
 	</string>
 
-	<!-- Îêíî "Óïðàâëåíèå" -->
+	<!-- ÐžÐºÐ½Ð¾ "Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ" -->
 	<string id="ui_mm_controls">
 		<text>Controls</text>
 	</string>

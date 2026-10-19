@@ -9,6 +9,7 @@
 #include <numeric>
 
 extern u32 g_dwFPSlimit;
+extern u32 g_dwMMenuFPSlimit;
 
 #define VIEWPORT_NEAR 0.2f
 #define HUD_VIEWPORT_NEAR 0.005f

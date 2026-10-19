@@ -132,6 +132,9 @@
 	<string id="ui_mm_fps_lock">
 		<text>Лимит FPS</text>
 	</string>
+	<string id="ui_mm_menu_fps_lock">
+		<text>Лимит FPS в меню</text>
+	</string>
 	<string id="ui_mm_always_active">
 		<text>Отключить паузу при Alt + Tab</text>
 	</string>
@@ -537,6 +540,9 @@
 	</string>
 	<string id="fpslock144">
 		<text>144 кадра</text>
+	</string>
+	<string id="fpslock165">
+		<text>165 кадров</text>
 	</string>
 	<string id="fpslock240">
 		<text>240 кадров</text>

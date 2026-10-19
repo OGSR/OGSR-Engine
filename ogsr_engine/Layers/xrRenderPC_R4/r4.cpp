@@ -1014,9 +1014,7 @@ void CRender::End()
 
         const auto now = std::chrono::high_resolution_clock::now();
         static auto s_LastPresentTime = now;
-
-        constexpr long long menuFPSlimit{60ll}, pauseFPSlimit{60ll};
-        const long long curFPSLimit = IsMainMenuActive() ? menuFPSlimit : Device.Paused() ? pauseFPSlimit : g_dwFPSlimit;
+        const long long curFPSLimit = IsMainMenuActive() ? g_dwMMenuFPSlimit : Device.Paused() ? 60ll : g_dwFPSlimit;
 
         if (curFPSLimit > 0ll)
         {
