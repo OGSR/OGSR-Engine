@@ -5,29 +5,12 @@
 #include "stdafx.h"
 #include "occRasterizer.h"
 
-#if DEBUG
-#include "dxRenderDeviceRender.h"
-#include "xrRender_console.h"
-#endif
-
 occRasterizer Raster;
 
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
-
-occRasterizer::occRasterizer()
-    : bufFrame{}, bufDepth{}, bufDepth_0{}
-#if DEBUG
-      ,
-      dbg_HOM_draw_initialized(false)
-#endif
-{}
-
-template<typename T>
+template <typename T>
 static inline void MemFill(void* dst, const T value, const size_t dstSize)
 {
-    T* ptr = reinterpret_cast<T*>(dst);
+    T* ptr = static_cast<T*>(dst);
     T* end = ptr + dstSize;
     while (ptr != end)
         *ptr++ = value;
@@ -39,7 +22,7 @@ void occRasterizer::clear()
     MemFill<float>(bufDepth, 1.f, sizeof bufDepth / sizeof(float));
 }
 
-static inline bool shared(occTri* T1, occTri* T2)
+static inline bool shared(const occTri* T1, const occTri* T2)
 {
     if (T1 == T2)
         return true;
@@ -52,7 +35,7 @@ static inline bool shared(occTri* T1, occTri* T2)
     return false;
 }
 
-void occRasterizer::propagade()
+void occRasterizer::propagade(occDepthLevel& out)
 {
     ZoneScoped;
 
@@ -100,100 +83,47 @@ void occRasterizer::propagade()
             //
             float d = pDepth[pos];
             clamp(d, -1.99f, 1.99f);
-            bufDepth_0[y][x] = df_2_s32(d);
+            out[y][x] = df_2_s32(d);
         }
     }
 }
 
-void occRasterizer::on_dbg_render()
+bool occRasterizer::test(const occDepthLevel& depth, const float _x0, const float _y0, const float _x1, const float _y1, const float _z, const bool conservative)
 {
-#if DEBUG
-    if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_HOM_DEPTH_DRAW))
+    constexpr int dim = occ_dim_0;
+    const occD z = df_2_s32up(_z) + 1;
+
+    // Samples sit on whole viewport coordinates (the rasterizer covers sample x when the triangle spans x).
+    // Default: the samples nearest to the rect's edges. A sample only says the occluder covers that point, so a box narrower than the gap
+    // between samples, or just past an occluder's silhouette, can be culled while it is visible.
+    // Conservative: the samples bracketing the rect on each side, so the rect is hidden only if occluders cover samples all around it.
+    const float fx0 = _x0 * dim, fx1 = _x1 * dim, fy0 = _y0 * dim, fy1 = _y1 * dim;
+    int x0, x1, y0, y1;
+    if (conservative)
     {
-        dbg_HOM_draw_initialized = false;
-        return;
+        x0 = iFloor(fx0);
+        x1 = iCeil(fx1);
+        y0 = iFloor(fy0);
+        y1 = iCeil(fy1);
     }
-
-    for (int i = 0; i < occ_dim_0; ++i)
+    else
     {
-        for (int j = 0; j < occ_dim_0; ++j)
-        {
-            if (bDebug)
-            {
-                Fvector quad, left_top, right_bottom, box_center, box_r;
-                quad.set((float)j - occ_dim_0 / 2.f, -((float)i - occ_dim_0 / 2.f), (float)bufDepth_0[i][j] / occQ_s32);
-                Device.mProject;
-
-                float z = -Device.mProject._43 / (float)(Device.mProject._33 - quad.z);
-                left_top.set(quad.x * z / Device.mProject._11 / (occ_dim_0 / 2.f), quad.y * z / Device.mProject._22 / (occ_dim_0 / 2.f), z);
-                right_bottom.set((quad.x + 1) * z / Device.mProject._11 / (occ_dim_0 / 2.f), (quad.y + 1) * z / Device.mProject._22 / (occ_dim_0 / 2.f), z);
-
-                box_center.set((right_bottom.x + left_top.x) / 2, (right_bottom.y + left_top.y) / 2, z);
-                box_r = right_bottom;
-                box_r.sub(box_center);
-
-                Device.mInvView.transform(box_center);
-                Device.mInvView.transform_dir(box_r);
-
-                pixel_box& tmp = dbg_pixel_boxes[i * occ_dim_0 + j];
-                tmp.center = box_center;
-                tmp.radius = box_r;
-                tmp.z = quad.z;
-                dbg_HOM_draw_initialized = true;
-            }
-
-            if (!dbg_HOM_draw_initialized)
-                return;
-
-            pixel_box& tmp = dbg_pixel_boxes[i * occ_dim_0 + j];
-            Fmatrix Transform;
-            Transform.identity();
-            Transform.translate(tmp.center);
-
-            // draw wire
-            Device.SetNearer(TRUE);
-
-            cmd_list.set_Shader(dxRenderDeviceRender::Instance().m_SelectionShader);
-            cmd_list.dbg_DrawOBB(Transform, tmp.radius, D3DCOLOR_XRGB(u32(255 * pow(tmp.z, 20.f)), u32(255 * (1 - pow(tmp.z, 20.f))), 0));
-            Device.SetNearer(FALSE);
-        }
+        x0 = iFloor(fx0 + .5f);
+        x1 = iFloor(fx1 + .5f);
+        y0 = iFloor(fy0 + .5f);
+        y1 = iFloor(fy1 + .5f);
     }
-#endif
-}
-
-IC BOOL test_Level(occD* depth, int dim, float _x0, float _y0, float _x1, float _y1, occD z)
-{
-    int x0 = iFloor(_x0 * dim + .5f);
     clamp(x0, 0, dim - 1);
-    int x1 = iFloor(_x1 * dim + .5f);
     clamp(x1, x0, dim - 1);
-    int y0 = iFloor(_y0 * dim + .5f);
     clamp(y0, 0, dim - 1);
-    int y1 = iFloor(_y1 * dim + .5f);
     clamp(y1, y0, dim - 1);
 
     for (int y = y0; y <= y1; y++)
     {
-        occD* base = depth + y * dim;
-        const occD* it = base + x0;
-        const occD* end = base + x1;
-        for (; it <= end; it++)
-            if (z < *it)
-                return TRUE;
+        const occD* row = depth[y];
+        for (int x = x0; x <= x1; x++)
+            if (z < row[x])
+                return true;
     }
-    return FALSE;
-}
-
-BOOL occRasterizer::test(float _x0, float _y0, float _x1, float _y1, float _z)
-{
-    const occD z = df_2_s32up(_z) + 1;
-    return test_Level(get_depth_level(), occ_dim_0, _x0, _y0, _x1, _y1, z);
-    /*
-    if	(test_Level(get_depth_level(2),occ_dim_2,_x0,_y0,_x1,_y1,z))
-    {
-        // Visbible on level 2 - test level 0
-        return test_Level(get_depth_level(0),occ_dim_0,_x0,_y0,_x1,_y1,z);
-    }
-    return FALSE;
-    */
+    return false;
 }

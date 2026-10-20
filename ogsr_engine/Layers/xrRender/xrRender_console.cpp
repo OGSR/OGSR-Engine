@@ -288,6 +288,9 @@ Fvector4 ps_ssfx_grass_interactive{1.f, static_cast<float>(GRASS_SHADER_DATA_COU
 Fvector4 ps_ssfx_int_grass_params_1{2.0f, 1.0f, 1.0f, 25.f};
 Fvector4 ps_ssfx_int_grass_params_2{1.0f, 5.0f, 1.0f, 1.0f};
 
+// HOM occlusion test: an object is hidden only if occluders cover the samples all around its screen rect, not just the ones nearest to its edges
+int ps_r__hom_conservative{0};
+
 BOOL ps_ssfx_terrain_grass_align{TRUE}; // Grass align
 float ps_ssfx_terrain_grass_slope{1.0f}; // Grass slope limit
 
@@ -798,6 +801,8 @@ void xrRender_initconsole()
     CMD3(CCC_Mask64, "r2_disable_static_progressive", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_PROGRESSIVE);
     CMD3(CCC_Mask64, "r2_disable_static_tree", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_TREE);
     CMD3(CCC_Mask64, "r2_disable_static_tree_progressive", &ps_r2_ls_flags_ext, R2FLAGEXT_DISABLE_STATIC_TREE_PROGRESSIVE);
+
+    CMD4(CCC_Integer, "r__hom_conservative", &ps_r__hom_conservative, 0, 1);
 
     // CMD3(CCC_Mask64, "r2_render_on_prefetch", &ps_r2_ls_flags_ext, R2FLAGEXT_RENDER_ON_PREFETCH);
 

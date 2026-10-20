@@ -6,27 +6,11 @@
 #include "HOM.h"
 
 #include "dxDebugRender.h"
+#include "dxUIRender.h"
 #include "occRasterizer.h"
 #include "../../xr_3da/GameFont.h"
 
 #include "dxRenderDeviceRender.h"
-
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
-
-CHOM::CHOM()
-{
-    m_pModel = nullptr;
-    m_pTris = nullptr;
-
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
-}
-
-CHOM::~CHOM()
-{
-    Device.seqRender.Remove(this);
-}
 
 #pragma pack(push, 4)
 struct HOM_poly
@@ -111,11 +95,13 @@ void CHOM::Load()
 
 void CHOM::Unload()
 {
+    m_current.store(nullptr, std::memory_order_release);
+    m_dbg_shader.reset();
     xr_delete(m_pModel);
     xr_free(m_pTris);
 }
 
-void CHOM::Render_DB(CFrustum& base)
+void CHOM::Render_DB(CFrustum& base, Fmatrix& xform_01)
 {
     ZoneScoped;
 
@@ -125,7 +111,7 @@ void CHOM::Render_DB(CFrustum& base)
     constexpr Fmatrix m_viewport_01{1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f};
 
     m_xform.mul(m_viewport, Device.mFullTransform);
-    m_xform_01.mul(m_viewport_01, Device.mFullTransform);
+    xform_01.mul(m_viewport_01, Device.mFullTransform);
 
     // Query DB
     xrc.frustum_query(0, m_pModel, base);
@@ -184,30 +170,30 @@ void CHOM::Render_DB(CFrustum& base)
             continue;
         }
 
-        // XForm and Rasterize
+        // XForm and Rasterize.
+        // A triangle that wrote no pixels is not skipped: most occluders are smaller than a cell and only get pixels through the edge connectors
+        // of i_scan, which need an adjacent triangle in the neighbouring pixel. Skipping one starves its neighbours, they get skipped too and
+        // come back on random frames: the buffer flickered with a still camera and covered ~20% less
         VisibleTriangleCount++;
-        u32 pixels = 0;
         int limit = int(P->size()) - 1;
         for (int v = 1; v < limit; v++)
         {
             m_xform.transform(T.raster[0], (*P)[0]);
             m_xform.transform(T.raster[1], (*P)[v + 0]);
             m_xform.transform(T.raster[2], (*P)[v + 1]);
-            pixels += Raster.rasterize(&T);
-        }
-        if (0 == pixels)
-        {
-            T.skip = next;
-            continue;
+            Raster.rasterize(&T);
         }
     }
 }
 
 void CHOM::DispatchRender()
 {
+    // Objects culled since the previous build (all tasks)
+    [[maybe_unused]] auto CulledLastFrame = CulledOutCount.exchange(0, std::memory_order_relaxed);
+    TracyPlot("hom_culled", s64(CulledLastFrame));
+
     VisibleTriangleCount = 0;
     FrustumTriangleCount = 0;
-    CulledOutCount = 0;
 
     if (!Allowed())
         return;
@@ -219,31 +205,37 @@ void CHOM::DispatchRender()
         CFrustum ViewBase;
         ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
+        // Build into the slot that is not published, then publish it: tests running meanwhile keep the previous frame's camera and depth
+        const result* current = m_current.load(std::memory_order_acquire);
+        result& back = current == &m_results[0] ? m_results[1] : m_results[0];
+
         Raster.clear();
-        Render_DB(ViewBase);
-        Raster.propagade();
+        Render_DB(ViewBase, back.xform_01);
+        Raster.propagade(back.depth);
+
+        m_current.store(&back, std::memory_order_release);
     }
 }
 
 namespace
 {
-ICF BOOL xform_b0(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, const float _x, const float _y, const float _z)
+ICF bool xform_b0(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, const float _x, const float _y, const float _z)
 {
     const float z = _x * X._13 + _y * X._23 + _z * X._33 + X._43;
     if (z < EPS)
-        return TRUE;
+        return true;
     const float iw = 1.f / (_x * X._14 + _y * X._24 + _z * X._34 + X._44);
     min.x = max.x = (_x * X._11 + _y * X._21 + _z * X._31 + X._41) * iw;
     min.y = max.y = (_x * X._12 + _y * X._22 + _z * X._32 + X._42) * iw;
     minz = 0.f + z * iw;
-    return FALSE;
+    return false;
 }
-ICF BOOL xform_b1(Fvector2& min, Fvector2& max, float& minz, Fmatrix& X, float _x, float _y, float _z)
+ICF bool xform_b1(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, const float _x, const float _y, const float _z)
 {
     float t;
     const float z = _x * X._13 + _y * X._23 + _z * X._33 + X._43;
     if (z < EPS)
-        return TRUE;
+        return true;
     const float iw = 1.f / (_x * X._14 + _y * X._24 + _z * X._34 + X._44);
     t = (_x * X._11 + _y * X._21 + _z * X._31 + X._41) * iw;
     if (t < min.x)
@@ -258,43 +250,50 @@ ICF BOOL xform_b1(Fvector2& min, Fvector2& max, float& minz, Fmatrix& X, float _
     t = 0.f + z * iw;
     if (t < minz)
         minz = t;
-    return FALSE;
+    return false;
 }
-IC BOOL _visible(Fbox& B, Fmatrix& m_xform_01)
+IC bool _visible(const Fbox& B, const Fmatrix& m_xform_01, const occDepthLevel& depth)
 {
     // Find min/max points of xformed-box
     Fvector2 min, max;
     float z;
     if (xform_b0(min, max, z, m_xform_01, B.min.x, B.min.y, B.min.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.min.x, B.min.y, B.max.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.max.x, B.min.y, B.max.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.max.x, B.min.y, B.min.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.min.x, B.max.y, B.min.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.min.x, B.max.y, B.max.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.max.x, B.max.y, B.max.z))
-        return TRUE;
+        return true;
     if (xform_b1(min, max, z, m_xform_01, B.max.x, B.max.y, B.min.z))
-        return TRUE;
-    return Raster.test(min.x, min.y, max.x, max.y, z);
+        return true;
+    return occRasterizer::test(depth, min.x, min.y, max.x, max.y, z, ps_r__hom_conservative != 0);
 }
 } // namespace
 
-BOOL CHOM::visible(vis_data& vis)
+bool CHOM::visible(vis_data& vis)
 {
     if (!Allowed())
-        return TRUE; // disabled - everything visible
+        return true; // disabled - everything visible
+
+    if (!vis.box.is_valid() || !_valid(vis.box))
+        return true; // invalid box
+
+    const result* r = m_current.load(std::memory_order_acquire);
+    if (!r)
+        return true; // nothing built yet
 
     if (vis.hom_tested == Device.dwFrame)
         return vis.hom_frame > vis.hom_tested; // tested on this frame - visible if hom_frame > that current
 
     if (Device.dwFrame < vis.hom_frame)
-        return TRUE; // visible for cached frames
+        return true; // visible for cached frames
 
     // Now, the test time comes
     // 0. The object was hidden, and we must prove that each frame - test | frame-old, tested-new, hom_res = false;
@@ -304,10 +303,10 @@ BOOL CHOM::visible(vis_data& vis)
     const u32 frame_current = Device.dwFrame;
 
     Device.Statistic->RenderCALC_HOM.Begin();
-    const BOOL result = _visible(vis.box, m_xform_01);
+    const bool is_visible = _visible(vis.box, r->xform_01, r->depth);
     Device.Statistic->RenderCALC_HOM.End();
 
-    if (result)
+    if (is_visible)
         // visible - delay next test
         vis.hom_frame = frame_current + ::Random.randI(5 * 2, 5 * 5);
     else
@@ -316,57 +315,96 @@ BOOL CHOM::visible(vis_data& vis)
 
     vis.hom_tested = frame_current;
 
-    if (!result)
-        CulledOutCount++;
+    if (!is_visible)
+        CulledOutCount.fetch_add(1, std::memory_order_relaxed);
 
-    return result;
+    return is_visible;
 }
 
-BOOL CHOM::visible(sPoly& P) // special case for traverse_sector
+bool CHOM::visible(sPoly& P) const // special case for traverse_sector
 {
     if (!Allowed())
-        return TRUE;
+        return true;
+
+    const result* r = m_current.load(std::memory_order_acquire);
+    if (!r)
+        return true;
+
+    const Fmatrix& m_xform_01 = r->xform_01;
 
     // Find min/max points of xformed-box
     Fvector2 min, max;
     float z;
 
     if (xform_b0(min, max, z, m_xform_01, P.front().x, P.front().y, P.front().z))
-        return TRUE;
+        return true;
     for (u32 it = 1; it < P.size(); it++)
         if (xform_b1(min, max, z, m_xform_01, P[it].x, P[it].y, P[it].z))
-            return TRUE;
-    return Raster.test(min.x, min.y, max.x, max.y, z);
+            return true;
+    return occRasterizer::test(r->depth, min.x, min.y, max.x, max.y, z, ps_r__hom_conservative != 0);
 }
 
-void CHOM::OnRender()
+void CHOM::dbg_render()
 {
-    if (psDeviceFlags.is(rsOcclusionDraw))
+    if (!psDeviceFlags.is(rsHomDraw) || !Allowed())
+        return;
+
+    if (const result* r = m_current.load(std::memory_order_acquire))
+        dbg_draw_depth(*r);
+}
+
+// rs_dbg_hom_draw: the occlusion depth over the screen, one translucent cell per sample, red (near occluder) to green (100 m and farther).
+// Cells without an occluder stay clear: anything there is never culled
+void CHOM::dbg_draw_depth(const result& r)
+{
+    const occD clear_depth = occRasterizer::df_2_s32(1.f);
+
+    u32 count = 0;
+    for (const auto& row : r.depth)
+        for (const occD d : row)
+            if (d < clear_depth)
+                ++count;
+    if (!count)
+        return;
+
+    if (!m_dbg_shader)
     {
-        Raster.on_dbg_render();
+        m_dbg_shader = std::make_unique<dxUIShader>();
+        m_dbg_shader->create("hud\\default", "ui\\ui_console");
+    }
 
-        if (m_pModel)
+    // A sample sits on whole viewport coordinates (0..64 across the screen): draw the cell centered on it
+    const float cell_w = static_cast<float>(Device.dwWidth) / occ_dim_0;
+    const float cell_h = static_cast<float>(Device.dwHeight) / occ_dim_0;
+    constexpr float far_dist = 100.f;
+
+    UIRenderImpl.SetShader(*m_dbg_shader);
+    UIRenderImpl.StartPrimitive(count * 6, IUIRender::ptTriList, IUIRender::pttTL);
+    for (int y = 0; y < occ_dim_0; ++y)
+    {
+        for (int x = 0; x < occ_dim_0; ++x)
         {
-            xr_vector<u16> pairs;
-            pairs.resize(m_pModel->get_tris_count() * 6);
-            for (size_t i = 0; i < m_pModel->get_tris_count(); i++)
-            {
-                const CDB::TRI* T = m_pModel->get_tris() + i;
+            const occD d = r.depth[y][x];
+            if (d >= clear_depth)
+                continue;
 
-                pairs[(i * 6) + 0] = static_cast<u16>(T->verts[0]);
-                pairs[(i * 6) + 1] = static_cast<u16>(T->verts[1]);
-                pairs[(i * 6) + 2] = static_cast<u16>(T->verts[1]);
-                pairs[(i * 6) + 3] = static_cast<u16>(T->verts[2]);
-                pairs[(i * 6) + 4] = static_cast<u16>(T->verts[2]);
-                pairs[(i * 6) + 5] = static_cast<u16>(T->verts[0]);
-            }
+            // NDC depth -> view distance
+            const float ndc = static_cast<float>(d) / occQ_s32;
+            const float dist = Device.mProject._43 / (ndc - Device.mProject._33);
+            const float t = std::clamp(dist / far_dist, 0.f, 1.f);
+            const u32 color = color_rgba(static_cast<u32>(255.f * (1.f - t)), static_cast<u32>(255.f * t), 0, 96);
 
-            DebugRenderImpl.add_lines(
-				m_pModel->get_verts(), m_pModel->get_verts_count(),
-				pairs.data(), (u32)pairs.size() / 2, 0xFFFFFFFF
-			);
+            const float x0 = (static_cast<float>(x) - .5f) * cell_w, x1 = x0 + cell_w;
+            const float y0 = (static_cast<float>(y) - .5f) * cell_h, y1 = y0 + cell_h;
+            UIRenderImpl.PushPoint(x0, y1, 0.f, color, 0.f, 1.f);
+            UIRenderImpl.PushPoint(x0, y0, 0.f, color, 0.f, 0.f);
+            UIRenderImpl.PushPoint(x1, y1, 0.f, color, 1.f, 1.f);
+            UIRenderImpl.PushPoint(x1, y1, 0.f, color, 1.f, 1.f);
+            UIRenderImpl.PushPoint(x0, y0, 0.f, color, 0.f, 0.f);
+            UIRenderImpl.PushPoint(x1, y0, 0.f, color, 1.f, 0.f);
         }
     }
+    UIRenderImpl.FlushPrimitive();
 }
 
 void CHOM::stats()
@@ -378,6 +416,6 @@ void CHOM::stats()
         F.OutNext("   visible:  %2d", VisibleTriangleCount);
         F.OutNext("   frustum:  %2d", FrustumTriangleCount);
         F.OutNext("     total:  %2d", m_pModel->get_tris_count());
-        F.OutNext("culled cnt:  %2d", CulledOutCount);
+        F.OutNext("culled cnt:  %2d", CulledOutCount.load(std::memory_order_relaxed));
     }
 }
