@@ -217,7 +217,7 @@ void CRender::main_pass_dynamic(R_dsgraph_structure& dsgraph, bool fill_lights)
             vis_data& v_orig = renderable->renderable.visual->getVisData();
             vis_data v_copy = v_orig;
             v_copy.box.xform(renderable->renderable.xform);
-            BOOL bVisible = HOM.visible(v_copy);
+            const bool bVisible = HOM.visible(v_copy);
             v_orig.hom_frame = v_copy.hom_frame;
             v_orig.hom_tested = v_copy.hom_tested;
             if (!bVisible)
@@ -535,6 +535,8 @@ void CRender::Render()
         PIX_EVENT(DEFER_COMBINE);
         Target->phase_combine(cmd_list); // calls CRender::render_forward()
     }
+
+    HOM.dbg_render(); // rs_dbg_hom_draw
 
     if (Details)
         Details->Clear();

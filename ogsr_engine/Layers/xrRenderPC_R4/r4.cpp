@@ -339,10 +339,6 @@ IRender_Target* CRender::getTarget() { return Target; }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
 
-//BOOL CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-//BOOL CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-//BOOL CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
-
 void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
 {
     // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
