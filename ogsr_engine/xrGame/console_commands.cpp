@@ -278,14 +278,7 @@ public:
             }
         }
 
-        /*
         CStringTable().ReloadLanguage();
-
-        if (IsMainMenuActive())
-            MainMenu()->SetLanguageChanged(true);
-
-        if (!g_pGameLevel)
-            return;
 
         if (g_pGamePersistent && MainMenu() && MainMenu()->IsActive())
         {
@@ -293,11 +286,13 @@ public:
             MainMenu()->Activate(TRUE);
         }
 
+        if (!g_pGameLevel)
+            return;
+
         for (auto* gameObj : Level().Objects.get_objects_map())
             if (gameObj)
                 if (auto* invItem = smart_cast<CInventoryItem*>(gameObj))
                     invItem->ReloadNames();
-        */
     }
 
     void InitLocalization(const char* lang) const

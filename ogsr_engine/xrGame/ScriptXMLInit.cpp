@@ -33,19 +33,6 @@ void _attach_child(CUIWindow* _child, CUIWindow* _parent)
         _parent->AttachChild(_child);
 }
 
-CScriptXmlInit::CScriptXmlInit() {}
-
-CScriptXmlInit::CScriptXmlInit(const CScriptXmlInit&)
-{
-    // do nothing
-}
-
-CScriptXmlInit& CScriptXmlInit::operator=(const CScriptXmlInit& other)
-{
-    // do nothing
-    return (*this);
-}
-
 void CScriptXmlInit::ParseFile(LPCSTR xml_file) { m_xml.Init(CONFIG_PATH, UI_PATH, xml_file); }
 
 void CScriptXmlInit::ParseShTexInfo(LPCSTR xml_file) { CUITextureMaster::ParseShTexInfo(xml_file); }

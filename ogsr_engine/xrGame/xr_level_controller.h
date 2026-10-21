@@ -71,9 +71,7 @@ enum EGameActions
     kHIDEHUD,
     kSHOWHUD,
 
-    kLASTACTION = u32(-3),
     kNOTBINDED = u32(-2),
-    kFORCEDWORD = u32(-1)
 };
 
 struct _keyboard

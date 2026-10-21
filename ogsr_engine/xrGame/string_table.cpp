@@ -3,7 +3,6 @@
 
 #include "ui/xrUIXmlParser.h"
 #include "xr_level_controller.h"
-#include "MainMenu.h"
 
 STRING_TABLE_DATA* CStringTable::pData{};
 BOOL CStringTable::WriteErrorsToLog{};
@@ -83,13 +82,8 @@ void CStringTable::ReloadLanguage()
         return;
 
     Destroy();
-    Init();
 
-    if (g_pGamePersistent && MainMenu() && MainMenu()->IsActive())
-    {
-        MainMenu()->Activate(FALSE);
-        MainMenu()->Activate(TRUE);
-    }
+    Init();
 }
 
 void CStringTable::SetLanguage() { pData->m_sLanguage = GetLanguagesToken()->name; }

@@ -222,21 +222,11 @@ void initialize_bindings()
         }
     }
 
-    // last action
-    _action nL;
-    nL.id = kLASTACTION;
-    nL.action_name = NULL;
-    nL.export_name = NULL;
-    actions.push_back(nL);
-
     for (size_t idx = 0; idx < actions.size(); ++idx)
     {
-        if (actions[idx].id != kLASTACTION)
-        {
-            _binding b;
-            b.m_action = &actions[idx];
-            g_key_bindings.emplace_back(std::move(b));
-        }
+        _binding b;
+        b.m_action = &actions[idx];
+        g_key_bindings.emplace_back(std::move(b));
     }
 }
 
@@ -261,13 +251,10 @@ void remap_keys()
 
 LPCSTR id_to_action_name(int _id)
 {
-    int idx = 0;
-    while (actions[idx].action_name)
-    {
-        if (_id == actions[idx].id)
-            return actions[idx].action_name;
-        ++idx;
-    }
+    for (auto& act : actions)
+        if (_id == act.id)
+            return act.action_name;
+
     Msg("! cant find corresponding [action_name] for id");
     return NULL;
 }
@@ -283,13 +270,10 @@ EGameActions action_name_to_id(LPCSTR _name)
 
 _action* action_name_to_ptr(LPCSTR _name)
 {
-    int idx = 0;
-    while (actions[idx].action_name)
-    {
-        if (!_stricmp(_name, actions[idx].action_name))
-            return &actions[idx];
-        ++idx;
-    }
+    for (auto& act : actions)
+        if (!_stricmp(_name, act.action_name))
+            return &act;
+
     Msg("! cant find corresponding [id] for action_name [%s]", _name);
     return nullptr;
 }

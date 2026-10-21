@@ -300,7 +300,6 @@ protected:
 
 private:
     shared_str world_sect;
-    float hud_recalc_koef{};
     void UpdateCollision(Fmatrix& trans);
     bool CollisionAllowed() const;
     bool m_nearwall_on{};
