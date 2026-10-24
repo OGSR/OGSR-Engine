@@ -36,7 +36,7 @@ BOOL g_show_wnd_rect2 = FALSE;
 BOOL g_show_wnd_rect_text = FALSE;
 
 BOOL g_UIFadeEnabled = TRUE;
-float g_UIFadeTime = 0.2f;
+float g_UIFadeTime = 0.1f;
 
 void clean_wnd_rects() { DRender->DestroyDebugShader(IDebugRender::dbgShaderWindow); }
 

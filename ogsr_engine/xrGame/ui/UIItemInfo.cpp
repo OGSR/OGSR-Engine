@@ -14,6 +14,8 @@
 #include "../PhysicsShellHolder.h"
 #include "UIWpnParams.h"
 #include "ui_af_params.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include <format>
 
 CUIItemInfo::CUIItemInfo()
@@ -139,6 +141,9 @@ void CUIItemInfo::Init(float x, float y, float width, float height, LPCSTR xml_n
 void CUIItemInfo::InitItem(CInventoryItem* pInvItem)
 {
     m_pInvItem = pInvItem;
+    // the previous item's icon cell
+    if (UIItemImage)
+        UIItemImage->DetachAll();
     if (!m_pInvItem)
         return;
 
@@ -187,18 +192,20 @@ void CUIItemInfo::InitItem(CInventoryItem* pInvItem)
     }
     if (UIItemImage)
     {
-        // Загружаем картинку
-        pInvItem->m_icon_params.set_shader(UIItemImage);
-
-        Frect rect = pInvItem->m_icon_params.original_rect();
-        UIItemImage->TextureOn();
+        // the item's icon is its cell in icon mode (the 3D model or the 2D icon with a weapon's addons, as in the inventory lists): the
+        // static takes the icon's inventory size (from its top left corner, as the 2D icon was drawn), smaller to fit in its XML size
+        const Frect rect = pInvItem->m_icon_params.original_rect();
+        const float w = rect.width() * UI()->get_current_kx(), h = rect.height();
+        const float scale = std::min({1.f, UIItemImageSize.x / std::max(w, 1.f), UIItemImageSize.y / std::max(h, 1.f)});
+        UIItemImage->TextureOff();
         UIItemImage->ClipperOn();
-        Frect v_r = {0.0f, 0.0f, rect.width(), rect.height()};
-        v_r.x2 *= UI()->get_current_kx();
+        UIItemImage->SetWidth(w * scale);
+        UIItemImage->SetHeight(h * scale);
 
-        UIItemImage->GetUIStaticItem().SetRect(v_r);
-        UIItemImage->SetWidth(_min(v_r.width(), UIItemImageSize.x));
-        UIItemImage->SetHeight(_min(v_r.height(), UIItemImageSize.y));
+        CUICellItem* cell = create_icon_cell_item(pInvItem);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(UIItemImage);
     }
 }
 

@@ -275,7 +275,8 @@ void CUICarBodyWnd::UpdateLists()
         if (inv_item->m_highlight_equipped)
         {
             itm->m_select_equipped = true;
-            itm->SetColor(static_cast<CInventoryItem*>(itm->m_pData)->ClrEquipped);
+            if (!itm->Is3DIcon() || cell_settings_db::get().Colorize3DIcons)
+                itm->SetColor(cell_settings_db::get().ClrEquipped);
         }
         m_pUIOurBagList->SetItem(itm);
     }

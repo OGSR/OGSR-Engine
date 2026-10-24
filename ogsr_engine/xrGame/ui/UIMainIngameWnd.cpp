@@ -35,6 +35,8 @@
 #include "../string_table.h"
 #include "clsid_game.h"
 #include "UIArtefactPanel.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include "UIMap.h"
 
 #ifdef DEBUG
@@ -295,29 +297,68 @@ void CUIMainIngameWnd::SetAmmoIcon(const shared_str& sect_name)
     {
         UIWeaponIcon.Show(false);
         return;
-    };
+    }
 
     UIWeaponIcon.Show(true);
+    // the same icon: kept (called every frame)
+    if (sect_name == m_ammo_icon_section)
+        return;
+    m_ammo_icon_section = sect_name;
+
     // properties used by inventory menu
     CIconParams icon_params(sect_name);
 
-    icon_params.set_shader(&UIWeaponIcon);
+    const float iGridWidth = icon_params.grid_width;
 
-    float iGridWidth = icon_params.grid_width;
+    // Хорошо бы по дефолту вкл. это, но требуется чтобы статик был норм настроен по координатам в ui, а в ориге и большинстве модов он прилеплен как попало.
+    static const bool scalable = READ_IF_EXISTS(pSettings, r_bool, "dragdrop", "scalable_static_wpn_icon", false);
+    float x, w, h;
+    if (scalable)
+    {
+        // Включаем растяжение текстуры, чтобы движок правильно масштабировал её под размеры окна
+        UIWeaponIcon.SetStretchTexture(true);
 
-    float w = std::clamp(iGridWidth, 1.f, 2.f) * INV_GRID_WIDTH;
-    float h = INV_GRID_HEIGHT;
-    w *= UI()->get_current_kx();
+        // если иконка меньше 2 ячеек в ширину (например, 1x1),
+        // мы берем половину от ширины контейнера HUD, чтобы сохранить квадратные пропорции.
+        // Если 2 ячейки и больше — берем полную ширину контейнера.
+        w = ((iGridWidth < 2.f) ? 0.5f : 1.f) * UIWeaponIcon_rect.width();
+        h = UIWeaponIcon_rect.height();
 
-    float x = UIWeaponIcon_rect.x1;
-    if (iGridWidth < 2.f)
-        x += w / 2.0f;
+        // Корректно центрируем иконку по x, если она узкая (1 ячейка)
+        x = UIWeaponIcon_rect.x1;
+        if (iGridWidth < 2.f)
+            x += (UIWeaponIcon_rect.width() - w) / 2.0f;
+    }
+    else
+    {
+        w = std::clamp(iGridWidth, 1.f, 2.f) * INV_GRID_WIDTH;
+        h = INV_GRID_HEIGHT;
+        w *= UI()->get_current_kx();
 
+        x = UIWeaponIcon_rect.x1;
+        if (iGridWidth < 2.f)
+            x += w / 2.0f;
+    }
+    
+    // Устанавливаем позицию
     UIWeaponIcon.SetWndPos(x, UIWeaponIcon_rect.y1);
 
     UIWeaponIcon.SetWidth(w);
     UIWeaponIcon.SetHeight(h);
-};
+
+    // the icon is the section's cell in icon mode (its 3D model or 2D icon), fitted into the static; a section that is not an item: the 2D icon
+    UIWeaponIcon.DetachAll();
+    if (is_cell_item_section(sect_name.c_str()))
+    {
+        UIWeaponIcon.TextureOff();
+        CUICellItem* cell = create_cell_item(sect_name);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(&UIWeaponIcon);
+    }
+    else
+        icon_params.set_shader(&UIWeaponIcon);
+}
 
 void CUIMainIngameWnd::Update()
 {
@@ -657,26 +698,6 @@ void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem)
 #include "../script_game_object.h"
 #include "../Actor.h"
 
-typedef CUIWeaponCellItem::eAddonType eAddonType;
-
-CUIStatic* init_addon(CUIWeaponCellItem* cell_item, LPCSTR sect, float scale, float scale_x, eAddonType idx)
-{
-    CUIStatic* addon = xr_new<CUIStatic>();
-    addon->SetAutoDelete(true);
-
-    auto pos = cell_item->get_addon_offset(idx);
-    pos.x *= scale * scale_x;
-    pos.y *= scale;
-
-    CIconParams params(sect);
-    Frect rect = params.original_rect();
-    params.set_shader(addon);
-    addon->SetWndRect(pos.x, pos.y, rect.width() * scale * scale_x, rect.height() * scale);
-    addon->SetColor(color_rgba(255, 255, 255, 192));
-
-    return addon;
-}
-
 void CUIMainIngameWnd::UpdatePickUpItem()
 {
     if (!m_pPickUpItem || !Level().CurrentViewEntity() || Level().CurrentViewEntity()->CLS_ID != CLSID_OBJECT_ACTOR)
@@ -684,6 +705,7 @@ void CUIMainIngameWnd::UpdatePickUpItem()
         if (UIPickUpItemIcon.IsShown())
         {
             UIPickUpItemIcon.Show(false);
+            UIPickUpItemIcon.DetachAll();
         }
 
         return;
@@ -691,50 +713,25 @@ void CUIMainIngameWnd::UpdatePickUpItem()
     if (UIPickUpItemIcon.IsShown())
         return;
 
-    // properties used by inventory menu
-    CIconParams& params = m_pPickUpItem->m_icon_params;
-    Frect rect = params.original_rect();
+    // the static takes the icon's inventory size, smaller to fit in its XML size, centred in it
+    const Frect rect = m_pPickUpItem->m_icon_params.original_rect();
+    const float w = rect.width() * UI()->get_current_kx(), h = rect.height();
+    const float scale = std::min({1.f, m_iPickUpItemIconWidth / std::max(w, 1.f), m_iPickUpItemIconHeight / std::max(h, 1.f)});
 
-    float scale_x = m_iPickUpItemIconWidth / rect.width();
-
-    float scale_y = m_iPickUpItemIconHeight / rect.height();
-
-    scale_x = (scale_x > 1) ? 1.0f : scale_x;
-    scale_y = (scale_y > 1) ? 1.0f : scale_y;
-
-    float scale = scale_x < scale_y ? scale_x : scale_y;
-
-    params.set_shader(&UIPickUpItemIcon);
-
-    UIPickUpItemIcon.SetWidth(rect.width() * scale * UI()->get_current_kx());
-    UIPickUpItemIcon.SetHeight(rect.height() * scale);
+    UIPickUpItemIcon.SetWidth(w * scale);
+    UIPickUpItemIcon.SetHeight(h * scale);
 
     UIPickUpItemIcon.SetWndPos(m_iPickUpItemIconX + (m_iPickUpItemIconWidth - UIPickUpItemIcon.GetWidth()) / 2,
                                m_iPickUpItemIconY + (m_iPickUpItemIconHeight - UIPickUpItemIcon.GetHeight()) / 2);
 
-    UIPickUpItemIcon.SetColor(color_rgba(255, 255, 255, 192));
-    if (auto wpn = m_pPickUpItem->cast_weapon())
-    {
-        CUIWeaponCellItem cell_item{wpn};
-
-        if (wpn->SilencerAttachable() && wpn->IsSilencerAttached())
-        {
-            auto sil = init_addon(&cell_item, *wpn->GetSilencerName(), scale, UI()->get_current_kx(), eAddonType::eSilencer);
-            UIPickUpItemIcon.AttachChild(sil);
-        }
-
-        if (wpn->ScopeAttachable() && wpn->IsScopeAttached())
-        {
-            auto scope = init_addon(&cell_item, *wpn->GetScopeName(), scale, UI()->get_current_kx(), eAddonType::eScope);
-            UIPickUpItemIcon.AttachChild(scope);
-        }
-
-        if (wpn->GrenadeLauncherAttachable() && wpn->IsGrenadeLauncherAttached())
-        {
-            auto launcher = init_addon(&cell_item, *wpn->GetGrenadeLauncherName(), scale, UI()->get_current_kx(), eAddonType::eLauncher);
-            UIPickUpItemIcon.AttachChild(launcher);
-        }
-    }
+    // the icon is the item's cell in icon mode (its 3D model, or the 2D icon with a weapon's addons), half transparent
+    UIPickUpItemIcon.TextureOff();
+    UIPickUpItemIcon.DetachAll();
+    CUICellItem* cell = create_icon_cell_item(m_pPickUpItem);
+    cell->SetAutoDelete(true);
+    cell->SetWindowName(item_icon_cell_name);
+    cell->SetTextureColor(color_rgba(255, 255, 255, 192));
+    cell->InitIcon(&UIPickUpItemIcon);
 
     // Real Wolf: Колбек для скриптового добавления своих иконок. 10.08.2014.
     g_actor->callback(GameObject::eUIPickUpItemShowing)(m_pPickUpItem->object().lua_game_object(), &UIPickUpItemIcon);

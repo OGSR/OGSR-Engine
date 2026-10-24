@@ -24,6 +24,8 @@ constexpr LPCSTR reputationgField = "reputation_names";
 constexpr LPCSTR goodwillField = "goodwill_names";
 
 static xr_unordered_map<size_t, ui_shader> g_EquipmentIconsShaders;
+// the inventory lists' cell textures (ui_grid) for cells outside a list (GetCellGridShader): one entry, made on the first use
+static xr_unordered_map<size_t, ui_shader> g_CellGridShader;
 
 typedef std::pair<CHARACTER_RANK_VALUE, shared_str> CharInfoStringID;
 DEF_MAP(CharInfoStrings, CHARACTER_RANK_VALUE, shared_str);
@@ -34,7 +36,20 @@ CharInfoStrings* charInfoGoodwillStrings = NULL;
 
 void InventoryUtilities::CreateShaders() {}
 
-void InventoryUtilities::DestroyShaders() { g_EquipmentIconsShaders.clear(); }
+void InventoryUtilities::DestroyShaders()
+{
+    g_EquipmentIconsShaders.clear();
+    g_CellGridShader.clear();
+}
+
+ui_shader& InventoryUtilities::GetCellGridShader()
+{
+    if (auto it = g_CellGridShader.find(0); it != g_CellGridShader.end())
+        return it->second;
+    ui_shader& sh = g_CellGridShader[0];
+    sh->create("hud\\fog_of_war", "ui\\ui_grid");
+    return sh;
+}
 
 bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
 {

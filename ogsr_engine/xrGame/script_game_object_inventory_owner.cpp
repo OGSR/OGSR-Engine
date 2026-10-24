@@ -80,6 +80,17 @@ void AddIconedTalkMessage(CScriptGameObject*, LPCSTR text, LPCSTR texture_name, 
         pGameSP->TalkMenu->AddIconedMessage(text, texture_name, tex_rect, templ_name ? templ_name : "iconed_answer_item");
 }
 
+// a talk window row with an item's inventory icon (its cell: the 3D model or the 2D icon) instead of a texture
+void AddItemTalkMessage(CScriptGameObject*, LPCSTR text, LPCSTR item_section, LPCSTR templ_name)
+{
+    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(HUD().GetUI()->UIGame());
+    if (!pGameSP)
+        return;
+
+    if (pGameSP->TalkMenu->IsShown())
+        pGameSP->TalkMenu->AddItemMessage(text, item_section, templ_name ? templ_name : "iconed_answer_item");
+}
+
 bool GiveGameNews(CScriptGameObject*, LPCSTR text, LPCSTR texture_name, const Frect& tex_rect, int delay, int show_time)
 {
     GAME_NEWS_DATA news_data;

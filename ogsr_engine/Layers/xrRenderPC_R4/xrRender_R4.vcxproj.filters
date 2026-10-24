@@ -186,6 +186,9 @@
     <ClInclude Include="r4.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="r4_ui_models.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="r4_R_sun_support.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -664,6 +667,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="r4.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="r4_ui_models.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="r4_loader.cpp">

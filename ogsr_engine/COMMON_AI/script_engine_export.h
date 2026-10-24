@@ -75,6 +75,7 @@
 #include "UI/UITabControl.h"
 #include "UI/UIListWnd.h"
 #include "UI/UIComboBox.h"
+#include "UI/UICellItem.h"
 #include "ui/UIOptionsManagerScript.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ScriptXmlInit.h"

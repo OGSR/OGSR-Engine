@@ -51,6 +51,10 @@ public:
     R_dsgraph::mapSorted_T mapHUDSorted;
     R_dsgraph::mapSorted_T mapHUDEmissive;
 
+    // 3D models in UI (CUIModels::render): the tile's visuals
+    R_dsgraph::mapSorted_T mapUI[2]; // 2==(priority/2)
+    R_dsgraph::mapSorted_T mapUISorted;
+
     R_dsgraph::mapSorted_T mapScopeHUD;
     R_dsgraph::mapSorted_T mapScopeHUDSorted, mapScopeHUDSorted2;
 
@@ -125,6 +129,8 @@ public:
     void r_dsgraph_render_hud();
     void r_dsgraph_render_hud_scope_depth();
     void r_dsgraph_render_hud_ui();
+    void r_dsgraph_render_ui(u32 _priority);
+    void r_dsgraph_render_ui_sorted_emissive();
     void r_dsgraph_prepare_lods();
     void r_dsgraph_render_lods();
     void r_dsgraph_render_sorted();

@@ -5436,6 +5436,12 @@
     <ClInclude Include="ui\UIStatic.h">
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
     </ClInclude>
+    <ClInclude Include="ui\UIModel.h">
+      <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\UI3dStatic.h">
+      <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
+    </ClInclude>
     <ClInclude Include="UIStaticItem.h">
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
     </ClInclude>
@@ -6060,6 +6066,9 @@
       <Filter>EmbeddedEditor\EditorWindows</Filter>
     </ClInclude>
     <ClInclude Include="embedded_editor\embedded_editor_settings.h">
+      <Filter>EmbeddedEditor\EditorWindows</Filter>
+    </ClInclude>
+    <ClInclude Include="embedded_editor\embedded_editor_ui3d.h">
       <Filter>EmbeddedEditor\EditorWindows</Filter>
     </ClInclude>
   </ItemGroup>
@@ -8533,6 +8542,12 @@
     <ClCompile Include="ui\UIStatic.cpp">
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
     </ClCompile>
+    <ClCompile Include="ui\UIModel.cpp">
+      <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\UI3dStatic.cpp">
+      <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
+    </ClCompile>
     <ClCompile Include="ui\UIStatic_script.cpp">
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\Static</Filter>
     </ClCompile>
@@ -8657,6 +8672,9 @@
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\DragDrop2</Filter>
     </ClCompile>
     <ClCompile Include="ui\UICellItemFactory.cpp">
+      <Filter>AI\AScript\ScriptClasses\UI\UIWindows\DragDrop2</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\UICellItem_script.cpp">
       <Filter>AI\AScript\ScriptClasses\UI\UIWindows\DragDrop2</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIDragDropListEx.cpp">
@@ -8874,6 +8892,9 @@
       <Filter>EmbeddedEditor\EditorWindows</Filter>
     </ClCompile>
     <ClCompile Include="embedded_editor\embedded_editor_settings.cpp">
+      <Filter>EmbeddedEditor\EditorWindows</Filter>
+    </ClCompile>
+    <ClCompile Include="embedded_editor\embedded_editor_ui3d.cpp">
       <Filter>EmbeddedEditor\EditorWindows</Filter>
     </ClCompile>
   </ItemGroup>

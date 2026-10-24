@@ -10,29 +10,64 @@
 #include "../Actor.h"
 #include "UIInventoryWnd.h"
 #include "UICursor.h"
+#include "UIModel.h"
+#include "../../Include/xrRender/Kinematics.h"
+#include "../../xr_3da/vismask.h"
 
 #define INV_GRID_WIDTHF 50.0f
 #define INV_GRID_HEIGHTF 50.0f
 
-CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
+namespace
+{
+// the icons made of an item, not bound to it (create_icon_cell_item): they forget it when it is destroyed (ForgetItem)
+xr_set<CUIInventoryCellItem*> g_icon_cells;
+} // namespace
+
+CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm, const bool bind)
 {
     m_pData = (void*)itm;
-    itm->m_cell_item = this;
+    m_bound = bind;
+    if (bind)
+        itm->m_cell_item = this;
+    else
+        g_icon_cells.insert(this);
 
-    itm->m_icon_params.set_shader(this);
+    m_section = itm->object().cNameSect();
+    m_icon_params = itm->m_icon_params;
+    m_icon_params.set_shader(this);
 
     m_grid_size.set(itm->GetGridWidth(), itm->GetGridHeight());
     b_auto_drag_childs = true;
 }
 
+CUIInventoryCellItem::CUIInventoryCellItem(const shared_str& section)
+{
+    m_pData = nullptr;
+    m_section = section;
+    m_icon_params.Load(section);
+    m_icon_params.set_shader(this);
+
+    m_grid_size.set(iFloor(m_icon_params.grid_width + .5f), iFloor(m_icon_params.grid_height + .5f));
+    b_auto_drag_childs = true;
+}
+
+void CUIInventoryCellItem::ForgetItem(const CInventoryItem* itm)
+{
+    for (CUIInventoryCellItem* cell : g_icon_cells)
+        if (cell->m_pData == itm)
+            cell->ForgetObject();
+}
+
 bool CUIInventoryCellItem::EqualTo(CUICellItem* itm)
 {
     CUIInventoryCellItem* ci = smart_cast<CUIInventoryCellItem*>(itm);
-    if (!itm)
+    if (!ci)
         return false;
 
     auto item1 = (CInventoryItem*)m_pData;
     auto item2 = (CInventoryItem*)itm->m_pData;
+    if (!item1 || !item2)
+        return false;
 
     if (item1->m_always_ungroupable || item2->m_always_ungroupable)
         return false;
@@ -55,12 +90,20 @@ bool CUIInventoryCellItem::EqualTo(CUICellItem* itm)
 
 CUIInventoryCellItem::~CUIInventoryCellItem()
 {
-    if (auto item = object())
+    g_icon_cells.erase(this);
+    if (auto item = object(); item && item->m_cell_item == this)
         item->m_cell_item = NULL;
 }
 
 void CUIInventoryCellItem::OnFocusReceive()
 {
+    // an icon outside the inventory (or a cell of no item): not the inventory's focus (slot highlight, the cell focus callback)
+    if (IsIconOnly() || !object() || !OwnerList())
+    {
+        inherited::OnFocusReceive();
+        return;
+    }
+
     m_selected = true;
 
     if (auto InvWnd = smart_cast<CUIInventoryWnd*>(this->OwnerList()->GetTop()))
@@ -80,6 +123,12 @@ void CUIInventoryCellItem::OnFocusReceive()
 
 void CUIInventoryCellItem::OnFocusLost()
 {
+    if (IsIconOnly() || !object() || !OwnerList())
+    {
+        inherited::OnFocusLost();
+        return;
+    }
+
     m_selected = false;
 
     if (auto InvWnd = smart_cast<CUIInventoryWnd*>(this->OwnerList()->GetTop()))
@@ -102,7 +151,8 @@ bool CUIInventoryCellItem::OnMouse(float x, float y, EUIMessages action)
 {
     bool r = inherited::OnMouse(x, y, action);
 
-    g_actor->callback(GameObject::eOnCellItemMouse)(object()->object().lua_game_object(), x, y, action);
+    if (object() && g_actor)
+        g_actor->callback(GameObject::eOnCellItemMouse)(object()->object().lua_game_object(), x, y, action);
 
     return r;
 }
@@ -152,7 +202,9 @@ void CUIInventoryCellItem::Update()
         UpdateConditionProgressBar();
 }
 
-CUIAmmoCellItem::CUIAmmoCellItem(CWeaponAmmo* itm) : inherited(itm) {}
+CUIAmmoCellItem::CUIAmmoCellItem(CWeaponAmmo* itm, const bool bind) : inherited(itm, bind) {}
+
+CUIAmmoCellItem::CUIAmmoCellItem(const shared_str& section) : inherited(section) {}
 
 bool CUIAmmoCellItem::EqualTo(CUICellItem* itm)
 {
@@ -160,7 +212,7 @@ bool CUIAmmoCellItem::EqualTo(CUICellItem* itm)
         return false;
 
     CUIAmmoCellItem* ci = smart_cast<CUIAmmoCellItem*>(itm);
-    if (!ci)
+    if (!ci || !object() || !ci->object())
         return false;
 
     return ((object()->cNameSect() == ci->object()->cNameSect()));
@@ -185,7 +237,11 @@ void CUIAmmoCellItem::UpdateItemText()
                     total += child_obj->m_boxCurr;
 
         string32 str;
-        sprintf_s(str, "%d", total);
+        // a cell of a section (no object): no count
+        if (!object() && m_childs.empty())
+            str[0] = 0;
+        else
+            sprintf_s(str, "%d", total);
 
         if (Core.Features.test(xrCore::Feature::show_inv_item_condition))
         {
@@ -197,7 +253,7 @@ void CUIAmmoCellItem::UpdateItemText()
     }
 }
 
-CUIWeaponCellItem::CUIWeaponCellItem(CWeapon* itm) : inherited(itm)
+CUIWeaponCellItem::CUIWeaponCellItem(CWeapon* itm, const bool bind) : inherited(itm, bind)
 {
     b_auto_drag_childs = false;
     m_addons[eSilencer] = NULL;
@@ -207,23 +263,87 @@ CUIWeaponCellItem::CUIWeaponCellItem(CWeapon* itm) : inherited(itm)
     m_cell_size.set(INV_GRID_WIDTHF, INV_GRID_HEIGHTF);
 
     if (itm->SilencerAttachable())
+    {
+        m_addon_names[eSilencer] = itm->GetSilencerName();
         m_addon_offset[eSilencer].set(object()->GetSilencerX(), object()->GetSilencerY());
+    }
 
     if (itm->ScopeAttachable())
+    {
+        m_addon_names[eScope] = itm->GetScopeName();
         m_addon_offset[eScope].set(object()->GetScopeX(), object()->GetScopeY());
+    }
 
     if (itm->GrenadeLauncherAttachable())
+    {
+        m_addon_names[eLauncher] = itm->GetGrenadeLauncherName();
         m_addon_offset[eLauncher].set(object()->GetGrenadeLauncherX(), object()->GetGrenadeLauncherY());
+    }
+}
+
+CUIWeaponCellItem::CUIWeaponCellItem(const shared_str& section) : inherited(section)
+{
+    b_auto_drag_childs = false;
+    m_addons[eSilencer] = NULL;
+    m_addons[eScope] = NULL;
+    m_addons[eLauncher] = NULL;
+
+    m_cell_size.set(INV_GRID_WIDTHF, INV_GRID_HEIGHTF);
+
+    InitAddonsFromSection(section);
+}
+
+void CUIWeaponCellItem::InitAddonsFromSection(const shared_str& section)
+{
+    // as CWeapon::Load: an attachable addon (*_status = 2) has its name and icon offset in the section
+    struct addon_lines
+    {
+        eAddonType type;
+        LPCSTR status, name, x, y;
+    };
+    constexpr addon_lines addons[]{{eSilencer, "silencer_status", "silencer_name", "silencer_x", "silencer_y"},
+                                   {eScope, "scope_status", "scope_name", "scope_x", "scope_y"},
+                                   {eLauncher, "grenade_launcher_status", "grenade_launcher_name", "grenade_launcher_x", "grenade_launcher_y"}};
+    for (const auto& a : addons)
+    {
+        if (READ_IF_EXISTS(pSettings, r_s32, section, a.status, 0) != ALife::eAddonAttachable || !pSettings->line_exist(section, a.name))
+            continue;
+        m_addon_names[a.type] = pSettings->r_string(section, a.name);
+        m_addon_offset[a.type].set(READ_IF_EXISTS(pSettings, r_float, section, a.x, 0.f), READ_IF_EXISTS(pSettings, r_float, section, a.y, 0.f));
+    }
 }
 
 #include "../object_broker.h"
 CUIWeaponCellItem::~CUIWeaponCellItem() {}
 
-bool CUIWeaponCellItem::is_scope() { return object()->ScopeAttachable() && object()->IsScopeAttached(); }
+const shared_str& CUIWeaponCellItem::AddonName(eAddonType t)
+{
+    // the object's scope may be another of its scope_names
+    if (t == eScope && object())
+        return object()->GetScopeName();
+    return m_addon_names[t];
+}
 
-bool CUIWeaponCellItem::is_silencer() { return object()->SilencerAttachable() && object()->IsSilencerAttached(); }
+bool CUIWeaponCellItem::is_scope()
+{
+    if (auto* w = object())
+        return w->ScopeAttachable() && w->IsScopeAttached();
+    return m_params.is_scope && m_addon_names[eScope].size();
+}
 
-bool CUIWeaponCellItem::is_launcher() { return object()->GrenadeLauncherAttachable() && object()->IsGrenadeLauncherAttached(); }
+bool CUIWeaponCellItem::is_silencer()
+{
+    if (auto* w = object())
+        return w->SilencerAttachable() && w->IsSilencerAttached();
+    return m_params.is_silencer && m_addon_names[eSilencer].size();
+}
+
+bool CUIWeaponCellItem::is_launcher()
+{
+    if (auto* w = object())
+        return w->GrenadeLauncherAttachable() && w->IsGrenadeLauncherAttached();
+    return m_params.is_launcher && m_addon_names[eLauncher].size();
+}
 
 void CUIWeaponCellItem::CreateIcon(eAddonType t, CIconParams& params)
 {
@@ -233,6 +353,8 @@ void CUIWeaponCellItem::CreateIcon(eAddonType t, CIconParams& params)
     m_addons[t]->SetAutoDelete(true);
     AttachChild(m_addons[t]);
     params.set_shader(m_addons[t]);
+    // the cell's colour (an icon's transparency: the pick up icon)
+    m_addons[t]->SetTextureColor(GetTextureColor());
 }
 
 void CUIWeaponCellItem::DestroyIcon(eAddonType t)
@@ -243,76 +365,97 @@ void CUIWeaponCellItem::DestroyIcon(eAddonType t)
 
 CUIStatic* CUIWeaponCellItem::GetIcon(eAddonType t) { return m_addons[t]; }
 
+void CUIWeaponCellItem::UpdateAddon(eAddonType t, const bool attached, const bool reinit)
+{
+    if (attached)
+    {
+        if (!GetIcon(t) || reinit)
+        {
+            CIconParams params(AddonName(t));
+            CreateIcon(t, params);
+            InitAddon(GetIcon(t), params, m_addon_offset[t], Heading());
+        }
+    }
+    else if (m_addons[t])
+        DestroyIcon(t);
+}
+
 void CUIWeaponCellItem::Update()
 {
     bool b = Heading();
     inherited::Update();
     bool bForceReInitAddons = (b != Heading());
 
-    if (object()->SilencerAttachable())
+    // the object's addons kept in the params: a script reads them, and a forgotten item (destroyed) keeps showing them
+    if (object())
     {
-        if (object()->IsSilencerAttached())
-        {
-            if (!GetIcon(eSilencer) || bForceReInitAddons)
-            {
-                CIconParams params(object()->GetSilencerName());
-                CreateIcon(eSilencer, params);
-                InitAddon(GetIcon(eSilencer), params, m_addon_offset[eSilencer], Heading());
-            }
-        }
-        else
-        {
-            if (m_addons[eSilencer])
-                DestroyIcon(eSilencer);
-        }
+        m_params.is_scope = is_scope();
+        m_params.is_silencer = is_silencer();
+        m_params.is_launcher = is_launcher();
     }
 
-    if (object()->ScopeAttachable())
-    {
-        if (object()->IsScopeAttached())
-        {
-            if (!GetIcon(eScope) || bForceReInitAddons)
-            {
-                CIconParams params(object()->GetScopeName());
-                CreateIcon(eScope, params);
-                InitAddon(GetIcon(eScope), params, m_addon_offset[eScope], Heading());
-            }
-        }
-        else
-        {
-            if (m_addons[eScope])
-                DestroyIcon(eScope);
-        }
-    }
+    UpdateAddon(eSilencer, is_silencer(), bForceReInitAddons);
+    UpdateAddon(eScope, is_scope(), bForceReInitAddons);
+    UpdateAddon(eLauncher, is_launcher(), bForceReInitAddons);
 
-    if (object()->GrenadeLauncherAttachable())
+    // a 3D icon: the model shows the weapon with its addons; the addon icons hidden
+    const bool model = GetModel() != nullptr;
+    for (CUIStatic* addon : m_addons)
+        if (addon)
+            addon->Show(!model);
+}
+
+void CUIWeaponCellItem::Setup3DModel(CUIModel& m)
+{
+    // the world model with the attached addons and its visual's bone state (addons, magazine) as the object has them; a cell of a section
+    // (or a forgotten item): the addon flags only
+    const shared_str scope = is_scope() ? AddonName(eScope) : shared_str{};
+    m.SetWeaponItem(m_section.c_str(), scope.size() ? scope.c_str() : "", is_silencer(), is_launcher());
+    if (m.HasVisual() && object())
+        m.CopyWeaponBones(PKinematics(object()->Visual()));
+}
+
+u64 CUIWeaponCellItem::Icon3DState()
+{
+    // the addons and the scope, and the object's bone state (an addon or the magazine shown or hidden)
+    struct
     {
-        if (object()->IsGrenadeLauncherAttached())
+        u64 scope, bones[2];
+        u32 flags;
+    } s;
+    std::memset(&s, 0, sizeof(s));
+    s.flags = (is_scope() ? 1u : 0u) | (is_silencer() ? 2u : 0u) | (is_launcher() ? 4u : 0u);
+    if (is_scope())
+    {
+        const shared_str& name = AddonName(eScope);
+        s.scope = std::hash<std::string_view>{}(std::string_view{name.c_str(), name.size()});
+    }
+    if (object())
+    {
+        if (IKinematics* k = PKinematics(object()->Visual()))
         {
-            if (!GetIcon(eLauncher) || bForceReInitAddons)
-            {
-                CIconParams params(object()->GetGrenadeLauncherName());
-                CreateIcon(eLauncher, params);
-                InitAddon(GetIcon(eLauncher), params, m_addon_offset[eLauncher], Heading());
-            }
-        }
-        else
-        {
-            if (m_addons[eLauncher])
-                DestroyIcon(eLauncher);
+            const VisMask mask = k->LL_GetBonesVisible();
+            s.bones[0] = mask._visimask.flags;
+            s.bones[1] = mask._visimask_ex.flags;
         }
     }
+    return std::hash<std::string_view>{}(std::string_view{reinterpret_cast<const char*>(&s), sizeof(s)});
 }
 
 void CUIWeaponCellItem::OnAfterChild(CUIDragDropListEx* parent_list)
 {
     const Ivector2& cs = parent_list->CellSize();
-    m_cell_size.set((float)cs.x, (float)cs.y);
+    LayoutCell(Fvector2{(float)cs.x, (float)cs.y}, parent_list->GetVerticalPlacement());
+}
+
+void CUIWeaponCellItem::LayoutCell(const Fvector2& cell_size, const bool vertical)
+{
+    m_cell_size = cell_size;
     CUIStatic* s_silencer = is_silencer() ? GetIcon(eSilencer) : NULL;
     CUIStatic* s_scope = is_scope() ? GetIcon(eScope) : NULL;
     CUIStatic* s_launcher = is_launcher() ? GetIcon(eLauncher) : NULL;
 
-    InitAllAddons(s_silencer, s_scope, s_launcher, parent_list->GetVerticalPlacement());
+    InitAllAddons(s_silencer, s_scope, s_launcher, vertical);
 }
 
 void CUIWeaponCellItem::InitAllAddons(CUIStatic* s_silencer, CUIStatic* s_scope, CUIStatic* s_launcher, bool b_vertical)
@@ -321,19 +464,19 @@ void CUIWeaponCellItem::InitAllAddons(CUIStatic* s_silencer, CUIStatic* s_scope,
 
     if (s_silencer)
     {
-        params.Load(*object()->GetSilencerName());
+        params.Load(AddonName(eSilencer));
         params.set_shader(s_silencer);
         InitAddon(s_silencer, params, m_addon_offset[eSilencer], b_vertical);
     }
     if (s_scope)
     {
-        params.Load(*object()->GetScopeName());
+        params.Load(AddonName(eScope));
         params.set_shader(s_scope);
         InitAddon(s_scope, params, m_addon_offset[eScope], b_vertical);
     }
     if (s_launcher)
     {
-        params.Load(*object()->GetGrenadeLauncherName());
+        params.Load(AddonName(eLauncher));
         params.set_shader(s_launcher);
         InitAddon(s_launcher, params, m_addon_offset[eLauncher], b_vertical);
     }
@@ -426,6 +569,10 @@ CUIStatic* MakeAddonStatic(CUIDragItem* i, CIconParams& params)
 
 CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 {
+    // a 3D icon: the drag static shows the cell's tile (the model with its addons), no addon icons
+    if (GetModel())
+        return inherited::CreateDragItem();
+
     CUIDragItem* i = inherited::CreateDragItem();
 
     CIconParams params;
@@ -436,19 +583,19 @@ CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 
     if (GetIcon(eSilencer))
     {
-        params.Load(object()->GetSilencerName());
+        params.Load(AddonName(eSilencer));
         s_silencer = MakeAddonStatic(i, params);
     }
 
     if (GetIcon(eScope))
     {
-        params.Load(object()->GetScopeName());
+        params.Load(AddonName(eScope));
         s_scope = MakeAddonStatic(i, params);
     }
 
     if (GetIcon(eLauncher))
     {
-        params.Load(object()->GetGrenadeLauncherName());
+        params.Load(AddonName(eLauncher));
         s_launcher = MakeAddonStatic(i, params);
     }
 
@@ -473,7 +620,7 @@ bool CUIWeaponCellItem::EqualTo(CUICellItem* itm)
         return false;
 
     CUIWeaponCellItem* ci = smart_cast<CUIWeaponCellItem*>(itm);
-    if (!ci)
+    if (!ci || !object() || !ci->object())
         return false;
 
     bool b_addons = ((object()->GetAddonsState() == ci->object()->GetAddonsState()));

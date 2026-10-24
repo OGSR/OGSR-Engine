@@ -158,6 +158,15 @@ CSkeletonX* CKinematics::LL_GetChild(const u32 idx) const
     return B;
 }
 
+bool CKinematics::GetPosedMeshBox(Fbox& box, const xr_vector<bool>* skip_bones) const
+{
+    box.invalidate();
+    for (u32 i = 0; i < children.size(); ++i)
+        if (CSkeletonX* x = LL_GetChild(i))
+            x->AddPosedBox(box, skip_bones);
+    return box.is_valid();
+}
+
 void CKinematics::Load(const char* N, IReader* data, const u32 dwFlags)
 {
     // Msg				("skeleton: %s",N);

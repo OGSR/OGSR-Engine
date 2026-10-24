@@ -243,6 +243,7 @@
     <ClInclude Include="embedded_editor\embedded_editor_main.h" />
     <ClInclude Include="embedded_editor\embedded_editor_pos_informer.h" />
     <ClInclude Include="embedded_editor\embedded_editor_settings.h" />
+    <ClInclude Include="embedded_editor\embedded_editor_ui3d.h" />
     <ClInclude Include="embedded_editor\embedded_editor_sound_env.h" />
     <ClInclude Include="embedded_editor\embedded_editor_weather.h" />
     <ClInclude Include="ActorCameraCollision.h" />
@@ -1431,6 +1432,8 @@
     <ClInclude Include="UICustomItem.h" />
     <ClInclude Include="ui\UIMultiTextStatic.h" />
     <ClInclude Include="ui\UIStatic.h" />
+    <ClInclude Include="ui\UIModel.h" />
+    <ClInclude Include="ui\UI3dStatic.h" />
     <ClInclude Include="UIStaticItem.h" />
     <ClInclude Include="ui\UITextBanner.h" />
     <ClInclude Include="ui\UIEditBox.h" />
@@ -1502,6 +1505,7 @@
     <ClCompile Include="embedded_editor\embedded_editor_main.cpp" />
     <ClCompile Include="embedded_editor\embedded_editor_pos_informer.cpp" />
     <ClCompile Include="embedded_editor\embedded_editor_settings.cpp" />
+    <ClCompile Include="embedded_editor\embedded_editor_ui3d.cpp" />
     <ClCompile Include="embedded_editor\embedded_editor_sound_env.cpp" />
     <ClCompile Include="embedded_editor\embedded_editor_weather.cpp" />
     <ClCompile Include="ActorCameraCollision.cpp" />
@@ -2369,6 +2373,8 @@
     <ClCompile Include="UICustomItem.cpp" />
     <ClCompile Include="ui\UIMultiTextStatic.cpp" />
     <ClCompile Include="ui\UIStatic.cpp" />
+    <ClCompile Include="ui\UIModel.cpp" />
+    <ClCompile Include="ui\UI3dStatic.cpp" />
     <ClCompile Include="ui\UIStatic_script.cpp" />
     <ClCompile Include="UIStaticItem.cpp" />
     <ClCompile Include="ui\UITextBanner.cpp" />
@@ -2411,6 +2417,7 @@
     <ClCompile Include="ui\UICellCustomItems.cpp" />
     <ClCompile Include="ui\UICellItem.cpp" />
     <ClCompile Include="ui\UICellItemFactory.cpp" />
+    <ClCompile Include="ui\UICellItem_script.cpp" />
     <ClCompile Include="ui\UIDragDropListEx.cpp" />
     <ClCompile Include="ui\UILabel.cpp" />
     <ClCompile Include="ui\UIScrollBar.cpp" />

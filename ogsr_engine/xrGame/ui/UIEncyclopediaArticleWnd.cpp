@@ -4,6 +4,8 @@
 #include "../encyclopedia_article.h"
 #include "UIXmlInit.h"
 #include "../string_table.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 CUIEncyclopediaArticleWnd::CUIEncyclopediaArticleWnd() : m_Article(NULL) {}
 
@@ -37,11 +39,27 @@ void CUIEncyclopediaArticleWnd::Init(LPCSTR xml_name, LPCSTR start_from)
 
 void CUIEncyclopediaArticleWnd::SetArticle(CEncyclopediaArticle* article)
 {
+    // the previous article's item icon
+    m_UIImage->DetachAll();
     if (article->data()->image.TextureAvailable())
     {
-        m_UIImage->SetShader(article->data()->image.GetShader());
-        m_UIImage->SetOriginalRect(article->data()->image.GetStaticItem()->GetOriginalRect());
         m_UIImage->SetWndSize(article->data()->image.GetWndSize());
+        const shared_str& ltx = article->data()->ltx;
+        if (is_cell_item_section(ltx.c_str()))
+        {
+            // an item's icon: the section's cell in icon mode (its 3D model or 2D icon) at its inventory size in the middle of the image
+            m_UIImage->TextureOff();
+            CUICellItem* cell = create_cell_item(ltx);
+            cell->SetAutoDelete(true);
+            cell->SetWindowName(item_icon_cell_name);
+            cell->InitIcon(m_UIImage, 1.f);
+        }
+        else
+        {
+            m_UIImage->SetShader(article->data()->image.GetShader());
+            m_UIImage->SetOriginalRect(article->data()->image.GetStaticItem()->GetOriginalRect());
+            m_UIImage->TextureOn();
+        }
 
         float img_x = (GetWidth() - m_UIImage->GetWidth()) / 2.0f;
         img_x = _max(0.0f, img_x);

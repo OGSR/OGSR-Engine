@@ -12,6 +12,8 @@
 #include "../UIGameSP.h"
 #include "UIPdaWnd.h"
 #include "UIDiaryWnd.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 #define TALK_XML "talk.xml"
 #define TRADE_CHARACTER_XML "trade_character.xml"
@@ -225,6 +227,16 @@ void CUITalkDialogWnd::AddIconedAnswer(LPCSTR text, LPCSTR texture_name, Frect t
     UIAnswersList->AddWindow(itm, true);
     UIAnswersList->ScrollToEnd();
 }
+
+void CUITalkDialogWnd::AddItemAnswer(LPCSTR text, LPCSTR item_section, LPCSTR templ_name)
+{
+    CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
+    itm->InitItem(text, item_section);
+    itm->SetFadeDurationDefault();
+    itm->Show(true);
+    UIAnswersList->AddWindow(itm, true);
+    UIAnswersList->ScrollToEnd();
+}
 void CUITalkDialogWnd::SetOsoznanieMode(bool b)
 {
     UIOurIcon.Show(!b);
@@ -343,4 +355,19 @@ void CUIAnswerItemIconed::Init(LPCSTR text, LPCSTR texture_name, Frect texture_r
     m_icon->TextureAvailable(true);
     m_icon->TextureOn();
     m_icon->SetStretchTexture(true);
+}
+
+void CUIAnswerItemIconed::InitItem(LPCSTR text, LPCSTR item_section)
+{
+    inherited::Init(text, "");
+    m_icon->TextureOff();
+    if (!is_cell_item_section(item_section))
+    {
+        Msg("! [%s] [%s] is not an item section", __FUNCTION__, item_section ? item_section : "");
+        return;
+    }
+    CUICellItem* cell = create_cell_item(item_section);
+    cell->SetAutoDelete(true);
+    cell->SetWindowName(item_icon_cell_name);
+    cell->InitIcon(m_icon);
 }

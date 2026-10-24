@@ -155,6 +155,7 @@ void InitConsole()
     CORE_FEATURE_SET(disable_dialog_break, "features");
     CORE_FEATURE_SET(busy_actor_restrictions, "features");
     CORE_FEATURE_SET(dont_switch_active_task_by_prio, "features");
+    CORE_FEATURE_SET(outfit_slot_style_3d, "features");
 }
 
 void InitInput() { pInput = xr_new<CInput>(); }

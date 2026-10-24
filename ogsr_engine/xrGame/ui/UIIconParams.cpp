@@ -10,8 +10,10 @@ void CIconParams::Load(const shared_str& item_section)
     name = READ_IF_EXISTS(pSettings, r_string, section, "icon_name", nullptr);
     grid_width = pSettings->r_float(section, "inv_grid_width");
     grid_height = pSettings->r_float(section, "inv_grid_height");
-    grid_x = pSettings->r_float(section, "inv_grid_x");
-    grid_y = pSettings->r_float(section, "inv_grid_y");
+    // the place in the atlas is optional: an item with a 3D model (ui3d_cell_icons) needs no 2D icon
+    has_position = pSettings->line_exist(section, "inv_grid_x") && pSettings->line_exist(section, "inv_grid_y");
+    grid_x = has_position ? pSettings->r_float(section, "inv_grid_x") : 0.f;
+    grid_y = has_position ? pSettings->r_float(section, "inv_grid_y") : 0.f;
     show_condition = READ_IF_EXISTS(pSettings, r_bool, section, "inv_show_condition", false);
     loaded = true;
 }
@@ -28,21 +30,28 @@ Frect& CIconParams::original_rect() const
     return rect;
 }
 
-void CIconParams::set_shader(CUIStatic* img)
+void CIconParams::set_shader(CUIStatic* img) const
 {
     if (name.size() > 0)
     {
         img->InitTexture(name.c_str());
     }
-    else
+    else if (has_position)
     {
         img->SetShader(get_shader());
         img->GetUIStaticItem().SetOriginalRect(original_rect());
     }
+    else
+    {
+        // no 2D icon (a 3D model only): nothing to draw
+        img->TextureOff();
+        return;
+    }
+    img->TextureOn();
     img->SetStretchTexture(true);
 }
 
-void CIconParams::set_shader(CUIStaticItem* img)
+void CIconParams::set_shader(CUIStaticItem* img) const
 {
     img->SetShader(get_shader());
     img->SetOriginalRect(original_rect());

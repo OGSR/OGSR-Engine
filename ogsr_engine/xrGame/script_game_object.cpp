@@ -9,6 +9,7 @@
 #include "stdafx.h"
 #include "script_game_object.h"
 #include "script_entity_action.h"
+#include "ui/UICellCustomItems.h"
 #include "ai_space.h"
 #include "script_engine.h"
 #include "script_entity.h"
@@ -670,10 +671,10 @@ void CScriptGameObject::SetActorExoFactor(float _factor)
     act->SetExoFactor(_factor);
 }
 
-CUIStatic* CScriptGameObject::GetCellItem() const
+CUICellItem* CScriptGameObject::GetCellItem() const
 {
     if (auto obj = smart_cast<CInventoryItem*>(&object()))
-        return (CUIStatic*)obj->m_cell_item;
+        return obj->m_cell_item;
     return NULL;
 }
 

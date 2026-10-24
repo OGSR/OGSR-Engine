@@ -349,6 +349,27 @@ void R_dsgraph_structure::r_dsgraph_render_hud_ui()
     RImplementation.rmNormal(cmd_list);
 }
 
+// 3D models in UI (CUIModels::render): the tile's G-buffer (0) and forward (1) passes, then its strict sorted elements
+void R_dsgraph_structure::r_dsgraph_render_ui(const u32 _priority)
+{
+    PIX_EVENT_CTX(cmd_list, r_dsgraph_render_ui);
+
+    if (!mapUI[_priority].empty())
+    {
+        sort_front_to_back_render_and_clean(context_id, mapUI[_priority]);
+    }
+}
+
+void R_dsgraph_structure::r_dsgraph_render_ui_sorted_emissive()
+{
+    PIX_EVENT_CTX(cmd_list, r_dsgraph_render_ui_sorted_emissive);
+
+    if (!mapUISorted.empty())
+    {
+        sort_back_to_front_render_and_clean(context_id, mapUISorted);
+    }
+}
+
 //////////////////////////////////////////////////////////////////////////
 // strict-sorted render
 void R_dsgraph_structure::r_dsgraph_render_sorted()

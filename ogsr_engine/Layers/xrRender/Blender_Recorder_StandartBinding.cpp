@@ -93,6 +93,14 @@ static class cl_fog_plane final : public R_constant_setup
 
     void setup(CBackend& cmd_list, R_constant* C) override
     {
+        // 3D models in UI: no fog (the plane comes from the scene camera and the weather; in the main menu there is no weather and the fog
+        // swallowed soft particles)
+        if (CUIModels::is_active())
+        {
+            cmd_list.set_c(C, Fvector4{0.f, 0.f, 0.f, 1.f});
+            return;
+        }
+
         // Plane
         Fvector4 plane;
         const Fmatrix& M = Device.mFullTransform;
@@ -119,6 +127,13 @@ static class cl_fog_params final : public R_constant_setup
 
     void setup(CBackend& cmd_list, R_constant* C) override
     {
+        // 3D models in UI: no fog (factor 0 at any distance)
+        if (CUIModels::is_active())
+        {
+            cmd_list.set_c(C, Fvector4{0.f, 1e6f, 1e6f, 0.f});
+            return;
+        }
+
         // Near/Far
         const float n = g_pGamePersistent->Environment().CurrentEnv->fog_near;
         const float f = g_pGamePersistent->Environment().CurrentEnv->fog_far;
@@ -713,6 +728,33 @@ static class cl_pos_decompress_params2 : public R_constant_setup
     }
 } binder_pos_decompress_params2;
 
+// while CUIModels::render draws a 3D model tile (else zero): particle.ps fades against the tile's ground plane, not the scene's position buffer
+static class cl_ui3d_mode final : public R_constant_setup_cap
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, CUIModels::is_active() ? CUIModels::shader_mode() : Fvector4{}); }
+} binder_ui3d_mode;
+
+static class cl_ui3d_proj final : public R_constant_setup_cap
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, CUIModels::is_active() ? CUIModels::shader_proj() : Fvector4{}); }
+} binder_ui3d_proj;
+
+static class cl_ui3d_ground final : public R_constant_setup_cap
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, CUIModels::is_active() ? CUIModels::shader_ground() : Fvector4{}); }
+} binder_ui3d_ground;
+
+// the outline of the 3D model tile the UI draws now (hud_ui3d; CUIModels::set_outline around a static's draw)
+static class cl_ui3d_outline final : public R_constant_setup_cap
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, CUIModels::shader_outline()); }
+} binder_ui3d_outline;
+
+static class cl_ui3d_outline_params final : public R_constant_setup_cap
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, CUIModels::shader_outline_params()); }
+} binder_ui3d_outline_params;
+
 static class cl_mProject : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -927,6 +969,11 @@ void CBlender_Compile::SetMapping() const
 
     r_Constant("pos_decompression_params", &binder_pos_decompress_params);
     r_Constant("pos_decompression_params2", &binder_pos_decompress_params2);
+    r_Constant("ui3d_mode", &binder_ui3d_mode);
+    r_Constant("ui3d_proj", &binder_ui3d_proj);
+    r_Constant("ui3d_ground", &binder_ui3d_ground);
+    r_Constant("ui3d_outline", &binder_ui3d_outline);
+    r_Constant("ui3d_outline_params", &binder_ui3d_outline_params);
 
     r_Constant("dev_mProject", &binder_mProject);
 

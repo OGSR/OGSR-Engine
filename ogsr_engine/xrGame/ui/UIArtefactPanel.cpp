@@ -3,6 +3,8 @@
 #include "UIInventoryUtilities.h"
 #include "UIXmlInit.h"
 #include "../artifact.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 void CUIArtefactPanel::InitFromXML(CUIXml& xml, LPCSTR path, int index)
 {
@@ -14,48 +16,35 @@ void CUIArtefactPanel::InitFromXML(CUIXml& xml, LPCSTR path, int index)
 
 void CUIArtefactPanel::InitIcons(const TIItemContainer& artefacts)
 {
-    m_si.SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    m_vRects.clear();
-
+    xr_vector<shared_str> sections;
     for (const auto& art : artefacts)
-    {
-        const auto artefact = smart_cast<CArtefact*>(art);
-        if (artefact)
-        {
-            m_vRects.push_back(&(artefact->m_icon_params));
-        }
-    }
-}
+        if (const auto artefact = smart_cast<CArtefact*>(art))
+            sections.push_back(artefact->cNameSect());
 
-void CUIArtefactPanel::Draw()
-{
+    // the same artefacts in the same order (the panel is set again on every belt change): the cells stay
+    if (sections == m_sections)
+        return;
+    m_sections = std::move(sections);
+
+    DetachAll();
+
     const float iIndent = 1.0f;
+    const float _s = m_cell_size.x / m_cell_size.y;
     float x = 0.0f;
-    float y = 0.0f;
-    float iHeight;
-    float iWidth;
 
-    Frect rect;
-    GetAbsoluteRect(rect);
-    x = rect.left;
-    y = rect.top;
-
-    float _s = m_cell_size.x / m_cell_size.y;
-
-    for (const auto& params : m_vRects)
+    for (const shared_str& section : m_sections)
     {
-        params->set_shader(&m_si);
-        const auto& r = params->original_rect();
-        iHeight = m_fScale * (r.bottom - r.top);
-        iWidth = _s * m_fScale * (r.right - r.left);
+        CIconParams params(section);
+        const Frect& r = params.original_rect();
+        const float iHeight = m_fScale * (r.bottom - r.top);
+        const float iWidth = _s * m_fScale * (r.right - r.left);
 
-        m_si.SetRect(0, 0, iWidth, iHeight);
+        CUICellItem* cell = create_cell_item(section);
+        cell->SetAutoDelete(true);
+        cell->SetIconOnly(true);
+        cell->SetWndRect(x, 0.0f, iWidth, iHeight);
+        AttachChild(cell);
 
-        m_si.SetPos(x, y);
         x = x + iIndent + iWidth;
-
-        m_si.Render();
     }
-
-    CUIWindow::Draw();
 }

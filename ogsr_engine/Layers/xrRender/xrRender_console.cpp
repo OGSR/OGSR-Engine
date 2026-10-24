@@ -234,6 +234,18 @@ int ps_r2_dhemi_count = 5; // 5
 
 float ps_lens_flare_sun_blend{};
 
+// 3D models in UI (r4_ui_models.cpp): supersampling and the light rig. Directions are in the tile camera's view space (x right, y up, z into the
+// screen) and point where the light travels; colours are linear, the result goes through exposure and a filmic curve
+int ps_r_ui3d_ssaa = 2;
+int ps_r_ui3d_ssaa_small = 4; // tiles up to 256 px
+Fvector3 ps_r_ui3d_key_dir{0.45f, -0.55f, 0.70f};
+Fvector3 ps_r_ui3d_key_color{2.6f, 2.5f, 2.4f};
+Fvector3 ps_r_ui3d_fill_dir{-0.75f, 0.10f, 0.65f};
+Fvector3 ps_r_ui3d_fill_color{0.55f, 0.6f, 0.7f};
+Fvector3 ps_r_ui3d_ambient{0.45f, 0.45f, 0.48f};
+float ps_r_ui3d_exposure = 1.f;
+float ps_r_ui3d_mipbias = -0.5f; // texture mip LOD bias in the tiles
+
 float ps_r2_lt_smooth = 1.f;
 float ps_r2_slight_fade = 1.0f;
 
@@ -1082,6 +1094,17 @@ void xrRender_initconsole()
     CMD1(CCC_OCC_Enable, "r_occ_enable");
     CMD4(CCC_Integer, "r_occ_delay_invisible_min", &delay_invisible_min, 1, 10);
     CMD4(CCC_Integer, "r_occ_delay_invisible_max", &delay_invisible_max, 1, 10);
+
+    // 3D models in UI (r4_ui_models.cpp): a change re-renders the cached tiles
+    CMD4(CCC_Integer, "r_ui3d_ssaa", &ps_r_ui3d_ssaa, 1, 4);
+    CMD4(CCC_Integer, "r_ui3d_ssaa_small", &ps_r_ui3d_ssaa_small, 1, 4);
+    CMD4(CCC_Vector3, "r_ui3d_key_dir", &ps_r_ui3d_key_dir, (Fvector3{-1.f, -1.f, -1.f}), (Fvector3{1.f, 1.f, 1.f}));
+    CMD4(CCC_Vector3, "r_ui3d_key_color", &ps_r_ui3d_key_color, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{10.f, 10.f, 10.f}));
+    CMD4(CCC_Vector3, "r_ui3d_fill_dir", &ps_r_ui3d_fill_dir, (Fvector3{-1.f, -1.f, -1.f}), (Fvector3{1.f, 1.f, 1.f}));
+    CMD4(CCC_Vector3, "r_ui3d_fill_color", &ps_r_ui3d_fill_color, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{10.f, 10.f, 10.f}));
+    CMD4(CCC_Vector3, "r_ui3d_ambient", &ps_r_ui3d_ambient, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{4.f, 4.f, 4.f}));
+    CMD4(CCC_Float, "r_ui3d_exposure", &ps_r_ui3d_exposure, 0.1f, 8.f);
+    CMD4(CCC_Float, "r_ui3d_mipbias", &ps_r_ui3d_mipbias, -3.f, 3.f);
 
 #ifdef TRACY_ENABLE
     CMD2(CCC_Bool, "r_old_gpu_profiler_enable", &old_gpu_profiler_enable);

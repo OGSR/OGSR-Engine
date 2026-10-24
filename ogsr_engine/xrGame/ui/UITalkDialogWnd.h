@@ -57,6 +57,8 @@ public:
     void AddQuestion(LPCSTR str, LPCSTR value, int);
     void AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor);
     void AddIconedAnswer(LPCSTR text, LPCSTR texture_name, Frect texture_rect, LPCSTR templ_name);
+    // a row with an item's inventory icon (its cell: the 3D model or the 2D icon) in place of a texture
+    void AddItemAnswer(LPCSTR text, LPCSTR item_section, LPCSTR templ_name);
     void ClearAll();
     void ClearQuestions();
 
@@ -125,4 +127,7 @@ class CUIAnswerItemIconed : public CUIAnswerItem
 public:
     CUIAnswerItemIconed(CUIXml* xml_doc, LPCSTR path);
     void Init(LPCSTR text, LPCSTR texture_name, Frect texture_rect);
+    // the icon is the item's inventory icon as a cell in icon mode (its 3D model, or the 2D icon), fitted into the msg_icon static; a
+    // section that is not an item: no icon
+    void InitItem(LPCSTR text, LPCSTR item_section);
 };

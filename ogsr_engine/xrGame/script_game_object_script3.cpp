@@ -32,6 +32,7 @@
 #include "sight_manager_space.h"
 #include "../xr_3da/IGame_Persistent.h"
 #include "InventoryOwner.h"
+#include "ui/UICellItem.h"
 
 using namespace luabind;
 
@@ -133,6 +134,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 
         .def("give_phrase", &AddTalkMessage)
         .def("give_talk_message", &AddIconedTalkMessage)
+        .def("give_talk_item_message", &AddItemTalkMessage)
 
         .def("has_info", &CScriptGameObject::HasInfo)
         .def("dont_has_info", &CScriptGameObject::DontHasInfo)

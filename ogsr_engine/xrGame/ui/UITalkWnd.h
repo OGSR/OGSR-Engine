@@ -52,6 +52,7 @@ public:
     void SwitchToTrade();
     void AddAnswerScript(LPCSTR text, bool is_actor = false);
     void AddIconedMessage(LPCSTR text, LPCSTR texture_name, Frect texture_rect, LPCSTR templ_name);
+    void AddItemMessage(LPCSTR text, LPCSTR item_section, LPCSTR templ_name);
 
 protected:
     //диалог

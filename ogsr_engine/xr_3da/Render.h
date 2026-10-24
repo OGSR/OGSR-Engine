@@ -130,6 +130,57 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
+// 3D models in UI: every model is rendered offscreen into its own tile of an atlas page (lit, supersampled, premultiplied alpha), the UI draws
+// the tile as a texture (CUIModels, r4_ui_models.h; ported from NS_OGSR_Engine, engine_PLAN_ui_3d_models.md)
+class IUIModelSource
+{
+public:
+    virtual ~IUIModelSource() = default;
+    // Called inside IRender_interface::ui_model_render: adds the model's visuals with ::Render->add_Visual(u32(-1), root, visual, xform), root with
+    // renderable_UI() on. Coordinates are the world space of the tile camera (ui_model_view)
+    virtual void ui_model_add_visuals() = 0;
+};
+
+struct ui_model_view
+{
+    Fmatrix view; // camera of the tile
+    Fmatrix project;
+    bool ortho{true};
+    float tan_half_fov_x{}, tan_half_fov_y{}; // perspective only
+    // ground under a particle effect, a plane in the tile's view space (normal xyz, w: d): soft particles fade against it as against the
+    // terrain in the world (flat sprites on the ground blend in, not show as quads). Zero: none
+    Fvector4 ground{};
+    // the resolve also writes the silhouette distance mask of the tile (the outline drawn by hud\ui3d, ui_model_outline): costs a disc
+    // search per pixel, so only for models that use an outline
+    bool outline_mask{};
+};
+
+// the largest outline / glow width in pixels the mask holds (the distance is stored up to it; the tile keeps this much padding)
+constexpr float ui_model_outline_max = 20.f;
+
+// counters of the 3D models in UI atlas (IRender_interface::ui_model_get_stats): renders, shared tiles found / made, cached tiles evicted since
+// start; tiles in use (cached ones included), cached ones (shared, no model holds them) and pages now
+struct ui_model_stats
+{
+    u32 renders{}, shared_hits{}, shared_misses{}, cache_evicted{};
+    u32 tiles{}, cached{}, pages{};
+    u32 page_size{}; // pixels per side
+};
+
+// a tile of the 3D models in UI atlas, for the editor (IRender_interface::ui_model_get_tiles)
+struct ui_model_tile_info
+{
+    u32 id{}; // as ui_model_tile_alloc / ui_model_tile_shared returned it
+    u32 page{};
+    Frect rect{}; // pixels in the page: the used size
+    Frect cell{}; // the allocator's cell the tile sits in
+    u64 key{}; // shared tile: its image key (0: a model's own tile)
+    u32 refs{}; // shared tile: models holding it (0: cached, nobody holds it)
+    u32 last_frame{}; // last frame it was drawn or rendered
+    bool valid{}; // holds an image
+};
+
+//////////////////////////////////////////////////////////////////////////
 // definition (Renderer)
 class ENGINE_API IRender_interface
 {
@@ -228,6 +279,39 @@ public:
     virtual void Render() = 0;
     virtual void AfterWorldRender() = 0; //После рендеринга мира (перед UI ПДА)
     virtual void AfterUIRender() = 0; //После рендеринга UI. Вызывать только если нам нужно отрендерить кадр для пда.
+
+    // 3D models in UI (IUIModelSource). Tile ids are > 0, 0 = no tile (no space). Sizes in display pixels
+    virtual u32 ui_model_tile_alloc(u32 w, u32 h) = 0;
+    // the tile of an image key (a still model: everything its image depends on, the size included), shared by every model with that key: the
+    // first one renders it (ui_model_tile_texture false until then), the others draw it. Freed with ui_model_tile_free as an own tile; one no
+    // model holds stays cached with its image and is evicted first when room is needed (least recently drawn first)
+    virtual u32 ui_model_tile_shared(u64 key, u32 w, u32 h) = 0;
+    // Replace an edited tile's image key in place. Old holders reacquire it by key. Returns 0 if another live tile owns the new key.
+    virtual u32 ui_model_tile_rekey(u32 tile, u64 key) = 0;
+    // an own tile is freed; a shared one loses a holder
+    virtual void ui_model_tile_free(u32 tile, bool keep_cached = true) = 0;
+    // false once the tile is gone: freed, or evicted to make room (not drawn for a few frames while the atlas was full); allocate again
+    virtual bool ui_model_tile_alive(u32 tile) = 0;
+    // texture name of the tile's page and the tile's rect in it, in pixels; false while the tile holds no image (not rendered yet, lost by a
+    // device reset)
+    virtual bool ui_model_tile_texture(u32 tile, shared_str& texture, Frect& rect) = 0;
+    // renders the model into the tile now (between UI draws, main thread); the UI's render state is restored after it
+    virtual void ui_model_render(u32 tile, const ui_model_view& view, IUIModelSource& source) = 0;
+    virtual void ui_model_get_stats(ui_model_stats& stats) = 0;
+    // the editor's view of the atlas (embedded_editor_ui3d): every tile in use, cached ones included
+    virtual void ui_model_get_tiles(xr_vector<ui_model_tile_info>& tiles) = 0;
+    // every tile renders again when drawn next (as after a device reset)
+    virtual void ui_model_invalidate_all() = 0;
+    // frees the cached tiles no model holds; returns how many
+    virtual u32 ui_model_evict_cached() = 0;
+    // editor (ImGui, inside a window): an atlas page (mask: its outline mask) as an image of the size, uv0..uv1 of the page (0..1), the colour
+    // composited premultiplied as the UI does; nearest: point sampling (a magnified tile)
+    virtual void ui_model_imgui_page(u32 page, bool mask, const Fvector2& size, const Fvector2& uv0, const Fvector2& uv1, bool nearest) = 0;
+    // editor (ImGui): the light rig and supersampling cvars (r_ui3d_*); a change renders the tiles again
+    virtual void ui_model_imgui_rig() = 0;
+    // the outline of the next draws of tiles (hud\ui3d) until set again: colour (alpha = strength), width and softness in screen pixels;
+    // width 0: none. Set around one static's draw (the UI draws each static at once)
+    virtual void ui_model_outline(const Fcolor& color, float width, float softness) = 0;
     virtual void SetupDisplayBackbuffer() = 0;
 
     virtual void Screenshot(ScreenshotMode mode = SM_NORMAL, LPCSTR name = nullptr) = 0;

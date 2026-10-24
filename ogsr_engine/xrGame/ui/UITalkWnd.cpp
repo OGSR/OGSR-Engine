@@ -447,4 +447,6 @@ void CUITalkWnd::AddIconedMessage(LPCSTR text, LPCSTR texture_name, Frect textur
     UITalkDialogWnd->AddIconedAnswer(text, texture_name, texture_rect, templ_name);
 }
 
+void CUITalkWnd::AddItemMessage(LPCSTR text, LPCSTR item_section, LPCSTR templ_name) { UITalkDialogWnd->AddItemAnswer(text, item_section, templ_name); }
+
 void CUITalkWnd::Stop() {}

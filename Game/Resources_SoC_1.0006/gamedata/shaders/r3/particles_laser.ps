@@ -28,8 +28,8 @@ float random(float2 p)
 
 float get_noise(float2 co) { return (frac(sin(dot(co.xy, float2(12.9898, 78.233))) * 43758.5453)) * 0.5; }
 
-//	Must be less than view near
-#define DEPTH_EPSILON 0.1h
+#include "soft_particles.h"
+
 //////////////////////////////////////////////////////////////////////////////////////////
 // Pixel
 p_particle_out main(v2p I) : SV_Target
@@ -50,12 +50,7 @@ p_particle_out main(v2p I) : SV_Target
         result.g += noise;
     }
 
-    float2 tcProj = I.tctexgen.xy / I.tctexgen.w;
-    float spaceDepth = gbuffer_load_depth(tcProj) - I.tctexgen.z - DEPTH_EPSILON;
-    if (spaceDepth < -2 * DEPTH_EPSILON)
-        spaceDepth = 100000.0h; //  Skybox doesn't draw into position buffer
-    result.a *= Contrast(saturate(spaceDepth * 1.3h), 2);
-    result.rgb *= Contrast(saturate(spaceDepth * 1.3h), 2);
+    result *= soft_particles_fade(I.tctexgen, I.hpos); // in a UI 3D model tile against its ground plane (soft_particles.h)
 
     clip(result.a - (0.01f / 255.0f));
     result.a *= I.fog * I.fog; // ForserX: Port Skyloader fog fix

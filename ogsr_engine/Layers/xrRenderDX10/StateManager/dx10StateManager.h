@@ -37,6 +37,8 @@ public:
     //	Functions which override value even if new state was set up.
     //	Reset value to current state's value if override is disabled.
     void OverrideScissoring(bool bOverride = true, BOOL bValue = TRUE);
+    bool IsScissorOverridden() const { return m_bOverrideScissoring; }
+    BOOL GetScissorOverrideValue() const { return m_bOverrideScissoringValue; }
 
     // Depth bias for every rasterizer state set while the override is on (material passes have none: the recorder rejects RS_DEPTHBIAS).
     // Off restores no bias. Used by the local light shadow map pass only

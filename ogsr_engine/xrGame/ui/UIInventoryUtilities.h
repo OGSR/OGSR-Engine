@@ -33,6 +33,8 @@ bool FreeRoom_inBelt(TIItemContainer& item_list, PIItem item, int width, int hei
 
 //получить shader на иконки инвенторя
 ui_shader& GetEquipmentIconsShader(size_t icon_group = 0);
+// the inventory lists' cell textures (ui\ui_grid: the states side by side, CUICellContainer::CellTextureType), for cells outside a list
+ui_shader& GetCellGridShader();
 //удаляем все шейдеры
 void DestroyShaders();
 void CreateShaders();

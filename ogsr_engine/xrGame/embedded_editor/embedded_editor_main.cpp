@@ -19,6 +19,7 @@
 #include "embedded_editor_debug_rt.h"
 #include "embedded_editor_game.h"
 #include "embedded_editor_settings.h"
+#include "embedded_editor_ui3d.h"
 
 #include "../Layers/xrRender/Debug/dxPixEvents.h"
 
@@ -54,6 +55,8 @@ CImGuiEditor::CImGuiEditor() {
     CImGuiSoundEnvWnd* sound_env_wnd = xr_new<CImGuiSoundEnvWnd>();
     sound_env_wnd->m_Name = "SoundEnv###SoundEnv";
     m_Windows.push_back(sound_env_wnd);
+
+    m_Windows.push_back(xr_new<CImGuiUI3dWnd>());
 
     auto* settings_wnd = xr_new<CImGuiSettingsWnd>();
     m_Windows.push_back(settings_wnd);

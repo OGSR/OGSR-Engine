@@ -30,6 +30,8 @@
 #include "debug_renderer.h"
 #endif
 
+#include "ui/UICellCustomItems.h"
+
 CInventoryItem::CInventoryItem()
 {
     SetSlot(NO_ACTIVE_SLOT);
@@ -74,6 +76,9 @@ CInventoryItem::~CInventoryItem()
 
         Msg("! ERROR item_id[%d] H_Parent=[%s][%d] [%d]", object().ID(), p ? p->cName().c_str() : "none", p ? p->ID() : -1, Device.dwFrame);
     }
+
+    // the icons of this item outside the lists (item info, HUD, scripts) no longer point to it
+    CUIInventoryCellItem::ForgetItem(this);
 }
 
 void CInventoryItem::Load(LPCSTR section)
@@ -358,6 +363,9 @@ BOOL CInventoryItem::net_Spawn(CSE_Abstract* DC)
 
 void CInventoryItem::net_Destroy()
 {
+    // the icons of this item outside the lists keep its section, not the object going away
+    CUIInventoryCellItem::ForgetItem(this);
+
     //инвентарь которому мы принадлежали
     //.	m_pCurrentInventory = NULL;
 }

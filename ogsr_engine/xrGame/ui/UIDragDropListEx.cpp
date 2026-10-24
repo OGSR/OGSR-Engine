@@ -812,7 +812,7 @@ CUICellContainer::CellTextureType CUICellContainer::get_select_mode(const int x,
     CUICell& ui_cell = GetCellAt(cpos);
 
     CellTextureType select_mode = CellTextureTypeNormal;
-    if (!ui_cell.Empty())
+    if (!ui_cell.Empty() && (!ui_cell.m_item->Is3DIcon() || cell_settings_db::get().SelectGridFor3DIcons))
     {
         if (Core.Features.test(xrCore::Feature::select_mode_1342))
         {

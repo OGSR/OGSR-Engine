@@ -833,13 +833,14 @@ void CUITradeWnd::ColorizeItem(CUICellItem* itm, bool canTrade, bool highlighted
     {
         if (highlight_cop_enabled)
             itm->m_select_untradable = true;
-        itm->SetColor(static_cast<CInventoryItem*>(itm->m_pData)->ClrUntradable);
+        if (!itm->Is3DIcon() || cell_settings_db::get().Colorize3DIcons)
+            itm->SetColor(cell_settings_db::get().ClrUntradable);
     }
     else
     {
         if (highlight_cop_enabled)
             itm->m_select_untradable = false;
-        if (highlighted)
-            itm->SetColor(static_cast<CInventoryItem*>(itm->m_pData)->ClrEquipped);
+        if (highlighted && (!itm->Is3DIcon() || cell_settings_db::get().Colorize3DIcons))
+            itm->SetColor(cell_settings_db::get().ClrEquipped);
     }
 }

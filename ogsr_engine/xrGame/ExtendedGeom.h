@@ -22,6 +22,7 @@ public:
         VERIFY(c);
     }
     ~CObjectContactCallback() { xr_delete(next); }
+
     void Add(ObjectContactCallbackFun* c)
     {
         VERIFY(c);
@@ -88,10 +89,12 @@ public:
 
     void Call(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
     {
-        for (CObjectContactCallback* i = this; i; i = i->next)
+        for (const CObjectContactCallback* i = this; i;)
         {
-            VERIFY(i->callback);
+            R_ASSERT(i->callback);
+            auto* next = i->next;
             i->callback(do_colide, bo1, c, material_1, material_2);
+            i = next;
         }
     }
 };

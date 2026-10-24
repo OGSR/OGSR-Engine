@@ -270,6 +270,7 @@
     <ClInclude Include="light_smapvis.h" />
     <ClInclude Include="r2_types.h" />
     <ClInclude Include="r4.h" />
+    <ClInclude Include="r4_ui_models.h" />
     <ClInclude Include="r4_rendertarget.h" />
     <ClInclude Include="r4_R_sun_support.h" />
     <ClInclude Include="render_phase_sun.h" />
@@ -425,6 +426,7 @@
     <ClCompile Include="r2_R_lights.cpp" />
     <ClCompile Include="r4.cpp" />
     <ClCompile Include="r4_imgui.cpp" />
+    <ClCompile Include="r4_ui_models.cpp" />
     <ClCompile Include="r4_loader.cpp" />
     <ClCompile Include="r4_rendertarget.cpp" />
     <ClCompile Include="r4_rendertarget_accum_direct.cpp" />

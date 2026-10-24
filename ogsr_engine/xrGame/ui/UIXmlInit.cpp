@@ -25,6 +25,9 @@
 #include "UITrackBar.h"
 
 #include "UIDragDropListEx.h"
+#include "UIIconParams.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 #define ARIAL14_FONT_NAME "arial_14"
 #define ARIAL21_FONT_NAME "arial_21"
@@ -1155,11 +1158,14 @@ bool CUIXmlInit::InitTexture(CUIXml& xml_doc, const char* path, int index, IUISi
     shared_str shader;
     strconcat(sizeof(buf), buf, path, ":texture");
 
-    if (xml_doc.NavigateToNode(buf))
+    const bool has_texture_node = xml_doc.NavigateToNode(buf);
+    if (has_texture_node)
     {
         texture = xml_doc.Read(buf, index, NULL);
         shader = xml_doc.ReadAttrib(buf, index, "shader", NULL);
     }
+
+    bool item_icon{};
 
     if (!!texture)
     {
@@ -1168,6 +1174,49 @@ bool CUIXmlInit::InitTexture(CUIXml& xml_doc, const char* path, int index, IUISi
         else
             pWnd->InitTexture(*texture);
     }
+    else if (LPCSTR item_section = has_texture_node ? xml_doc.ReadAttrib(buf, index, "item_section", NULL) : NULL)
+    {
+        // <texture item_section="..."/>: the inventory icon of an item section, a cell in icon mode inside the static (its 3D model or 2D
+        // icon with a weapon's addons, as in the inventory lists). Attributes: hover="1" (lit under the cursor), highlight="selected"
+        // (CUICellItem::HighlightByName), scope / silencer / launcher="1" (a weapon's attached addons), icon_group. A section that is not an
+        // item (no class or inventory grid): the 2D icon texture, as CIconParams:set_shader
+        CUIStatic* st = dynamic_cast<CUIStatic*>(pWnd);
+        ASSERT_FMT(pSettings->section_exist(item_section), "XML [%s] node [%s]: item_section [%s] does not exist", xml_doc.m_xml_file_name, buf, item_section);
+        const bool has_icon_group = xml_doc.HasNodeAttribute(buf, index, "icon_group");
+        const int icon_group = xml_doc.ReadAttribInt(buf, index, "icon_group", 0);
+        if (st)
+        {
+            if (CUIWindow* old = st->FindChild(item_icon_cell_name); old && old->GetParent() == st)
+                st->DetachChild(old);
+        }
+        if (st && is_cell_item_section(item_section))
+        {
+            CUICellItem* cell = create_cell_item(item_section);
+            cell->SetAutoDelete(true);
+            cell->SetWindowName(item_icon_cell_name);
+            if (has_icon_group)
+            {
+                cell->IconParams().icon_group = icon_group;
+                cell->IconParams().set_shader(cell);
+            }
+            st->TextureOff();
+            // a weapon's attached addons, before InitIcon
+            cell->Params().is_scope = !!xml_doc.ReadAttribInt(buf, index, "scope", 0);
+            cell->Params().is_silencer = !!xml_doc.ReadAttribInt(buf, index, "silencer", 0);
+            cell->Params().is_launcher = !!xml_doc.ReadAttribInt(buf, index, "launcher", 0);
+            cell->InitIcon(st);
+            cell->SetHoverHighlight(!!xml_doc.ReadAttribInt(buf, index, "hover", 0));
+            cell->SetScriptHighlight(CUICellItem::HighlightByName(xml_doc.ReadAttrib(buf, index, "highlight", NULL)));
+        }
+        else if (st)
+        {
+            CIconParams icon(item_section);
+            if (has_icon_group)
+                icon.icon_group = icon_group;
+            icon.set_shader(st);
+            item_icon = true;
+        }
+    }
 
     Frect rect;
     rect.x1 = xml_doc.ReadAttribFlt(buf, index, "x", 0);
@@ -1175,7 +1224,7 @@ bool CUIXmlInit::InitTexture(CUIXml& xml_doc, const char* path, int index, IUISi
     rect.x2 = rect.x1 + xml_doc.ReadAttribFlt(buf, index, "width", 0);
     rect.y2 = rect.y1 + xml_doc.ReadAttribFlt(buf, index, "height", 0);
 
-    pWnd->SetStretchTexture(!!xml_doc.ReadAttribInt(path, index, "stretch"));
+    pWnd->SetStretchTexture(!!xml_doc.ReadAttribInt(path, index, "stretch", item_icon ? 1 : 0));
 
     u32 color = GetColor(xml_doc, buf, index, 0xff);
     pWnd->SetTextureColor(color);

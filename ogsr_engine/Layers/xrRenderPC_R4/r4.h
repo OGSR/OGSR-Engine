@@ -17,6 +17,7 @@
 #include "../xrRender/light_db.h"
 #include "../xrRender/LightTrack.h"
 #include "../xrRender/r_sun_cascades.h"
+#include "r4_ui_models.h"
 
 #include "../../xr_3da/irenderable.h"
 #include "../../xr_3da/fmesh.h"
@@ -216,6 +217,16 @@ public:
 
         cmd_list.hemi.set_hotness(O->GetHotness(), O->GetTransparency(), 0.f, 0.f);
 
+        // 3D models in UI (CUIModels): no lighting environment of the level, the tile is lit by its own rig (ui3d_light); fixed values instead
+        if (O->renderable_UI())
+        {
+            cmd_list.o_hemi = 0.75f * 0.1f;
+            cmd_list.o_sun = 0.75f;
+            cmd_list.hemi.set_pos_faces(0.1f, 0.1f, 0.1f);
+            cmd_list.hemi.set_neg_faces(0.1f, 0.1f, 0.1f);
+            return;
+        }
+
         if (O->renderable_ROS())
         {
             CROS_impl* LT = smart_cast<CROS_impl*>(O->renderable_ROS());
@@ -328,6 +339,26 @@ public:
 
     void AfterWorldRender() override; //Вызывается после рендера мира и перед UI ПДА
     void AfterUIRender() override; //После рендеринга UI. Вызывать только если нам нужно отрендерить кадр для пда.
+
+    // 3D models in UI (r4_ui_models.h)
+    CUIModels UIModels;
+    u32 ui_model_tile_alloc(u32 w, u32 h) override { return UIModels.tile_alloc(w, h); }
+    u32 ui_model_tile_shared(u64 key, u32 w, u32 h) override { return UIModels.tile_shared(key, w, h); }
+    u32 ui_model_tile_rekey(u32 tile, u64 key) override { return UIModels.tile_rekey(tile, key); }
+    void ui_model_tile_free(u32 tile, bool keep_cached) override { UIModels.tile_free(tile, keep_cached); }
+    void ui_model_get_stats(ui_model_stats& stats) override { UIModels.stats(stats); }
+    void ui_model_get_tiles(xr_vector<ui_model_tile_info>& tiles) override { UIModels.get_tiles(tiles); }
+    void ui_model_invalidate_all() override { UIModels.invalidate_all(); }
+    u32 ui_model_evict_cached() override { return UIModels.evict_all_cached(); }
+    void ui_model_imgui_page(u32 page, bool mask, const Fvector2& size, const Fvector2& uv0, const Fvector2& uv1, bool nearest) override
+    {
+        UIModels.imgui_page(page, mask, size, uv0, uv1, nearest);
+    }
+    void ui_model_imgui_rig() override { CUIModels::imgui_rig(); }
+    bool ui_model_tile_alive(u32 tile) override { return UIModels.tile_alive(tile); }
+    bool ui_model_tile_texture(u32 tile, shared_str& texture, Frect& rect) override { return UIModels.tile_texture(tile, texture, rect); }
+    void ui_model_render(u32 tile, const ui_model_view& view, IUIModelSource& source) override { UIModels.render(tile, view, source); }
+    void ui_model_outline(const Fcolor& color, float width, float softness) override { CUIModels::set_outline(color, width, softness); }
     void SetupDisplayBackbuffer() override;
 
     // Render mode

@@ -8,6 +8,7 @@ class CUIFrameWindow;
 class CLAItem;
 class CUIXml;
 class CUILines;
+class CUIModel;
 
 struct lanim_cont
 {
@@ -35,6 +36,11 @@ private:
 
     shared_str m_texture;
     shared_str m_shader;
+
+    CUIModel* m_model{};
+    shared_str m_model_texture; // the atlas page the texture is set to
+
+    void DrawModel();
 
 public:
     using CUISimpleWindow::SetWndRect;
@@ -68,6 +74,13 @@ public:
     virtual void InitTexture(LPCSTR tex_name);
     virtual void InitTextureEx(LPCSTR tex_name, LPCSTR sh_name = "hud\\default");
     CUIStaticItem* GetStaticItem() { return &m_UIStaticItem; }
+
+    // A 3D model drawn as this static's texture (UIModel.h): SetModelSection, or the texture name "$ui3d$<section>" (XML, InitTexture).
+    // Model() creates an empty one (SetVisual / SetFromSection on it); nullptr from GetModel when there is none
+    CUIModel* GetModel() const { return m_model; }
+    CUIModel& Model();
+    void SetModelSection(LPCSTR section);
+    void RemoveModel();
     void SetOriginalRect(float x, float y, float width, float height) { m_UIStaticItem.SetOriginalRect(x, y, width, height); }
     void SetHeadingPivot(const Fvector2& p, const Fvector2& offset, bool fixedLT) { m_UIStaticItem.SetHeadingPivot(p, offset, fixedLT); }
     void ResetHeadingPivot() { m_UIStaticItem.ResetHeadingPivot(); }

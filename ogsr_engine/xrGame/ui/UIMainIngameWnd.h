@@ -57,6 +57,7 @@ protected:
     CUIStatic UIWeaponIcon;
 
     Frect UIWeaponIcon_rect;
+    shared_str m_ammo_icon_section; // the section UIWeaponIcon shows (SetAmmoIcon)
 
 public:
     CUIStatic* GetPDAOnline() { return &UIPdaOnline; };

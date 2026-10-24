@@ -24,6 +24,8 @@
 #include "PHCharacter.h"
 #include "PHCapture.h"
 
+class CUICellItem;
+
 enum EPdaMsg;
 enum ESoundTypes;
 enum ETaskState;
@@ -788,7 +790,7 @@ public:
     // KD
 
     // Real Wolf 07.07.2014.
-    CUIStatic* GetCellItem() const;
+    CUICellItem* GetCellItem() const;
     LPCSTR GetBoneName(u16) const;
 
     // alpet: visual functions for CWeapon descedants
@@ -844,6 +846,7 @@ extern void show_condition(CInifile* ini_file, LPCSTR section);
 
 void AddTalkMessage(CScriptGameObject*, LPCSTR text, bool is_actor = false);
 void AddIconedTalkMessage(CScriptGameObject*, LPCSTR text, LPCSTR texture_name, const Frect& tex_rect, LPCSTR templ_name);
+void AddItemTalkMessage(CScriptGameObject*, LPCSTR text, LPCSTR item_section, LPCSTR templ_name);
 bool GiveGameNews(CScriptGameObject*, LPCSTR text, LPCSTR texture_name, const Frect& tex_rect, int delay, int show_time);
 
 #include "script_game_object_impl.h" // alpet: исправление error LNK2019: unresolved external symbol "public: class CGameObject & __thiscall CScriptGameObject::object(void)const "

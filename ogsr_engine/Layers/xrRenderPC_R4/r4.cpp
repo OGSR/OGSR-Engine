@@ -137,6 +137,7 @@ void CRender::destroy()
     lstUpdateSector.clear();
 
     HWOCC.occq_destroy();
+    UIModels.destroy();
     xr_delete(Models);
     xr_delete(Target);
     PSLibrary.OnDestroy();
@@ -184,6 +185,9 @@ void CRender::reset_begin()
 
     xr_delete(Target);
     HWOCC.occq_destroy();
+
+    // render targets are recreated: the 3D model tiles lose their images
+    UIModels.invalidate_all();
 }
 
 void CRender::reset_end()
@@ -341,6 +345,10 @@ IRender_Light* CRender::light_create() { return Lights.Create(); }
 
 void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
 {
+    // the 3D models in UI pass (IUIModelSource::ui_model_add_visuals) adds to the immediate context
+    if (context_id == u32(-1))
+        context_id = CHW::IMM_CTX_ID;
+
     // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
     auto& dsgraph = get_context(context_id);
     dsgraph.add_leafs_dynamic(root, smart_cast<dxRender_Visual*>(V), m);

@@ -68,12 +68,16 @@ void CEncyclopediaArticle::load_shared(LPCSTR)
     //секция ltx, откуда читать данные
     LPCSTR ltx = pXML->Read(pNode, "ltx", 0, NULL);
 
+    // the item icon's rect (its size: without inv_grid_x / inv_grid_y the item has no 2D icon, only the size)
+    Frect ltx_rect{};
     if (ltx)
     {
         CIconParams params(ltx);
         params.set_shader(&(data()->image));
+        ltx_rect = params.original_rect();
         data()->image.ClipperOn();
         data()->image.TextureAvailable(true);
+        data()->ltx = ltx;
     }
     else
     {
@@ -87,7 +91,7 @@ void CEncyclopediaArticle::load_shared(LPCSTR)
 
     if (data()->image.TextureAvailable())
     {
-        Frect r = data()->image.GetUIStaticItem().GetOriginalRect();
+        Frect r = ltx ? ltx_rect : data()->image.GetUIStaticItem().GetOriginalRect();
         data()->image.SetAutoDelete(false);
 
         const int minSize = 65;

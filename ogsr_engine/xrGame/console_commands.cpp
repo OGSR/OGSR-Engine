@@ -44,7 +44,15 @@
 
 #include "hudmanager.h"
 #include "../xr_3da/x_ray.h"
+#include "ui/UIModel.h"
 #include <filesystem>
+
+// 3D item icons in inventory cells (CUICellItem::Update3DIcon; also [ui3d_cell_icons] enabled)
+extern BOOL g_ui3d_cell_icons;
+extern float g_ui3d_cell_icons_scale;
+
+// 3D models in UI: the projection of every model (CUIModel::IsOrthoEffective)
+constexpr xr_token ui3d_projection_token[] = {{"model", 0}, {"ortho", 1}, {"perspective", 2}, {nullptr, 0}};
 
 string_path g_last_saved_game;
 
@@ -1015,6 +1023,25 @@ public:
     }
 };
 
+#include "ui/UIOutfitSlot.h"
+
+// outfit_slot_style_3d: подбор анимаций модели актора в слоте костюма (инвентарь открыт): ui_outfit_anim <анимация> [free] - по кругу,
+// тело держится в позе начала анимации (free: тело тоже двигается); без аргументов - обычные анимации
+class CCC_OutfitAnim : public IConsole_Command
+{
+public:
+    CCC_OutfitAnim(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+
+    void Execute(LPCSTR args) override
+    {
+        string256 name{}, opt{};
+        if (args && args[0])
+            sscanf_s(args, "%255s %255s", name, (unsigned)sizeof(name), opt, (unsigned)sizeof(opt));
+        CUIOutfitDragDropList::PreviewAnim(name, !xr_strcmp(opt, "free"));
+    }
+
+    void fill_tips(vecTips& tips, u32 mode) override { CUIOutfitDragDropList::FillAnimTips(tips); }
+};
 class CCC_Spawn : public IConsole_Command
 {
 public:
@@ -1683,6 +1710,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_Disinfo, "disable_info_portion");
     CMD1(CCC_Spawn, "g_spawn");
     CMD1(CCC_SpawnToInventory, "g_spawn_to_inventory");
+    CMD1(CCC_OutfitAnim, "ui_outfit_anim");
     CMD3(CCC_Mask, "g_god", &psActorFlags, AF_GODMODE);
     CMD3(CCC_Mask, "g_unlimitedammo", &psActorFlags, AF_UNLIMITEDAMMO);
     CMD3(CCC_Mask, "g_ammunition_on_belt", &psActorFlags, AF_AMMO_ON_BELT);
@@ -1823,4 +1851,12 @@ void CCC_RegisterCommands()
 
     extern BOOL bSenvironmentXrExport;
     CMD4(CCC_Integer, "senvironment_xr_export", &bSenvironmentXrExport, FALSE, TRUE);
+
+    // 3D models in UI (ui/UIModel.h) and 3D item icons in inventory cells (CUICellItem::Update3DIcon; also [ui3d_cell_icons] enabled)
+    CMD2(CCC_Bool, "g_3d_static_debug", &m_b3dStaticDebug);
+    CMD4(CCC_Integer, "ui3d_static_per_frame", &g_ui3d_static_per_frame, 1, 256);
+    CMD3(CCC_Token, "ui3d_projection", &g_ui3d_projection, ui3d_projection_token);
+    CMD2(CCC_Bool, "ui3d_tile_cache", &g_ui3d_tile_cache);
+    //CMD2(CCC_Bool, "ui3d_cell_icons", &g_ui3d_cell_icons);
+    CMD4(CCC_Float, "ui3d_cell_icons_scale", &g_ui3d_cell_icons_scale, 0.25f, 4.f);
 }
