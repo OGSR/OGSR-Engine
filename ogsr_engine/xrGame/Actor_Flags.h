@@ -41,4 +41,8 @@ enum
 extern Flags32 psActorFlags;
 //extern Flags32 psCallbackFlags;
 
+// #+# Multiple quicksaves
+inline int psActorQuickSaveNumberCurrent{1};
+inline int psActorQuickSaveNumberMax{5};
+
 extern BOOL GodMode();
