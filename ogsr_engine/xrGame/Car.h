@@ -590,6 +590,7 @@ public:
     // Inventory for the car
     CInventory* GetInventory() { return inventory; }
     void VisualUpdate(float fov = 90.0f);
+    void UpdateVehicleCabin();
 
 protected:
     virtual void SpawnInitPhysics(CSE_Abstract* D);

@@ -78,8 +78,6 @@ extern ECORE_API float ps_r__tf_Mipbias, ps_r__tf_Mipbias_SMAP;
 extern float ps_r2_ls_slope_bias;
 extern float ps_r2_ls_slope_bias_clamp;
 
-extern float ps_r2_no_details_radius;
-extern float ps_r2_no_rain_radius;
 
 // R2
 extern ECORE_API float ps_r2_ssaLOD_A;

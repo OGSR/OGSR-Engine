@@ -320,8 +320,6 @@ float dm_current_fade = 47.5; // float(2*dm_current_size)-.5f;
 
 float ps_current_detail_density = 0.6;
 float ps_current_detail_scale = 1.f;
-float ps_r2_no_details_radius = 0.f;
-float ps_r2_no_rain_radius = 0.f;
 
 float ps_r2_gloss_factor = 4.0f;
 
@@ -753,8 +751,6 @@ void xrRender_initconsole()
     CMD4(CCC_detail_reset, "r__detail_density", &ps_current_detail_density, 0.2f, 0.9f);
     CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 2.0f);
 
-    CMD4(CCC_Float, "r2_no_details_radius", &ps_r2_no_details_radius, 0.f, 5.f);
-    CMD4(CCC_Float, "r2_no_rain_radius", &ps_r2_no_rain_radius, 0.f, 5.f);
 
     CMD4(CCC_Integer, "r__tf_aniso", &ps_r__tf_Anisotropic, 1, 16);
     CMD4(CCC_Integer, "r__tf_aniso_smap", &ps_r__tf_Anisotropic_SMAP, 1, 16);

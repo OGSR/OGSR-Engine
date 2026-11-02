@@ -152,7 +152,7 @@ void dxRainRender::Render(CBackend& cmd_list, CEffect_Rain & owner)
 
             // Render
             if (RImplementation.ViewBase.testSphere_dirty(P->bounds.P, P->bounds.R) 
-                && (fis_zero(ps_r2_no_details_radius) || Device.vCameraPosition.distance_to(P->bounds.P) > ps_r2_no_rain_radius))
+                && !vehicle_cabin.contains(P->bounds.P)) // not inside the car the actor drives
             {
                 // Build matrix
                 float scale = P->time / particles_time;

@@ -368,6 +368,31 @@ struct GRASS_BENDERS_GPU
 
 ENGINE_API extern GRASS_BENDERS_GPU grass_benders_gpu;
 
+// The car the actor drives (CCar::UpdateEx sets it every frame, detach clears it): grass and rain splashes inside its box are not drawn,
+// they showed through the floor and the cabin
+struct VEHICLE_CABIN
+{
+    bool active{};
+    Fmatrix world_to_box{}; // into the box frame, its centre at the origin
+    Fvector half{}; // the box half sizes
+    Fvector center{}; // the box centre in the world
+    float radius{}; // the box half diagonal
+
+    // a sphere that may reach into the box (the grass slots next to the car are refreshed every frame)
+    bool close_to(const Fvector& P, float R) const { return active && center.distance_to_sqr(P) < _sqr(radius + R + 2.f); }
+
+    bool contains(const Fvector& P) const
+    {
+        if (!active)
+            return false;
+        Fvector L;
+        world_to_box.transform_tiny(L, P);
+        return _abs(L.x) <= half.x && _abs(L.y) <= half.y && _abs(L.z) <= half.z;
+    }
+};
+
+ENGINE_API extern VEHICLE_CABIN vehicle_cabin;
+
 extern Fvector4 ps_ssfx_grass_interactive;
 extern Fvector4 ps_ssfx_int_grass_params_2;
 extern Fvector4 ps_ssfx_hud_drops_1, ps_ssfx_hud_drops_2, ps_ssfx_hud_drops_1_cfg, ps_ssfx_hud_drops_2_cfg;

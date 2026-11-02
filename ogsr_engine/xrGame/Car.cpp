@@ -231,6 +231,8 @@ void CCar::SpawnInitPhysics(CSE_Abstract* D)
 
 void CCar::net_Destroy()
 {
+    if (OwnerActor())
+        vehicle_cabin.active = false;
 #ifdef DEBUG
     DBgClearPlots();
 #endif
@@ -459,7 +461,25 @@ void CCar::UpdateEx(float fov)
         cam_Update(Device.fTimeDelta, fov);
         OwnerActor()->Cameras().UpdateFromCamera(Camera());
         OwnerActor()->Cameras().ApplyDevice();
+        UpdateVehicleCabin();
     }
+}
+
+// the render draws no grass and rain splashes inside the box of the car the actor drives (they showed through the floor and the cabin)
+void CCar::UpdateVehicleCabin()
+{
+    const Fbox& box = Visual()->getVisData().box;
+    Fvector c;
+    box.getcenter(c);
+    box.getradius(vehicle_cabin.half);
+    vehicle_cabin.half.add(0.05f);
+
+    Fmatrix box_to_world;
+    box_to_world.mul_43(XFORM(), Fmatrix().translate(c));
+    vehicle_cabin.world_to_box.invert(box_to_world);
+    vehicle_cabin.center.set(box_to_world.c);
+    vehicle_cabin.radius = vehicle_cabin.half.magnitude();
+    vehicle_cabin.active = true;
 }
 
 BOOL CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
@@ -633,6 +653,7 @@ void CCar::detach_Actor()
 {
     if (!Owner())
         return;
+    vehicle_cabin.active = false; // the grass and rain inside the car are drawn again
     Owner()->setVisible(1);
     CHolderCustom::detach_Actor();
     PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
