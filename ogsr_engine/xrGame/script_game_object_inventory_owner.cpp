@@ -1223,7 +1223,31 @@ u8 CScriptGameObject::GetSlot() const
     return inventory_item->GetSlot();
 }
 
-bool CScriptGameObject::MoveToRuck(CScriptGameObject* obj)
+bool CScriptGameObject::IsPlaceableInSlot(u8 slot) const
+{
+    CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&object());
+    if (!inventory_item)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryItem : cannot access class member is_placeable_in_slot!");
+        return false;
+    }
+
+    return inventory_item->IsPlaceableInSlot(slot);
+}
+
+bool CScriptGameObject::IsPlaceableInSlot(u8 min_slot, u8 max_slot) const
+{
+    CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&object());
+    if (!inventory_item)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryItem : cannot access class member is_placeable_in_slot!");
+        return false;
+    }
+
+    return inventory_item->IsPlaceableInSlot(min_slot, max_slot);
+}
+
+bool CScriptGameObject::MoveToRuck(CScriptGameObject* obj) const
 {
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
     if (!inventory_item)
@@ -1242,7 +1266,7 @@ bool CScriptGameObject::MoveToRuck(CScriptGameObject* obj)
     return inventory_owner->inventory().Ruck(inventory_item);
 }
 
-bool CScriptGameObject::MoveToSlot(CScriptGameObject* obj, bool bNotActivate)
+bool CScriptGameObject::MoveToSlot(CScriptGameObject* obj, bool bNotActivate) const
 {
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
     if (!inventory_item)
@@ -1261,7 +1285,7 @@ bool CScriptGameObject::MoveToSlot(CScriptGameObject* obj, bool bNotActivate)
     return inventory_owner->inventory().Slot(inventory_item, bNotActivate);
 }
 
-bool CScriptGameObject::MoveToBelt(CScriptGameObject* obj)
+bool CScriptGameObject::MoveToBelt(CScriptGameObject* obj) const
 {
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
     if (!inventory_item)

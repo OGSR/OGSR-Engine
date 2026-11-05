@@ -660,9 +660,11 @@ public:
     bool IsInRuck(CScriptGameObject* object) const;
     bool IsInSlot(CScriptGameObject* object) const;
     u8 GetSlot() const;
-    bool MoveToSlot(CScriptGameObject* object, bool bNotActivate = true);
-    bool MoveToBelt(CScriptGameObject* object);
-    bool MoveToRuck(CScriptGameObject* object);
+    bool IsPlaceableInSlot(u8 slot) const;
+    bool IsPlaceableInSlot(u8 min_slot, u8 max_slot) const;
+    bool MoveToSlot(CScriptGameObject* object, bool bNotActivate = true) const;
+    bool MoveToBelt(CScriptGameObject* object) const;
+    bool MoveToRuck(CScriptGameObject* object) const;
     u32 BeltSize() const;
     u32 RuckSize() const;
     void InvalidateInventory();

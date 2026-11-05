@@ -178,7 +178,8 @@ public:
     virtual u8 GetSlot() const;
     u8 BaseSlot() const { return m_slots.empty() ? NO_ACTIVE_SLOT : m_slots.front(); }
     u32 GetSlotsCount() const { return m_slots.size(); }
-    bool IsPlaceable(u8 min_slot, u8 max_slot);
+    bool IsPlaceableInSlot(u8 slot) const;
+    bool IsPlaceableInSlot(u8 min_slot, u8 max_slot) const;
 
     bool Belt() { return !!m_flags.test(Fbelt); }
     void Belt(bool on_belt) { m_flags.set(Fbelt, on_belt); }

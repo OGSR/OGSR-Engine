@@ -304,6 +304,8 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         .def("ruck_count", &CScriptGameObject::RuckSize)
         .def("invalidate_inventory", &CScriptGameObject::InvalidateInventory)
         .def("get_slot", &CScriptGameObject::GetSlot)
+        .def("is_placeable_in_slot", (bool(CScriptGameObject::*)(u8) const)(&CScriptGameObject::IsPlaceableInSlot))
+        .def("is_placeable_in_slot", (bool(CScriptGameObject::*)(u8, u8) const)(&CScriptGameObject::IsPlaceableInSlot))
 
         // functions for CInventoryItem class
         .def("set_inventory_item_flags", &CScriptGameObject::SetIIFlags)

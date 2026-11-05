@@ -418,7 +418,7 @@ bool CUIInventoryWnd::OnItemDrop(CUICellItem* itm)
             for (u8 i = 0; i < SLOTS_TOTAL; i++)
                 if (new_owner == GetSlotList(i))
                 {
-                    if (item->IsPlaceable(i, i))
+                    if (item->IsPlaceableInSlot(i, i))
                     {
                         item->SetSlot(i);
                         can_put = true;
