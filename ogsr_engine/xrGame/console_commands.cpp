@@ -74,7 +74,6 @@ extern ESingleGameDifficulty g_SingleGameDifficulty;
 extern BOOL g_show_wnd_rect;
 extern BOOL g_show_wnd_rect2;
 extern BOOL g_show_wnd_rect_text;
-extern BOOL g_UIFadeEnabled;
 extern float g_UIFadeTime;
     //-----------------------------------------------------------
 extern float g_fTimeFactor;
@@ -1828,7 +1827,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "show_wnd_rect", &g_show_wnd_rect, 0, 1);
     CMD4(CCC_Integer, "show_wnd_rect_all", &g_show_wnd_rect2, 0, 1);
     CMD4(CCC_Integer, "show_wnd_rect_names", &g_show_wnd_rect_text, 0, 1);
-    CMD4(CCC_Integer, "ui_fade_enabled", &g_UIFadeEnabled, 0, 1);
+    CMD3(CCC_Mask, "ui_fade_enabled", &psActorFlags, AF_UI_FADE);
     CMD4(CCC_Float, "ui_fade_time", &g_UIFadeTime, 0.1f, 1.f);
 
     *g_last_saved_game = 0;

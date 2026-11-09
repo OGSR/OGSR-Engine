@@ -844,6 +844,18 @@
 			<text font="letterica16" r="215" g="195" b="170">ui_st_weapon_bobbing</text>
 		</check_weapon_bobbing>
 
+		<check_fade_enabled x="195" y="130" width="243" height="21">
+			<options_item entry="ui_fade_enabled" group="mm_opt_gameplay"/>
+			<text font="letterica16" r="215" g="195" b="170">ui_st_fade_enabled</text>
+		</check_fade_enabled>
+
+		<cap_fade_time x="195" y="155" width="143" height="21">
+			<text font="letterica16" r="215" g="195" b="170">ui_st_fade_time</text>
+		</cap_fade_time>
+		<track_fade_time x="280" y="150" width="175" height="21" invert="0" step="0.01">
+			<options_item entry="ui_fade_time" group="mm_opt_gameplay"/>
+		</track_fade_time>
+
 	</tab_gameplay>
 	<tab_controls>
 		<cap_mousesens x="20" y="25" width="150" height="21">

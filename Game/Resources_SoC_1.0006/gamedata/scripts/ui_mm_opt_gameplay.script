@@ -34,5 +34,9 @@ function opt_gameplay:InitControls(x, y, xml)
 	xml:InitStatic("tab_gameplay:cap_font_scale_y", self)
 	xml:InitTrackBar("tab_gameplay:track_font_scale_y", self)
 
+	xml:InitCheck("tab_gameplay:check_fade_enabled", self)
+	xml:InitStatic("tab_gameplay:cap_fade_time", self)
+	xml:InitTrackBar("tab_gameplay:track_fade_time", self)
+
 	xml:InitComboBox("tab_gameplay:list_difficulty", self)
 end

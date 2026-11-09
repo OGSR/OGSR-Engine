@@ -701,6 +701,12 @@
 	<string id="ui_st_weapon_bobbing">
 		<text>Раскачка оружия</text>
 	</string>
+	<string id="ui_st_fade_enabled">
+		<text>Плавное проявление ui (UI Fade)</text>
+	</string>
+	<string id="ui_st_fade_time">
+		<text>Плавность UI Fade</text>
+	</string>
 
 	<!-- Окно "Управление" -->
 	<string id="ui_mm_controls">

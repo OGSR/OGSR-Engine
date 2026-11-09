@@ -8,6 +8,7 @@
 #include "HudManager.h"
 #include "../level.h"
 #include "../Include/xrRender/DebugRender.h"
+#include "../Actor_Flags.h"
 
 //#define LOG_ALL_WNDS
 #ifdef LOG_ALL_WNDS
@@ -35,7 +36,6 @@ BOOL g_show_wnd_rect = FALSE;
 BOOL g_show_wnd_rect2 = FALSE;
 BOOL g_show_wnd_rect_text = FALSE;
 
-BOOL g_UIFadeEnabled = TRUE;
 float g_UIFadeTime = 0.1f;
 
 void clean_wnd_rects() { DRender->DestroyDebugShader(IDebugRender::dbgShaderWindow); }
@@ -267,7 +267,7 @@ void CUIWindow::Update()
 
 float CUIWindow::GetEffectiveFadeDuration() const
 {
-    if (!g_UIFadeEnabled)
+    if (!psActorFlags.test(AF_UI_FADE))
         return 0.f;
     return m_fade_duration < 0.f ? g_UIFadeTime : m_fade_duration;
 }
