@@ -3,8 +3,6 @@
 #include "../../xr_3da/xr_efflensflare.h"
 #include "../../xr_3da/iGame_persistent.h"
 
-#define MAX_Flares 24
-
 void dxFlareRender::Copy(IFlareRender& _in) { *this = *smart_cast<dxFlareRender*>(&_in); }
 
 void dxFlareRender::CreateShader(LPCSTR sh_name, LPCSTR tex_name)
@@ -19,101 +17,107 @@ void dxLensFlareRender::Copy(ILensFlareRender& _in) { *this = *smart_cast<dxLens
 
 void dxLensFlareRender::Render(CBackend& cmd_list, CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
 {
+    const bool need_render_sun{bSun && owner.m_Current->m_Flags.is(CLensFlareDescriptor::flSource)};
+    const bool need_render_flares{bFlares && (owner.fBlend >= EPS_L) && owner.m_Current->m_Flags.is(CLensFlareDescriptor::flFlare)};
+    const bool need_render_gradient{bGradient && (owner.fBlend >= EPS_L) && (owner.fGradientValue >= EPS_L) && owner.m_Current->m_Flags.is(CLensFlareDescriptor::flGradient)};
+
+    u32 _2render_size{};
+    if (need_render_sun)
+        _2render_size++;
+    if (need_render_flares)
+        _2render_size += owner.m_Current->m_Flares.size();
+    if (need_render_gradient)
+        _2render_size++;
+
+    if (_2render_size == 0)
+        return;
+
+    xr_vector<ref_shader> _2render;
+    _2render.reserve(_2render_size);
+
     Fcolor dwLight;
     Fcolor color;
     Fvector vecSx, vecSy;
 
     dwLight.set(owner.LightColor);
-    svector<ref_shader, MAX_Flares> _2render;
 
     u32 VS_Offset;
-    FVF::LIT* pv = (FVF::LIT*)RImplementation.Vertex.Lock(MAX_Flares * 4, hGeom.stride(), VS_Offset);
+    FVF::LIT* pv = (FVF::LIT*)RImplementation.Vertex.Lock(_2render_size * 4, hGeom.stride(), VS_Offset);
 
     const float fDistance = g_pGamePersistent->Environment().CurrentEnv->far_plane * 0.75f;
 
-    if (bSun)
+    if (need_render_sun)
     {
-        if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flSource))
+        vecSx.mul(owner.vecX, owner.m_Current->m_Source.fRadius * fDistance);
+        vecSy.mul(owner.vecY, owner.m_Current->m_Source.fRadius * fDistance);
+        if (owner.m_Current->m_Source.ignore_color)
+            color.set(1.f, 1.f, 1.f, 1.f);
+        else
+            color.set(dwLight);
+        color.a *= owner.m_StateBlend;
+        const u32 c = color.get();
+        pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y, owner.vecLight.z + vecSx.z - vecSy.z, c, 0, 0);
+        pv++;
+        pv->set(owner.vecLight.x + vecSx.x + vecSy.x, owner.vecLight.y + vecSx.y + vecSy.y, owner.vecLight.z + vecSx.z + vecSy.z, c, 0, 1);
+        pv++;
+        pv->set(owner.vecLight.x - vecSx.x - vecSy.x, owner.vecLight.y - vecSx.y - vecSy.y, owner.vecLight.z - vecSx.z - vecSy.z, c, 1, 0);
+        pv++;
+        pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y, owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
+        pv++;
+        _2render.push_back(smart_cast<dxFlareRender*>(&*owner.m_Current->m_Source.m_pRender)->hShader);
+    }
+
+    if (need_render_flares)
+    {
+        Fvector vecDy;
+        Fvector vecDx;
+        vecDx.normalize(owner.vecAxis);
+        vecDy.crossproduct(vecDx, owner.vecDir);
+
+        Fvector vec;
+        for (const auto& F : owner.m_Current->m_Flares)
         {
-            vecSx.mul(owner.vecX, owner.m_Current->m_Source.fRadius * fDistance);
-            vecSy.mul(owner.vecY, owner.m_Current->m_Source.fRadius * fDistance);
-            if (owner.m_Current->m_Source.ignore_color)
-                color.set(1.f, 1.f, 1.f, 1.f);
-            else
-                color.set(dwLight);
-            color.a *= owner.m_StateBlend;
+            vec.mul(owner.vecAxis, F.fPosition);
+            vec.add(owner.vecCenter);
+            vecSx.mul(vecDx, F.fRadius * fDistance);
+            vecSy.mul(vecDy, F.fRadius * fDistance);
+            const float cl = F.fOpacity * owner.fBlend * owner.m_StateBlend;
+            color.set(dwLight);
+            color.mul_rgba(cl);
             const u32 c = color.get();
-            pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y, owner.vecLight.z + vecSx.z - vecSy.z, c, 0, 0);
+            pv->set(vec.x + vecSx.x - vecSy.x, vec.y + vecSx.y - vecSy.y, vec.z + vecSx.z - vecSy.z, c, 0, 0);
             pv++;
-            pv->set(owner.vecLight.x + vecSx.x + vecSy.x, owner.vecLight.y + vecSx.y + vecSy.y, owner.vecLight.z + vecSx.z + vecSy.z, c, 0, 1);
+            pv->set(vec.x + vecSx.x + vecSy.x, vec.y + vecSx.y + vecSy.y, vec.z + vecSx.z + vecSy.z, c, 0, 1);
             pv++;
-            pv->set(owner.vecLight.x - vecSx.x - vecSy.x, owner.vecLight.y - vecSx.y - vecSy.y, owner.vecLight.z - vecSx.z - vecSy.z, c, 1, 0);
+            pv->set(vec.x - vecSx.x - vecSy.x, vec.y - vecSx.y - vecSy.y, vec.z - vecSx.z - vecSy.z, c, 1, 0);
             pv++;
-            pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y, owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
+            pv->set(vec.x - vecSx.x + vecSy.x, vec.y - vecSx.y + vecSy.y, vec.z - vecSx.z + vecSy.z, c, 1, 1);
             pv++;
-            _2render.push_back(smart_cast<dxFlareRender*>(&*owner.m_Current->m_Source.m_pRender)->hShader);
+            _2render.push_back(smart_cast<dxFlareRender*>(&*F.m_pRender)->hShader);
         }
     }
-    if (owner.fBlend >= EPS_L)
+
+    if (need_render_gradient)
     {
-        if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flFlare))
-        {
-            if (bFlares)
-            {
-                Fvector vecDy;
-                Fvector vecDx;
-                vecDx.normalize(owner.vecAxis);
-                vecDy.crossproduct(vecDx, owner.vecDir);
+        vecSx.mul(owner.vecX, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);
+        vecSy.mul(owner.vecY, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);
 
-                Fvector vec;
-                for (CLensFlareDescriptor::FlareIt it = owner.m_Current->m_Flares.begin(); it != owner.m_Current->m_Flares.end(); it++)
-                {
-                    const CLensFlareDescriptor::SFlare& F = *it;
-                    vec.mul(owner.vecAxis, F.fPosition);
-                    vec.add(owner.vecCenter);
-                    vecSx.mul(vecDx, F.fRadius * fDistance);
-                    vecSy.mul(vecDy, F.fRadius * fDistance);
-                    const float cl = F.fOpacity * owner.fBlend * owner.m_StateBlend;
-                    color.set(dwLight);
-                    color.mul_rgba(cl);
-                    const u32 c = color.get();
-                    pv->set(vec.x + vecSx.x - vecSy.x, vec.y + vecSx.y - vecSy.y, vec.z + vecSx.z - vecSy.z, c, 0, 0);
-                    pv++;
-                    pv->set(vec.x + vecSx.x + vecSy.x, vec.y + vecSx.y + vecSy.y, vec.z + vecSx.z + vecSy.z, c, 0, 1);
-                    pv++;
-                    pv->set(vec.x - vecSx.x - vecSy.x, vec.y - vecSx.y - vecSy.y, vec.z - vecSx.z - vecSy.z, c, 1, 0);
-                    pv++;
-                    pv->set(vec.x - vecSx.x + vecSy.x, vec.y - vecSx.y + vecSy.y, vec.z - vecSx.z + vecSy.z, c, 1, 1);
-                    pv++;
-                    _2render.push_back(smart_cast<dxFlareRender*>(&*it->m_pRender)->hShader);
-                }
-            }
-        }
-        // gradient
-        if (bGradient && (owner.fGradientValue >= EPS_L))
-        {
-            if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flGradient))
-            {
-                vecSx.mul(owner.vecX, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);
-                vecSy.mul(owner.vecY, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);
+        color.set(dwLight);
+        color.mul_rgba(owner.fGradientValue * owner.m_StateBlend);
 
-                color.set(dwLight);
-                color.mul_rgba(owner.fGradientValue * owner.m_StateBlend);
-
-                const u32 c = color.get();
-                pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y, owner.vecLight.z + vecSx.z - vecSy.z, c, 0, 0);
-                pv++;
-                pv->set(owner.vecLight.x + vecSx.x + vecSy.x, owner.vecLight.y + vecSx.y + vecSy.y, owner.vecLight.z + vecSx.z + vecSy.z, c, 0, 1);
-                pv++;
-                pv->set(owner.vecLight.x - vecSx.x - vecSy.x, owner.vecLight.y - vecSx.y - vecSy.y, owner.vecLight.z - vecSx.z - vecSy.z, c, 1, 0);
-                pv++;
-                pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y, owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
-                pv++;
-                _2render.push_back(smart_cast<dxFlareRender*>(&*owner.m_Current->m_Gradient.m_pRender)->hShader);
-            }
-        }
+        const u32 c = color.get();
+        pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y, owner.vecLight.z + vecSx.z - vecSy.z, c, 0, 0);
+        pv++;
+        pv->set(owner.vecLight.x + vecSx.x + vecSy.x, owner.vecLight.y + vecSx.y + vecSy.y, owner.vecLight.z + vecSx.z + vecSy.z, c, 0, 1);
+        pv++;
+        pv->set(owner.vecLight.x - vecSx.x - vecSy.x, owner.vecLight.y - vecSx.y - vecSy.y, owner.vecLight.z - vecSx.z - vecSy.z, c, 1, 0);
+        pv++;
+        pv->set(owner.vecLight.x - vecSx.x + vecSy.x, owner.vecLight.y - vecSx.y + vecSy.y, owner.vecLight.z - vecSx.z + vecSy.z, c, 1, 1);
+        pv++;
+        _2render.push_back(smart_cast<dxFlareRender*>(&*owner.m_Current->m_Gradient.m_pRender)->hShader);
     }
-    RImplementation.Vertex.Unlock(_2render.size() * 4, hGeom.stride());
+
+    RImplementation.Vertex.Unlock(_2render_size * 4, hGeom.stride());
 
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_Geometry(hGeom);

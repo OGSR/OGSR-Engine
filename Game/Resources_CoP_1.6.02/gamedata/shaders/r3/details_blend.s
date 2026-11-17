@@ -18,7 +18,14 @@ function normal (shader, t_base, t_second, t_detail)
 
     shader:dx10texture("s_waves", "fx\\wind_wave")
 
+    -- bend map (render_PLAN_bend_map.md B3), read by the VS with smp_rtlinear
+	shader:dx10texture("s_benders", "$user$benders")
+	shader:dx10texture("s_benders_aux", "$user$benders_aux")
+	shader:dx10texture("s_benders_old", "$user$benders_old")
+	shader:dx10texture("s_benders_aux_old", "$user$benders_aux_old")
+
     shader:dx10sampler("smp_base")
     shader:dx10sampler("smp_linear")
     shader:dx10sampler("smp_linear2")
+    shader:dx10sampler("smp_rtlinear")
 end

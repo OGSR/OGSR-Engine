@@ -7,6 +7,8 @@ static float currentA[3], currentB[3], currentC[3];
 
 const int BOTTOM = 0, TOP = 1;
 
+namespace
+{
 void i_order(float* A, float* B, float* C)
 {
     float *min, *max, *mid;
@@ -67,36 +69,31 @@ void i_order(float* A, float* B, float* C)
 }
 
 // Find the closest min/max pixels of a point
-IC void Vclamp(int& v, int a, int b)
+void Vclamp(int& v, const int a, const int b)
 {
     if (v < a)
         v = a;
     else if (v >= b)
         v = b - 1;
 }
-IC BOOL shared(occTri* T1, occTri* T2)
+
+bool shared(const occTri* T1, const occTri* T2)
 {
     if (T1 == T2)
-        return TRUE;
+        return true;
     if (T1->adjacent[0] == T2)
-        return TRUE;
+        return true;
     if (T1->adjacent[1] == T2)
-        return TRUE;
+        return true;
     if (T1->adjacent[2] == T2)
-        return TRUE;
-    return FALSE;
-}
-IC BOOL lesser(float& a, float& b)
-{
-    const u32* A = (u32*)(&a);
-    const u32* B = (u32*)(&b);
-    return *A < *B;
+        return true;
+    return false;
 }
 
 const float one_div_3 = 1.f / 3.f;
 
 // Rasterize a scan line between given X point values, corresponding Z values and current color
-void i_scan(int curY, float leftX, float lhx, float rightX, float rhx, float startZ, float endZ)
+void i_scan(const int curY, const float leftX, const float lhx, const float rightX, const float rhx, const float startZ, const float endZ)
 {
     // calculate span(s)
     const float start_c = leftX + lhx;
@@ -204,7 +201,7 @@ void i_scan(int curY, float leftX, float lhx, float rightX, float rhx, float sta
     }
 }
 
-IC void i_test_micro(int x, int y)
+void i_test_micro(const int x, const int y)
 {
     if (x < 1)
         return;
@@ -232,59 +229,11 @@ IC void i_test_micro(int x, int y)
         }
     }
 }
-void i_test(int x, int y)
+void i_test(const int x, const int y)
 {
     i_test_micro(x, y - 1);
     i_test_micro(x, y + 1);
     i_test_micro(x, y);
-}
-
-void i_edge(int x1, int y1, int x2, int y2)
-{
-    const int dx = _abs(x2 - x1);
-    const int dy = _abs(y2 - y1);
-
-    const int sx = x2 >= x1 ? 1 : -1;
-    const int sy = y2 >= y1 ? 1 : -1;
-
-    if (dy <= dx)
-    {
-        int d = (dy << 1) - dx;
-        const int d1 = dy << 1;
-        const int d2 = (dy - dx) << 1;
-
-        i_test(x1, y1);
-        for (int x = x1 + sx, y = y1, i = 1; i <= dx; i++, x += sx)
-        {
-            if (d > 0)
-            {
-                d += d2;
-                y += sy;
-            }
-            else
-                d += d1;
-            i_test(x, y);
-        }
-    }
-    else
-    {
-        int d = (dx << 1) - dy;
-        const int d1 = dx << 1;
-        const int d2 = (dx - dy) << 1;
-
-        i_test(x1, y1);
-        for (int x = x1, y = y1 + sy, i = 1; i <= dy; i++, y += sy)
-        {
-            if (d > 0)
-            {
-                d += d2;
-                x += sx;
-            }
-            else
-                d += d1;
-            i_test(x, y);
-        }
-    }
 }
 
 /*
@@ -294,7 +243,7 @@ p2.y >= p1.y, p1, p2 are start/end vertices
 E1 E2 are the triangle edge differences of the 2 bounding edges for this section
 */
 
-IC void i_section(int Sect, BOOL bMiddle)
+void i_section(const int Sect, const bool bMiddle)
 {
     // Find the start/end Y pixel coord, set the starting pts for scan line ends
     int startY, endY;
@@ -354,7 +303,7 @@ IC void i_section(int Sect, BOOL bMiddle)
     const float mE2 = E2[0] / E2[1];
 
     // Initial Y offset for left and right (due to pixel rounding)
-    float e1_init_dY = float(startY) - startp1[1], e2_init_dY = float(startY) - startp2[1];
+    float e1_init_dY = static_cast<float>(startY) - startp1[1], e2_init_dY = static_cast<float>(startY) - startp2[1];
     float t, leftX, leftZ, rightX, rightZ, left_dX, right_dX, left_dZ, right_dZ;
 
     // find initial values, step values
@@ -408,10 +357,11 @@ IC void i_section(int Sect, BOOL bMiddle)
     }
 }
 
-void __stdcall i_section_b0() { i_section(BOTTOM, 0); }
-void __stdcall i_section_b1() { i_section(BOTTOM, 1); }
-void __stdcall i_section_t0() { i_section(TOP, 0); }
-void __stdcall i_section_t1() { i_section(TOP, 1); }
+void i_section_b0() { i_section(BOTTOM, 0); }
+void i_section_b1() { i_section(BOTTOM, 1); }
+void i_section_t0() { i_section(TOP, 0); }
+void i_section_t1() { i_section(TOP, 1); }
+} // namespace
 
 u32 occRasterizer::rasterize(occTri* T)
 {

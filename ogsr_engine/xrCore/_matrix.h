@@ -691,6 +691,17 @@ public:
         _44 = T(1);
         return *this;
     }
+    SelfRef set_projection_near_plane(T fNearPlane, T fFarPlane) // modify only projection near/far plane, does not change fov/aspect ratio
+    {
+        VERIFY(_abs(fFarPlane - fNearPlane) > EPS_S);
+
+        T Q = fFarPlane / (fFarPlane - fNearPlane);
+
+        _33 = Q;
+        _43 = -Q * fNearPlane;
+
+        return *this;
+    }
     IC SelfRef build_camera(const Tvector& vFrom, const Tvector& vAt, const Tvector& vWorldUp)
     {
         // Get the z basis vector3, which points straight ahead. This is the

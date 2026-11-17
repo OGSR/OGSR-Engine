@@ -27,8 +27,6 @@ cbuffer dynamic_transforms
     uniform float4 L_hotness;
 }
 
-cbuffer shader_params { uniform float m_AlphaRef; }
-
 cbuffer static_globals
 {
     uniform float3x4 m_V;

@@ -18,9 +18,20 @@ float4 main(PSInput s) : SV_Target
     u = u < 1e-4 ? 10000 : u;
     u = min(u, s.hpos.w);
     float3 h = float3(u * (w * pos_decompression_params.zw - pos_decompression_params.xy), u), e = mul(m_inv_V, float4(h, 1.)).xyz;
+    // March only the part of the ray inside the attenuation sphere: the term below is zero where |d - Ldynamic_pos| >= rsqrt(Ldynamic_pos.w)
+    float3 n = e - eye_position;
+    float ray_len = length(n);
+    n /= ray_len;
+    float3 oc = eye_position - Ldynamic_pos.xyz;
+    float b = dot(oc, n), disc = b * b - (dot(oc, oc) - 1. / Ldynamic_pos.w);
+    if (disc <= 0.)
+        return 0..xxxx;
+    float sq = sqrt(disc), t0 = max(-b - sq, 0.), t1 = min(-b + sq, ray_len);
+    if (t1 <= t0)
+        return 0..xxxx;
     uint x = 8;
-    float p = length(e - eye_position) / x;
-    float3 l = eye_position, n = normalize(e - eye_position), y = n * p, d = l + y * z;
+    float p = (t1 - t0) / x;
+    float3 y = n * p, d = eye_position + n * t0 + y * z;
     float L = 0.;
     [loop] for (uint P = 0; P < x; ++P)
     {

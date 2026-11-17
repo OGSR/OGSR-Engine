@@ -3,8 +3,6 @@
 
 void CDetailManager::SetupCBuffer(CBackend& cmd_list, const ref_pass& pass, bool shadows)
 {
-    static const shared_str benders_pos{"benders_pos"}, benders_pos_old{"benders_pos_old"};
-
     // Setup matrices + colors (and flush it as necessary)
     cmd_list.set_Pass(pass);
     cmd_list.apply_lmaterial();
@@ -12,25 +10,14 @@ void CDetailManager::SetupCBuffer(CBackend& cmd_list, const ref_pass& pass, bool
     cmd_list.set_c("m_taa_jitter_disable", shadows ? 1.f : 0.f);
     cmd_list.set_c("grass_align", ps_ssfx_terrain_grass_align);
 
-    cmd_list.set_c("benders_setup",
-                   Fvector4{ps_ssfx_int_grass_params_1.x, ps_ssfx_int_grass_params_1.y, ps_ssfx_int_grass_params_1.z,
-                            ps_r2_ls_flags_ext.test(R2FLAGEXT_SSFX_INTER_GRASS) ? ps_ssfx_grass_interactive.y : 0.f});
-
     if (ps_r2_ls_flags_ext.test(R2FLAGEXT_SSFX_INTER_GRASS))
     {
-        Fvector4* b_pos{};
-        cmd_list.get_ConstantDirect(benders_pos, sizeof grass_shader_data.pos + sizeof grass_shader_data.dir, reinterpret_cast<void**>(&b_pos), nullptr, nullptr, true);
-        R_ASSERT(b_pos, "Something strange in grass shader!");
-
-        std::memcpy(b_pos, &grass_shader_data.pos, sizeof grass_shader_data.pos);
-        std::memcpy(b_pos + std::size(grass_shader_data.pos), &grass_shader_data.dir, sizeof grass_shader_data.dir);
-
-        Fvector4* b_pos_old{};
-        cmd_list.get_ConstantDirect(benders_pos_old, sizeof grass_shader_data_old.pos + sizeof grass_shader_data_old.dir, reinterpret_cast<void**>(&b_pos_old), nullptr, nullptr, true);
-        R_ASSERT(b_pos_old, "Something strange in grass shader!");
-
-        std::memcpy(b_pos_old, &grass_shader_data_old.pos, sizeof grass_shader_data_old.pos);
-        std::memcpy(b_pos_old + std::size(grass_shader_data_old.pos), &grass_shader_data_old.dir, sizeof grass_shader_data_old.dir);
+        // Bend map (render_PLAN_bend_map.md): both maps' corners (w = 0: empty, nothing to sample)
+        constexpr const char* bm_cur{"bm_cur"}, *bm_old{"bm_old"};
+        Fvector4 cur, old;
+        RImplementation.Target->benders_map_constants(cur, old);
+        cmd_list.set_c(bm_cur, cur);
+        cmd_list.set_c(bm_old, old);
     }
 }
 

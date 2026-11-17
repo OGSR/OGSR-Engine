@@ -25,12 +25,6 @@ void dxUIRender::SetShader(IUIShader& shader)
     RCache.set_Shader(pShader->hShader);
 }
 
-void dxUIRender::SetAlphaRef(int aref)
-{
-    // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ALPHAREF,aref));
-    RCache.set_AlphaRef(aref);
-}
-
 void dxUIRender::SetScissor(Irect* rect)
 {
     RCache.set_Scissor(rect);
@@ -46,10 +40,8 @@ void dxUIRender::GetActiveTextureResolution(Fvector2& res)
 LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
 {
     string_path buff;
-    const u32 v_dev = CAP_VERSION(HW.Caps.raster_major, HW.Caps.raster_minor);
-    const u32 v_need = CAP_VERSION(2, 0);
     
-    if ((v_dev >= v_need) && FS.exist(buff, fsgame::game_textures, tex_name, ".ogm"))
+    if (FS.exist(buff, fsgame::game_textures, tex_name, ".ogm"))
         return "hud\\movie";
     else
         return sh_name;

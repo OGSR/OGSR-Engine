@@ -43,7 +43,7 @@ v2p_bumped main(v_tree I)
     float hemi = clamp(I.Nh.w * consts.z + consts.w, 0.3f, 1.0f); // Limit hemi - SSS Update 14.5
 
     // Eye-space pos/normal
-    v2p_bumped O;
+    v2p_bumped O = (v2p_bumped)0; // tess.hs reads every field (RDrops is only written by the HUD VS)
     float3 Pe = mul(m_V, w_pos);
     O.tcdh = float4(tc.xyyy);
     O.hpos = mul(m_VP, w_pos);

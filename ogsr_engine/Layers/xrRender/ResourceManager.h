@@ -117,7 +117,7 @@ public:
     SInputSignature* _CreateInputSignature(ID3DBlob* pBlob);
     void _DeleteInputSignature(const SInputSignature* pSignature);
 
-    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
+    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {}, u32 mips = 1);
     void _DeleteRT(const CRT* RT);
 
     SGS* _CreateGS(LPCSTR Name);

@@ -217,7 +217,7 @@ void CRender::main_pass_dynamic(R_dsgraph_structure& dsgraph, bool fill_lights)
             vis_data& v_orig = renderable->renderable.visual->getVisData();
             vis_data v_copy = v_orig;
             v_copy.box.xform(renderable->renderable.xform);
-            BOOL bVisible = HOM.visible(v_copy);
+            const bool bVisible = HOM.visible(v_copy);
             v_orig.hom_frame = v_copy.hom_frame;
             v_orig.hom_tested = v_copy.hom_tested;
             if (!bVisible)
@@ -351,6 +351,9 @@ void CRender::Render()
     // r_main.sync();
     // Main calc end
 
+      // Before every pass that bends grass or bushes: the shadow passes on deferred contexts run after this one (render_PLAN_bend_map.md 2.3)
+    Target->phase_benders_map(cmd_list);
+
     Target->phase_scene_prepare();
 
     {
@@ -389,44 +392,46 @@ void CRender::Render()
         LP_normal.vis_prepare(cmd_list);
     }
 
+    auto copy_scene_depth = [&](const ref_rt& dest) {
+        HW.get_context(cmd_list.context_id)->CopyResource(dest->pSurface, Target->rt_Base_Depth->pSurface);
+    };
+
     //******* Main render :: PART-1 (second)
     {
         PIX_EVENT(DEFER_PART1_SPLIT);
 
         // level
         Target->phase_scene_begin(cmd_list);
+
+        r_main.wait_lods();
         dsgraph.r_dsgraph_render_lods();
+
         if (Details)
             Details->Render(cmd_list);
+
+        // Snapshot scene depth without HUD for 3D-scope z-write.
+        if (!dsgraph.mapScopeHUD.empty())
         {
-            {
-                PIX_EVENT(copy_zbuffer_scope);
-
-                ID3D11Resource* res{};
-                Target->get_base_zb()->GetResource(&res);
-                HW.get_context(cmd_list.context_id)->CopyResource(Target->rt_tempzb->pSurface, res);
-                _RELEASE(res);
-            }
-            dsgraph.r_dsgraph_render_hud();
-            {
-                PIX_EVENT(copy_zbuffer_scope_depth);
-
-                ID3D11Resource* res{};
-                Target->get_base_zb()->GetResource(&res);
-                HW.get_context(cmd_list.context_id)->CopyResource(Target->rt_tempzb_dof->pSurface, res);
-                _RELEASE(res);
-            }
-            dsgraph.r_dsgraph_render_hud_scope_depth();
+            PIX_EVENT(copy_zbuffer_scope);
+            copy_scene_depth(Target->rt_tempzb);
         }
+
+        dsgraph.r_dsgraph_render_hud();
+
+        // Snapshot scene+HUD depth for DOF. Same enable check as phase_dof.
+        const auto& dof_params = shader_exports.get_dof_params();
+        if (!(fis_zero(dof_params.x) && fis_zero(dof_params.y) && fis_zero(dof_params.z) && fis_zero(dof_params.w)))
+        {
+            PIX_EVENT(copy_zbuffer_scope_depth);
+            copy_scene_depth(Target->rt_tempzb_dof);
+        }
+
+        dsgraph.r_dsgraph_render_hud_scope_depth();
     }
 
     {
         PIX_EVENT(copy_zbuffer);
-
-        ID3D11Resource* res{};
-        Target->get_base_zb()->GetResource(&res);
-        HW.get_context(cmd_list.context_id)->CopyResource(Target->rt_zbuffer->pSurface, res);
-        _RELEASE(res);
+        copy_scene_depth(Target->rt_zbuffer);
     }
 
     // Wall marks
@@ -490,21 +495,26 @@ void CRender::Render()
         ZoneScopedN("Lights_LastFrame/flushoccq");
 
         PIX_EVENT(DEFER_FLUSH_OCCLUSION);
-        for (const auto& it : Lights_LastFrame)
+        for (auto* it : Lights_LastFrame)
         {
             if (nullptr == it)
                 continue;
-            // try
-            //{
-            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-                it->svis[id].flush();
-            /*}
-            catch (...)
-            {
-                Msg("! Failed to flush-OCCq on light [%d] %X", it, *(u32*)(&Lights_LastFrame[it]));
-            }*/
+
+#pragma todo("SIMP: словил тут какой то краш разок на загрузке, надо иметь ввиду если я снова решу включить smapvis")
+            for (auto& svi : it->svis)
+                svi.flush();
         }
-        Lights_LastFrame.clear();
+
+        // Keep the lights whose query is not ready yet, so it is polled every frame even if the light is not visible: a query nobody polls for 100 frames
+        // is freed by R_occlusion::cleanup_lost, and the light would lose that test (a stale handle reads as "not available")
+        std::erase_if(Lights_LastFrame, [](light* L) {
+            if (!L)
+                return true;
+            if (std::ranges::any_of(L->svis, [](const smapvis& svi) { return svi.waiting(); }))
+                return false;
+            L->in_last_frame = false;
+            return true;
+        });
     }
 
     // Lighting
@@ -525,6 +535,8 @@ void CRender::Render()
         PIX_EVENT(DEFER_COMBINE);
         Target->phase_combine(cmd_list); // calls CRender::render_forward()
     }
+
+    HOM.dbg_render(); // rs_dbg_hom_draw
 
     if (Details)
         Details->Clear();
@@ -547,9 +559,6 @@ void CRender::render_forward()
     //******* Main render - second order geometry (the one, that doesn't support deffering)
     //.todo: should be done inside "combine" with estimation of of luminance, tone-mapping, etc.
     {
-        //	Igor: we don't want to render old lods on next frame.
-        dsgraph.lstLODs.clear();
-
         auto& Env = g_pGamePersistent->Environment();
         Env.RenderLast(cmd_list); // rain/thunder-bolts
 

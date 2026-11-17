@@ -500,6 +500,10 @@ void CCar::VisualUpdate(float fov)
 
 void CCar::renderable_Render(u32 context_id, IRenderable* root)
 {
+    // only for the view from the cabin (the body would be cut by the camera's near plane): the compressed depth also gives the deferred
+    // lights wrong positions on the car, so the small lights inside its lamps (stop / reverse lights) lit nothing from a chase camera
+    root->renderable_ForceNearProjection(Engaged() && HUDView());
+
     inherited::renderable_Render(context_id, root);
     if (m_car_weapon)
         m_car_weapon->Render_internal();

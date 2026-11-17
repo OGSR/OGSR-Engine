@@ -469,6 +469,8 @@ void CCameraManager::ApplyDevice(bool effectOnly)
     Device.fASPECT = m_cam_info.fAspect;
 
     Device.mProject.build_projection(deg2rad(Device.fFOV), m_cam_info.fAspect, m_cam_info.fNear, m_cam_info.fFar);
+    Device.mProjectNear = Device.mProject;
+    Device.mProjectNear.set_projection_near_plane(HUD_VIEWPORT_NEAR, m_cam_info.fFar);
 
     if (IsMainMenuActive())
     {

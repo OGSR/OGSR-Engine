@@ -257,6 +257,9 @@ public:
     VisMask LL_GetBonesVisible() { return visimask; }
     void LL_SetBonesVisible(VisMask mask);
 
+    void LL_SetMeshVisible(u16 bone_id, bool val, bool bRecursive) override;
+    bool LL_GetMeshVisible(u16 bone_id) override;
+
     // Main functionality
     virtual void CalculateBones(BOOL bForceExact = FALSE); // Recalculate skeleton
     void CalculateBones_Invalidate();

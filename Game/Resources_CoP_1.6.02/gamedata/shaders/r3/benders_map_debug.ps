@@ -1,0 +1,37 @@
+// Debug view of the bend map (r_benders_map_debug, agent/render_PLAN_bend_map.md B2), drawn into a corner by CRenderTarget::phase_benders_map_debug:
+// north up, the camera at the centre (white cross). Mode 1: red / blue = push x / z (grey = none), green = down. Mode 2: the aux map, red = reference
+// height above (below: blue) the camera, green = height range / 6 m. Frame: green with benders in the map, red without
+#include "common.h"
+
+Texture2D<float4> s_benders;
+Texture2D<float4> s_benders_aux;
+
+uniform float4 bm_debug; // mode, map size in texels, benders in the map
+
+float4 main(p_screen I) : SV_Target
+{
+    const float size = bm_debug.y;
+    const int2 texel = int2(min(float2(I.tc0.x, 1.0f - I.tc0.y) * size, size - 1));
+
+    // frame, 2 texels wide
+    const float2 e = min(I.tc0, 1.0f - I.tc0) * size;
+    if (min(e.x, e.y) < 2)
+        return bm_debug.z > 0 ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1);
+
+    // the camera: the centre of the map, within a texel
+    const float2 c = abs(I.tc0 - 0.5f) * size;
+    if ((c.x < 0.5f && c.y < 4) || (c.y < 0.5f && c.x < 4))
+        return float4(1, 1, 1, 1);
+
+    const float4 m = s_benders.Load(int3(texel, 0));
+    if (m.w <= 0)
+        return float4(0.15f, 0.15f, 0.15f, 1);
+
+    if (bm_debug.x >= 2)
+    {
+        const float2 a = s_benders_aux.Load(int3(texel, 0)).xy / m.w;
+        return float4(saturate(a.x * 0.5f), a.y / 6.0f, saturate(-a.x * 0.5f), 1);
+    }
+
+    return float4(saturate(0.5f + m.x * 0.5f), saturate(m.z), saturate(0.5f + m.y * 0.5f), 1);
+}

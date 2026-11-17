@@ -53,7 +53,8 @@ public:
     xr_vector<CPS_Instance*> ps_needtoplay;
     xr_vector<CPS_Instance*> ps_needtocreate;
 
-    enum GrassBenders_Anim : s8
+
+    enum GrassBenders_Anim
     {
         BENDER_ANIM_EXPLOSION = 0,
         BENDER_ANIM_DEFAULT = 1,
@@ -63,15 +64,57 @@ public:
         BENDER_ANIM_PULSE = 5,
     }; 
 
-  	void GrassBendersUpdateAnimations();
-    void GrassBendersAddExplosion(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius);
-    void GrassBendersAddShot(const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius);
-    void GrassBendersRemoveById(const u16 id);
+    // Interactive grass and bushes: one entry per bender (agent/render_PLAN_bend_map.md 2.1)
+    struct GrassBender
+    {
+        enum Kind : u8
+        {
+            kWalk, // the actor (entry 0), NPCs, monsters and anomalies: GrassBendersUpdate, the caller keeps the index
+            kExplosion,
+            kShot,
+            kPlaced, // GrassBendersPlace (tests)
+        };
+
+        bool used{};
+        Kind kind{};
+        u16 id{}; // the owner object (the actor's is 0)
+        s8 anim{};
+        Fvector pos{};
+        float radius_cur{}; // <= 0: the default radius (ssfx_int_grass_params_1.x), the strength times the default
+        Fvector dir{0.f, -99.f, 0.f}; // y < -1: no direction limit
+        float str{};
+        float radius{}; // the full radius of the animations
+        float str_target{}, time{}, fade{}, speed{};
+    };
+
+    static constexpr size_t GRASS_BENDERS_MAX = 128; // walkers, explosions, shots: more than the bend map takes (the nearest GRASS_SHADER_DATA_COUNT)
+
+    void GrassBendersUpdateAnimations();
+    void GrassBendersAddExplosion(u16 id, const Fvector& position, const Fvector3& dir, float fade, float speed, float intensity, float radius);
+    void GrassBendersAddShot(u16 id, const Fvector& position, const Fvector3& dir, float fade, float speed, float intensity, float radius);
+    void GrassBendersRemoveById(u16 id);
     void GrassBendersRemoveByIndex(size_t& idx);
-    static float GrassBenderToValue(float& current, const float go_to, const float intensity, const bool use_easing);
-    void GrassBendersUpdate(const u16 id, size_t& data_idx, u32& data_frame, const Fvector& position, const float init_radius, const float init_str);
-    void GrassBendersReset(const size_t idx);
-    static void GrassBendersSet(const size_t idx, const u16 id, const Fvector& position, const Fvector3& dir, const float fade, const float speed, const float intensity, const float radius, const GrassBenders_Anim anim, const bool resetTime);
+    void GrassBendersUpdate(u16 id, size_t& data_idx, u32& data_frame, const Fvector& position, float init_radius, float init_str);
+    void GrassBendersReset(size_t idx);
+    // the walking bender at idx when id still owns it, else nullptr
+    GrassBender* GrassBenderFind(size_t idx, u16 id);
+    // the actor's bender at its position; nullptr: none
+    void GrassBendersSetActor(const Fvector* position);
+    // A still bender kept until GrassBendersRemoveById (tests, agent/render_PLAN_bend_map.md B0); radius <= 0: the default radius and strength times the default
+    void GrassBendersPlace(u16 id, const Fvector& position, const Fvector3& dir, float radius, float strength);
+    // packs this frame's benders for the bend map into grass_benders_gpu (CRender::Calculate)
+    void GrassBendersFrame();
+
+    static float GrassBenderToValue(float& current, float go_to, float intensity, bool use_easing);
+
+private:
+    GrassBender m_grass_benders[GRASS_BENDERS_MAX];
+
+    size_t GrassBendersFree() const;
+    static void GrassBendersSet(GrassBender& b, GrassBender::Kind kind, u16 id, const Fvector& position, const Fvector3& dir, float fade, float speed, float intensity,
+                                float radius, GrassBenders_Anim anim, bool resetTime);
+
+public:
 
     CPerlinNoise1D* PerlinNoise1D{};
 

@@ -694,6 +694,10 @@ static class Fsr3Wrapper
     ID3D11Texture2D* dilatedDepth{};
     ID3D11Texture2D* dilatedMotionVectors{};
     ID3D11Texture2D* reconstructedPrevNearestDepth{};
+
+    // ffx_fsr3upscaler_callbacks_hlsl.h: s0 = s_PointClamp, s1 = s_LinearClamp. The DX11 backend binds no samplers
+    xr_vector<u32> samplers;
+
 public:
     u32 saved_w{}, saved_h{}, requestedQuality{};
 
@@ -766,6 +770,18 @@ public:
             return false;
         }
 
+        samplers.clear();
+        for (const D3D11_FILTER filter : {D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_FILTER_MIN_MAG_MIP_LINEAR})
+        {
+            D3D11_SAMPLER_DESC sampler{};
+            sampler.Filter = filter;
+            sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+            sampler.MaxAnisotropy = 1;
+            sampler.MaxLOD = D3D11_FLOAT32_MAX;
+            samplers.push_back(SSManager.GetStateHandle(sampler));
+        }
+
         return true;
     }
 
@@ -832,6 +848,8 @@ public:
 
         dispatchParameters.viewSpaceToMetersFactor = 1.0f;
         dispatchParameters.reset = resetHistory;
+
+        RCache.set_CS_Samplers(samplers);
 
         const FfxErrorCode errorCode = ffxFsr3UpscalerContextDispatch(&m_UpscalerContext, &dispatchParameters);
 

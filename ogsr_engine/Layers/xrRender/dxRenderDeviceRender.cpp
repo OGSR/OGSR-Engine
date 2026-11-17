@@ -93,8 +93,6 @@ void dxRenderDeviceRender::Reset(HWND hWnd, u32& dwWidth, u32& dwHeight, float& 
 
 void dxRenderDeviceRender::SetupStates()
 {
-    HW.Caps.Update();
-
     SSManager.SetParams(ps_r__tf_Anisotropic, ps_r__tf_Mipbias);
 }
 

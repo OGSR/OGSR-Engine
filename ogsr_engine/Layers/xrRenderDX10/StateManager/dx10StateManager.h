@@ -11,17 +11,11 @@ public:
     //	Sends states to DX10 runtime, creates new state objects if nesessary
     void Apply();
 
-    //	Unmaps all constant bindings.
-    void UnmapConstants();
-
     //	Set appropriate state. The fastest method. Prefer this code.
     void SetRasterizerState(ID3DRasterizerState* pRState);
     void SetDepthStencilState(ID3DDepthStencilState* pDSState);
     void SetBlendState(ID3DBlendState* pBlendState);
     void SetStencilRef(UINT uiStencilRef);
-    void SetAlphaRef(UINT uiAlphaRef);
-
-    void BindAlphaRef(R_constant* C);
 
     //	The slowest (but finer) method
     //	Can create state objects in runtime
@@ -44,7 +38,14 @@ public:
     //	Reset value to current state's value if override is disabled.
     void OverrideScissoring(bool bOverride = true, BOOL bValue = TRUE);
 
+    // Depth bias for every rasterizer state set while the override is on (material passes have none: the recorder rejects RS_DEPTHBIAS).
+    // Off restores no bias. Used by the local light shadow map pass only
+    void OverrideDepthBias(bool bOverride, float SlopeScaled = 0.f, float Clamp = 0.f);
+    bool IsDepthBiasOverridden() const { return m_bOverrideDepthBias; }
+
 private:
+    void SetDepthBias(float SlopeScaled, float Clamp);
+
     void ValidateRDesc();
     void ValidateDSDesc();
     void ValidateBDesc();
@@ -56,10 +57,6 @@ private:
     ID3DBlendState* m_pBlendState; //	Weak link
 
     UINT m_uiStencilRef;
-    UINT m_uiAlphaRef;
-
-    //	If will need more constants create support class instead
-    R_constant* m_cAlphaRef;
 
     //	Appropriate state should be applied
     bool m_bRSNeedApply;
@@ -86,6 +83,9 @@ private:
 
     bool m_bOverrideScissoring;
     BOOL m_bOverrideScissoringValue;
+    bool m_bOverrideDepthBias;
+    float m_fOverrideSlopeScaledDepthBias;
+    float m_fOverrideDepthBiasClamp;
     UINT m_uiSampleMask;
 
     CBackend& cmd_list;

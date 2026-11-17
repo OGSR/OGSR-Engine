@@ -37,9 +37,14 @@ light::light(void) : ISpatial(g_SpatialSpace)
     s_point = nullptr;
 
     vis.frame2test = 0; // xffffffff;
-    vis.query_id = 0;
+    vis.query_id = R_occlusion::iInvalidHandle;
     vis.visible = true;
     vis.pending = false;
+
+    // X is a union without initializers: the first optimize_smap_size() compares against X.S.size
+    X.S.size = 0;
+    X.S.posX = 0;
+    X.S.posY = 0;
 
     // TODO cmd_list ??
 
@@ -56,14 +61,9 @@ light::~light()
 
     // remove from Lights_LastFrame
 
-    for (auto& it : RImplementation.Lights_LastFrame)
-    {
+    for (auto* it : RImplementation.Lights_LastFrame)
         if (it == this)
-        {
             it = nullptr;
-            break;
-        }
-    }
 
     if (vis.pending)
     {
@@ -299,10 +299,77 @@ void light::xform_calc()
     }
 }
 
+namespace
+{
+// Shadow map sizes a light can get. Neighbours are x1.33 / x1.5 apart: equal sizes pack well, and a switch is a change of one step, not of a few texels
+constexpr u32 smap_size_steps[] = {128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096};
+
+// Shadow map texels per pixel of the light's projected diameter, at r2_ls_squality 1. 1080p, 67.5 deg FOV, camera at the light's sphere: about 1200
+constexpr float smap_texels_per_pixel = 0.75f;
+
+// A light keeps its step while the wanted size stays within these factors of it. Steps are 1.33-1.5 apart, so a switch always moves at least one step,
+// and a camera moving at a steady distance doesn't switch back and forth
+constexpr float smap_size_grow = 1.3f;
+constexpr float smap_size_shrink = 0.7f;
+
+u32 nearest_smap_step(const float size)
+{
+    u32 best = smap_size_steps[0];
+    float best_err = flt_max;
+
+    for (const u32 step : smap_size_steps)
+    {
+        const float err = _abs(std::log(static_cast<float>(step) / size));
+        if (err < best_err)
+        {
+            best_err = err;
+            best = step;
+        }
+    }
+
+    return best;
+}
+} // namespace
+
+u32 light::calc_smap_size() const
+{
+    const u32 max_size = std::min(RImplementation.o.lights_smapsize, static_cast<u32>(r_lights_smap_max));
+    const u32 min_size = std::min(static_cast<u32>(r_lights_smap_min), max_size);
+
+    // Projected diameter of the light's bounding sphere in render-target pixels. A camera inside the sphere counts as on its surface.
+    // Follows the FOV (scope zoom) and the render resolution
+    const float R = spatial.sphere.R;
+    const float dist = std::max(Device.vCameraPosition.distance_to(spatial.sphere.P), R);
+    const float tan_half_fov = tanf(deg2rad(Device.fFOV) * 0.5f);
+    const float diameter_px = R / (dist * tan_half_fov) * static_cast<float>(RImplementation.Target->GetRenderHeight());
+
+    const float wanted = std::max(ps_r2_ls_squality * smap_texels_per_pixel * diameter_px, 1.f);
+
+    const u32 cached = X.S.size;
+    if (cached >= min_size && cached <= max_size && wanted < static_cast<float>(cached) * smap_size_grow && wanted > static_cast<float>(cached) * smap_size_shrink)
+        return cached;
+
+    return std::clamp(nearest_smap_step(wanted), min_size, max_size);
+}
+
 void light::optimize_smap_size()
 {
     ZoneScoped;
 
+    // The 6 faces of a point light get one size, computed once from the whole light: different resolutions would show at the cube face seams
+    light* owner = (flags.type == IRender_Light::OMNIPART && omniparent) ? omniparent : this;
+    if (owner->smap_size_frame != Device.dwFrame)
+    {
+        owner->smap_size_frame = Device.dwFrame;
+        owner->X.S.size = owner->calc_smap_size();
+    }
+    X.S.size = owner->X.S.size;
+
+    smap_xform_calc();
+}
+
+void light::smap_xform_calc()
+{
     // Build EYE-space xform
     Fvector L_dir, L_up, L_right, L_pos;
     L_dir.set(direction);
@@ -329,52 +396,6 @@ void light::optimize_smap_size()
         L_up.normalize();
     }
     L_pos.set(position);
-
-    const int _cached_size = X.S.size;
-    X.S.posX = 0;
-    X.S.posY = 0;
-    X.S.size = SMAP_adapt_max;
-
-    // Compute approximate screen area (treating it as an point light) - R*R/dist_sq
-    // Note: we clamp screen space area to ONE, although it is not correct at all
-    float dist = Device.vCameraPosition.distance_to(spatial.sphere.P) - spatial.sphere.R;
-    if (dist < 0)
-        dist = 0;
-    const float ssa = clampr(range * range / (1.f + dist * dist), 0.f, 1.f);
-
-    // compute intensity
-    const float intensity0 = (color.r + color.g + color.b) / 3.f;
-    const float intensity1 = (color.r * 0.2125f + color.g * 0.7154f + color.b * 0.0721f);
-    const float intensity = (intensity0 + intensity1) / 2.f; // intensity1 tends to underestimate...
-
-    // [SSS 19] Improve this code later?
-    // compute how much duelling frusta occurs	[-1..1]-> 1 + [-0.5 .. +0.5]
-    // float duel_dot = 1.f - 0.5f * Device.vCameraDirection.dotproduct(L_dir);
-
-    // compute how large the light is - give more texels to larger lights, assume 8m as being optimal radius
-    const float sizefactor = range / 8.f; // 4m = .5, 8m=1.f, 16m=2.f, 32m=4.f
-
-    // compute how wide the light frustum is - assume 90deg as being optimal
-    const float widefactor = cone / deg2rad(90.f); //
-
-    // factors
-    const float factor0 = powf(ssa, 1.f / 2.f); // ssa is quadratic
-    const float factor1 = powf(intensity, 1.f / 16.f); // less perceptually important?
-    // float factor2 = powf(duel_dot, 1.f / 4.f); // difficult to fast-change this -> visible
-    const float factor3 = powf(sizefactor, 1.f / 4.f); // this shouldn't make much difference
-    const float factor4 = powf(widefactor, 1.f / 2.f); // make it linear ???
-
-    const float factor = ps_r2_ls_squality * factor0 * factor1 * factor3 * factor4;
-
-    // final size calc
-    const u32 max_size = RImplementation.o.lights_smapsize <= static_cast<u32>(ps_ssfx_shadows.y) ? RImplementation.o.lights_smapsize : static_cast<u32>(ps_ssfx_shadows.y);
-
-    const u32 _size = std::clamp<u32>(iFloor(factor * SMAP_adapt_optimal), static_cast<u32>(ps_ssfx_shadows.x), max_size);
-
-    const int _epsilon = iCeil(float(_size) * 0.01f);
-    int _diff = _abs(int(_size) - int(_cached_size));
-
-    X.S.size = (_diff >= _epsilon) ? _size : _cached_size;
 
     // make N pixel border
     X.S.view.build_camera_dir(L_pos, L_dir, L_up);
@@ -430,6 +451,7 @@ void light::export_to(light_Package& package)
 
                     f->set_type(IRender_Light::OMNIPART);
                     f->flags.bShadow = true;
+                    f->omniparent = this;
                 }
 
             for (int f = 0; f < 6; f++)

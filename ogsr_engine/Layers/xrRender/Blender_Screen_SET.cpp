@@ -1,9 +1,7 @@
 #include "stdafx.h"
 
-
 #include "Blender_Screen_SET.h"
 
-#define VER_2_oBlendCount 7
 #define VER_4_oBlendCount 9
 #define VER_5_oBlendCount 10
 
@@ -22,8 +20,6 @@ CBlender_Screen_SET::CBlender_Screen_SET()
     oAREF.max = 255;
     oZTest.value = FALSE;
     oZWrite.value = FALSE;
-    oLighting.value = FALSE;
-    oFog.value = FALSE;
     oClamp.value = TRUE;
 }
 
@@ -73,8 +69,6 @@ void CBlender_Screen_SET::Save(IWriter& fs)
     xrPWRITE_PROP(fs, "Alpha ref", xrPID_INTEGER, oAREF);
     xrPWRITE_PROP(fs, "Z-test", xrPID_BOOL, oZTest);
     xrPWRITE_PROP(fs, "Z-write", xrPID_BOOL, oZWrite);
-    xrPWRITE_PROP(fs, "Lighting", xrPID_BOOL, oLighting);
-    xrPWRITE_PROP(fs, "Fog", xrPID_BOOL, oFog);
 }
 
 void CBlender_Screen_SET::Load(IReader& fs, u16 version)
@@ -89,8 +83,6 @@ void CBlender_Screen_SET::Load(IReader& fs, u16 version)
         xrPREAD_PROP(fs, xrPID_INTEGER, oAREF);
         xrPREAD_PROP(fs, xrPID_BOOL, oZTest);
         xrPREAD_PROP(fs, xrPID_BOOL, oZWrite);
-        xrPREAD_PROP(fs, xrPID_BOOL, oLighting);
-        xrPREAD_PROP(fs, xrPID_BOOL, oFog);
         break;
     case 3:
         xrPREAD_PROP(fs, xrPID_TOKEN, oBlend);
@@ -99,8 +91,6 @@ void CBlender_Screen_SET::Load(IReader& fs, u16 version)
         xrPREAD_PROP(fs, xrPID_INTEGER, oAREF);
         xrPREAD_PROP(fs, xrPID_BOOL, oZTest);
         xrPREAD_PROP(fs, xrPID_BOOL, oZWrite);
-        xrPREAD_PROP(fs, xrPID_BOOL, oLighting);
-        xrPREAD_PROP(fs, xrPID_BOOL, oFog);
         break;
     default:
         xrPREAD_PROP(fs, xrPID_TOKEN, oBlend);
@@ -109,8 +99,6 @@ void CBlender_Screen_SET::Load(IReader& fs, u16 version)
         xrPREAD_PROP(fs, xrPID_INTEGER, oAREF);
         xrPREAD_PROP(fs, xrPID_BOOL, oZTest);
         xrPREAD_PROP(fs, xrPID_BOOL, oZWrite);
-        xrPREAD_PROP(fs, xrPID_BOOL, oLighting);
-        xrPREAD_PROP(fs, xrPID_BOOL, oFog);
         break;
     }
 }
@@ -125,8 +113,6 @@ void CBlender_Screen_SET::SaveIni(CInifile* ini_file, LPCSTR section)
     WriteInteger(ini_file, section, "alpha_ref", oAREF);
     WriteBool(ini_file, section, "z_test", oZTest);
     WriteBool(ini_file, section, "z_write", oZWrite);
-    WriteBool(ini_file, section, "lighting", oLighting);
-    WriteBool(ini_file, section, "fog", oFog);
 }
 
 void CBlender_Screen_SET::LoadIni(CInifile* ini_file, LPCSTR section)
@@ -139,8 +125,6 @@ void CBlender_Screen_SET::LoadIni(CInifile* ini_file, LPCSTR section)
     ReadInteger(ini_file, section, "alpha_ref", oAREF);
     ReadBool(ini_file, section, "z_test", oZTest);
     ReadBool(ini_file, section, "z_write", oZWrite);
-    ReadBool(ini_file, section, "lighting", oLighting);
-    ReadBool(ini_file, section, "fog", oFog);
 }
 
 void CBlender_Screen_SET::Compile(CBlender_Compile& C)
@@ -209,8 +193,6 @@ void CBlender_Screen_SET::Compile(CBlender_Compile& C)
         C.PassSET_Blend(TRUE, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, TRUE, oAREF.value);
         break;
     }
-
-    C.PassSET_LightFog(oLighting.value, oFog.value);
 
     C.r_End();
 }

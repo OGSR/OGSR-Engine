@@ -214,7 +214,6 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     if (!need_heatvision) // должны быть до 3DSS
     { // Screen space sunshafts
 #pragma todo("Simp: Ощущение что есть микроподергивания лучей (из-за TAA jitter?)")
-        PIX_EVENT(phase_ss_ss);
         PhaseSSSS(cmd_list);
     }
 
@@ -325,6 +324,8 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
 
     u_setrt(cmd_list, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, nullptr);
     RImplementation.rmNormal(cmd_list);
+
+    phase_benders_map_debug(cmd_list);
 
 #ifdef DEBUG
     cmd_list.set_CullMode(CULL_CCW);

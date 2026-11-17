@@ -44,6 +44,10 @@ public:
         {
             set<BT_DomainBuffer>(C, C->ds, std::forward<Args>(args)...);
         } //  a_vertex.b_dirty=TRUE;		}
+        if (C->destination & RC_dest_compute)
+        {
+            set<BT_Compute>(C, C->cs, std::forward<Args>(args)...);
+        }
     }
 
     // scalars, non-array versions
@@ -90,6 +94,10 @@ public:
         {
             seta<BT_DomainBuffer>(C, C->ds, e, std::forward<Args>(args)...);
         } //  a_vertex.b_dirty=TRUE;		}
+        if (C->destination & RC_dest_compute)
+        {
+            seta<BT_Compute>(C, C->cs, e, std::forward<Args>(args)...);
+        }
     }
 
     // scalars, array versions
@@ -116,6 +124,30 @@ public:
     {
         // if (a_pixel.b_dirty || a_vertex.b_dirty)	flush_cache();
         flush_cache();
+    }
+
+    // Copy into a member (all its shader stages), marking a buffer changed only where the data differs
+    ICF void set_direct(R_constant* C, const void* data, const u32 size) const
+    {
+        if (C->destination & RC_dest_pixel)
+            set_direct<BT_PixelBuffer>(C, C->ps, data, size);
+        if (C->destination & RC_dest_vertex)
+            set_direct<BT_VertexBuffer>(C, C->vs, data, size);
+        if (C->destination & RC_dest_geometry)
+            set_direct<BT_GeometryBuffer>(C, C->gs, data, size);
+        if (C->destination & RC_dest_hull)
+            set_direct<BT_HullBuffer>(C, C->hs, data, size);
+        if (C->destination & RC_dest_domain)
+            set_direct<BT_DomainBuffer>(C, C->ds, data, size);
+        if (C->destination & RC_dest_compute) // compute: the bend map's bender arrays (render_PLAN_bend_map.md B2) were silently dropped
+            set_direct<BT_Compute>(C, C->cs, data, size);
+    }
+
+    // The next upload of the member's vertex-shader buffer copies only up to the member start + size (dx10ConstantBuffer::LimitUpload)
+    ICF void limit_upload_vs(R_constant* C, const u32 size) const
+    {
+        if (C->destination & RC_dest_vertex)
+            limit_upload<BT_VertexBuffer>(C, C->vs, size);
     }
 
     ICF void access_direct(R_constant* C, size_t DataSize, void** ppVData, void** ppGData, void** ppPData) const
@@ -174,6 +206,18 @@ private:
     }
 
     template <BufferType BType>
+    void set_direct(R_constant* C, const R_constant_load& L, const void* data, const u32 size) const
+    {
+        GetCBuffer<BType>(C).SetDirect(L, data, size);
+    }
+
+    template <BufferType BType>
+    void limit_upload(R_constant* C, const R_constant_load& L, const u32 size) const
+    {
+        GetCBuffer<BType>(C).LimitUpload(L.index + size);
+    }
+
+    template <BufferType BType>
     dx10ConstantBuffer& GetCBuffer(R_constant* C) const = delete; // no implicit specialization
 
     CBackend& cmd_list;
@@ -189,3 +233,5 @@ template <>
 dx10ConstantBuffer& R_constants::GetCBuffer<R_constants::BT_HullBuffer>(R_constant* C) const;
 template <>
 dx10ConstantBuffer& R_constants::GetCBuffer<R_constants::BT_DomainBuffer>(R_constant* C) const;
+template <>
+dx10ConstantBuffer& R_constants::GetCBuffer<R_constants::BT_Compute>(R_constant* C) const;

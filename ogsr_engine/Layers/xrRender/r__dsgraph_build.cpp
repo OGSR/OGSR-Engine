@@ -202,6 +202,11 @@ ICF float CalcHudSSA(float& dist_sqr, const Fvector& C, dxRender_Visual* V)
 
 void R_dsgraph_structure::r_dsgraph_insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& center)
 {
+    // Nothing to draw: a particle effect without a sprite (CPEDef::dfSprite off, or no shader / texture name) has no shader,
+    // e.g. an effect that only emits child effects in a group. Used to crash on pVisual->shader->E[4] below.
+    if (!pVisual->shader)
+        return;
+
     if (pVisual->getVisData().marker[context_id] == marker)
         return;
     pVisual->getVisData().marker[context_id] = marker;
@@ -480,6 +485,13 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         }
     }
         return;
+    case MT_PARTICLE_EFFECT:
+        // Main pass only, like the groups above. CParticleEffect::Render fills the immediate context's dynamic VB, so it can't record into the
+        // shadow-map contexts (sun cascades, lights) on worker threads: "particles\set" (priority 1, so it passes the shadow pmask) asserted
+        // "_VertexStream cannot lock on parallel thread" there.
+        if (phase != CRender::PHASE_NORMAL)
+            return;
+        [[fallthrough]];
     default: {
         // General type of visual
         // Calculate distance to it's center
@@ -784,7 +796,7 @@ void R_dsgraph_structure::reset()
     val_feedback = nullptr;
 
     lstLODs.clear();
-    lstLODgroups.clear();
+    lods_prepared = false;
     lstRenderables.clear();
 
     for (int i = 0; i < SHADER_PASSES_MAX; ++i)

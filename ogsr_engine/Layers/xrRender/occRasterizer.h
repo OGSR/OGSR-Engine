@@ -17,44 +17,35 @@ public:
     Fvector center;
 };
 
-constexpr float occQ_s32 = float(0x40000000); // [-2..2]
-typedef s32 occD;
+constexpr float occQ_s32 = static_cast<float>(0x40000000); // [-2..2]
+using occD = s32;
 
+// Finished occlusion depth (one per frame): sample [y][x] is the occluders' depth at viewport point (x, y) of the 64x64 grid
+using occDepthLevel = occD[occ_dim_0][occ_dim_0];
+
+// Builds the occlusion depth on one thread (CHOM::DispatchRender). Testing only reads a finished occDepthLevel, so it is safe from any thread
 class occRasterizer
 {
-private:
-    occTri* bufFrame[occ_dim][occ_dim];
-    float bufDepth[occ_dim][occ_dim];
-
-    occD bufDepth_0[occ_dim_0][occ_dim_0];
+    occTri* bufFrame[occ_dim][occ_dim]{};
+    float bufDepth[occ_dim][occ_dim]{};
 
 public:
-    IC int df_2_s32(float d) { return iFloor(d * occQ_s32); }
-    IC int df_2_s32up(float d) { return iCeil(d * occQ_s32); }
+    static int df_2_s32(const float d) { return iFloor(d * occQ_s32); }
+    static int df_2_s32up(const float d) { return iCeil(d * occQ_s32); }
 
     void clear();
-    void propagade();
+    // Fills cracks between adjacent occluders and writes the finished depth to out
+    void propagade(occDepthLevel& out);
     u32 rasterize(occTri* T);
-    BOOL test(float x0, float y0, float x1, float y1, float z);
+
+    // true if a box with screen rect [x0, x1] x [y0, y1] (0..1) and nearest depth z can be seen past the occluders in depth.
+    // conservative: test every sample around the rect, not just the ones nearest to its edges (r__hom_conservative)
+    static bool test(const occDepthLevel& depth, float x0, float y0, float x1, float y1, float z, bool conservative);
 
     occTri** get_frame() { return &(bufFrame[0][0]); }
     float* get_depth() { return &(bufDepth[0][0]); }
-    occD* get_depth_level() { return &(bufDepth_0[0][0]); }
 
-    void on_dbg_render();
-
-#if DEBUG
-    struct pixel_box
-    {
-        Fvector center;
-        Fvector radius;
-        float z;
-    } dbg_pixel_boxes[occ_dim_0 * occ_dim_0];
-    bool dbg_HOM_draw_initialized;
-
-#endif
-
-    occRasterizer();
+    occRasterizer() = default;
     ~occRasterizer() = default;
 };
 

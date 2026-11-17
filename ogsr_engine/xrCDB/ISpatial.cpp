@@ -99,11 +99,11 @@ void ISpatial::spatial_move()
     {
         //*** somehow it was determined that object has been moved
 
-        if (!spatial.last_sector_check_pos.similar(spatial_sector_point(), EPS_L))
+        constexpr  float threshold = 0.5f;
+
+        if (spatial.last_sector_check_pos.distance_to_sqr(spatial_sector_point()) >= threshold * threshold)
         {
             spatial.type |= STYPEFLAG_INVALIDSECTOR;
-
-            spatial.last_sector_check_pos = spatial_sector_point();
         }
 
         //*** check if we are supposed to correct it's spatial location

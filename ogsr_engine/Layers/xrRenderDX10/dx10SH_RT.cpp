@@ -12,7 +12,7 @@ CRT::~CRT()
     DEV->_DeleteRT(this);
 }
 
-void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/, u32 mips /*= 1*/)
 {
     if (pSurface)
         return;
@@ -25,6 +25,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1
     fmt = f;
     sampleCount = SampleCount;
     n_slices = slices_num;
+    n_mips = mips;
 
     // Check width-and-height of render target surface
     if (w > D3D_REQ_TEXTURE2D_U_OR_V_DIMENSION)
@@ -58,6 +59,8 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1
     // Validate render-target usage
     u32 required = D3D11_FORMAT_SUPPORT_TEXTURE2D;
 
+    R_ASSERT(mips == 1 || (!bUseAsDepth && SampleCount == 1));
+
     if (bUseAsDepth)
         required |= D3D11_FORMAT_SUPPORT_DEPTH_STENCIL;
     else
@@ -88,7 +91,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1
     {
         desc.Width = dwWidth;
         desc.Height = dwHeight;
-        desc.MipLevels = 1;
+        desc.MipLevels = n_mips;
         desc.ArraySize = n_slices;
         desc.Format = f;
         desc.SampleDesc.Count = SampleCount;
@@ -210,6 +213,14 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1
         if (n_slices > 1)
             UAVDesc.Texture2DArray.ArraySize = n_slices;
         CHK_DX(HW.pDevice->CreateUnorderedAccessView(pSurface, &UAVDesc, &pUAView));
+
+        uav_mips.resize(n_mips - 1);
+        for (u32 mip = 1; mip < n_mips; ++mip)
+        {
+            // MipSlice is at the same offset for TEXTURE2D and TEXTURE2DARRAY
+            UAVDesc.Texture2DArray.MipSlice = mip;
+            R_CHK(HW.pDevice->CreateUnorderedAccessView(pSurface, &UAVDesc, &uav_mips[mip - 1]));
+        }
     }
 
     if (!(desc.BindFlags & D3D_BIND_SHADER_RESOURCE))
@@ -242,6 +253,11 @@ void CRT::destroy()
     HW.stats_manager.decrement_stats_rtarget(pSurface);
     _RELEASE(pSurface);
     _RELEASE(pUAView);
+    for (auto& uav : uav_mips)
+    {
+        _RELEASE(uav);
+    }
+    uav_mips.clear();
 }
 
 void CRT::set_slice_read(int slice) const
@@ -257,9 +273,9 @@ void CRT::set_slice_write(u32 context_id, int slice)
 }
 
 void CRT::reset_begin() { destroy(); }
-void CRT::reset_end() { create(*cName, dwWidth, dwHeight, fmt, sampleCount, n_slices, { dwFlags }); }
+void CRT::reset_end() { create(*cName, dwWidth, dwHeight, fmt, sampleCount, n_slices, {dwFlags}, n_mips); }
 
-void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
+void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, DXGI_FORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/, const u32 mips /*= 1*/)
 {
-    _set(DEV->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
+    _set(DEV->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags, mips));
 }

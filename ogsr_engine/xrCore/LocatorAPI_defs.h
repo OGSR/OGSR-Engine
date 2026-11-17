@@ -52,6 +52,7 @@ constexpr LPCSTR level_ai = "level.ai";
 constexpr LPCSTR level_gct = "level.gct";
 
 constexpr LPCSTR level_details = "level.details";
+constexpr LPCSTR level_details_ltx = "level.details.ltx";
 constexpr LPCSTR level_hom = "level.hom";
 constexpr LPCSTR level_fog_vol = "level.fog_vol";
 constexpr LPCSTR level_snd_env = "level.snd_env";

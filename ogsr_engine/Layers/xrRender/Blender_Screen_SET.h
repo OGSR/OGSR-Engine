@@ -10,8 +10,6 @@ class CBlender_Screen_SET : public IBlenderXr
     xrP_INTEGER oAREF;
     xrP_BOOL oZTest;
     xrP_BOOL oZWrite;
-    xrP_BOOL oLighting;
-    xrP_BOOL oFog;
     xrP_BOOL oClamp;
 
 public:

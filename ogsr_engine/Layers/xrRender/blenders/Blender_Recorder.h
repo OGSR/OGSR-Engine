@@ -71,14 +71,12 @@ public:
     void PassBegin();
     void PassSET_ZB(BOOL bZTest, BOOL bZWrite, BOOL bInvertZTest = FALSE);
     void PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST);
-    void PassSET_ablend_aref(BOOL aTest, u32 aRef);
     void PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL aTest, u32 aRef);
     void PassSET_Blend_BLEND(BOOL bAref = FALSE, u32 ref = 0) { PassSET_Blend(TRUE, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, bAref, ref); }
     void PassSET_Blend_SET(BOOL bAref = FALSE, u32 ref = 0) { PassSET_Blend(FALSE, D3DBLEND_ONE, D3DBLEND_ZERO, bAref, ref); }
     void PassSET_Blend_ADD(BOOL bAref = FALSE, u32 ref = 0) { PassSET_Blend(TRUE, D3DBLEND_ONE, D3DBLEND_ONE, bAref, ref); }
     void PassSET_Blend_MUL(BOOL bAref = FALSE, u32 ref = 0) { PassSET_Blend(TRUE, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO, bAref, ref); }
     void PassSET_Blend_MUL2X(BOOL bAref = FALSE, u32 ref = 0) { PassSET_Blend(TRUE, D3DBLEND_DESTCOLOR, D3DBLEND_SRCCOLOR, bAref, ref); }
-    void PassSET_LightFog(BOOL bLight, BOOL bFog);
     void PassSET_PS(LPCSTR name);
     void PassSET_VS(LPCSTR name);
 

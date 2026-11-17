@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "detailmodel.h"
+#include <Utilities\FlexibleVertexFormat.h>
 
 constexpr D3DVERTEXELEMENT9 dwDecl[]{
     {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
@@ -125,7 +126,8 @@ void CDetail::LoadGeom()
 
     DetailGeom.create(dwDecl, DetailVb, DetailIb);
 
-    for (size_t it{2}; it <= 6; ++it)
+    constexpr size_t last_it = FVF::GetDeclLength(dwDecl) - 1;
+    for (size_t it{2}; it <= last_it; ++it)
     {
         auto& dcl = DetailGeom->dcl->dx10_dcl_code.at(it);
         dcl.InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;
@@ -133,13 +135,13 @@ void CDetail::LoadGeom()
     }
 }
 
-void CDetail::Load(IReader* S)
+void CDetail::Load(IReader* S, LPCSTR texture)
 {
     // Shader
     string256 fnT, fnS;
     S->r_stringZ(fnS, sizeof(fnS));
     S->r_stringZ(fnT, sizeof(fnT));
-    shader.create(fnS, fnT);
+    shader.create(fnS, texture && texture[0] ? texture : fnT);
 
     // Params
     m_Flags.assign(S->r_u32());
@@ -186,14 +188,16 @@ void CDetail::Load(IReader* S)
 void CDetail::Optimize() const
 {
     xr_vector<u16> vec_indices, vec_permute;
-    const int cache = HW.Caps.geometry.dwVertexCache;
+
+    // TODO: Find a way to detect cache size
+    constexpr int dwVertexCache = 24;
 
     // Stripify
     vec_indices.assign(indices, indices + number_indices);
     vec_permute.resize(number_vertices);
-    const int vt_old = xrSimulate(vec_indices, cache);
-    xrStripify(vec_indices, vec_permute, cache, 0);
-    const int vt_new = xrSimulate(vec_indices, cache);
+    const int vt_old = xrSimulate(vec_indices, dwVertexCache);
+    xrStripify(vec_indices, vec_permute, dwVertexCache, 0);
+    const int vt_new = xrSimulate(vec_indices, dwVertexCache);
     if (vt_new < vt_old)
     {
         //Msg("* DM: %d verts, %d indices, VT: %d/%d",number_vertices,number_indices,vt_old,vt_new);

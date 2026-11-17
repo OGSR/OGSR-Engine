@@ -85,30 +85,20 @@ void R_dsgraph_structure::r_dsgraph_render_graph_static(const u32 _priority, con
 
                 if (!items.trees->empty())
                 {
-                    cmd_list.set_c("benders_setup",
-                                   Fvector4{ps_ssfx_int_grass_params_1.x, ps_ssfx_int_grass_params_1.y, ps_ssfx_int_grass_params_1.z,
-                                            ps_r2_ls_flags_ext.test(R2FLAGEXT_SSFX_INTER_BRANCHES) ? ps_ssfx_grass_interactive.y : 0.f});
-
                     if (ps_r2_ls_flags_ext.test(R2FLAGEXT_SSFX_INTER_BRANCHES))
                     {
-                        static const shared_str benders_pos{"benders_pos"}, benders_pos_old{"benders_pos_old"};
+                        // The branch VS (G-buffer and shadow, render_PLAN_alpha_test.md A7) bend from the bend map (render_PLAN_bend_map.md).
+                        // Only sun cascade 0 (the nearest) and local lights get it: benders are actors near the camera, the far cascades and
+                        // the rain map draw millions of tree vertices and would not show the bending (both maps marked empty, no fetches)
+                        // SIMP: для теней отключено! В новом dx12 рендере уже пусть отсекается по каскадно, тут не не вижу смысла возиться.
+                        const bool far_smap = phase != CRender::PHASE_NORMAL; /*phase != CRender::PHASE_NORMAL && (sun_cascade > 0 || skip_tree_branches);*/
 
-                        Fvector4* c_grass{};
-                        cmd_list.get_ConstantDirect(benders_pos, sizeof grass_shader_data.pos + sizeof grass_shader_data.dir, reinterpret_cast<void**>(&c_grass), nullptr, nullptr);
-                        if (c_grass)
-                        {
-                            std::memcpy(c_grass, &grass_shader_data.pos, sizeof grass_shader_data.pos);
-                            std::memcpy(c_grass + std::size(grass_shader_data.pos), &grass_shader_data.dir, sizeof grass_shader_data.dir);
-                        }
-
-                        Fvector4* b_pos_old{};
-                        cmd_list.get_ConstantDirect(benders_pos_old, sizeof grass_shader_data_old.pos + sizeof grass_shader_data_old.dir, reinterpret_cast<void**>(&b_pos_old),
-                                                    nullptr, nullptr);
-                        if (b_pos_old)
-                        {
-                            std::memcpy(b_pos_old, &grass_shader_data_old.pos, sizeof grass_shader_data_old.pos);
-                            std::memcpy(b_pos_old + std::size(grass_shader_data_old.pos), &grass_shader_data_old.dir, sizeof grass_shader_data_old.dir);
-                        }
+                        constexpr const char* bm_cur{"bm_cur"}, *bm_old{"bm_old"};
+                        Fvector4 cur{}, old{};
+                        if (!far_smap)
+                            RImplementation.Target->benders_map_constants(cur, old);
+                        cmd_list.set_c(bm_cur, cur);
+                        cmd_list.set_c(bm_old, old);
                     }
 
                     const float lod = 1.f; // fixed lod for shaders
@@ -181,6 +171,14 @@ void R_dsgraph_structure::r_dsgraph_render_graph_dynamic(u32 _priority)
                 const mapMatrixItems& items = it.second;
                 for (auto& item : *items.items)
                 {
+                    const bool need_near_projection = item.pObject && item.pObject->renderable_ForceNearProjection();
+
+                    if (need_near_projection)
+                    {
+                        cmd_list.set_xform_project(Device.mProjectNear);
+                        RImplementation.rmNear(cmd_list);
+                    }
+
                     cmd_list.set_xform_world(item.Matrix);
                     RImplementation.apply_object(cmd_list, item.pObject, phase == CRender::PHASE_NORMAL);
                     cmd_list.apply_lmaterial();
@@ -188,6 +186,12 @@ void R_dsgraph_structure::r_dsgraph_render_graph_dynamic(u32 _priority)
                     const float lod = calcLOD(item.ssa);
                     cmd_list.lod.set_lod(lod);
                     item.pVisual->Render(cmd_list, lod, phase != CRender::PHASE_NORMAL);
+
+                    if (need_near_projection)
+                    {
+                        cmd_list.set_xform_project(Device.mProject);
+                        RImplementation.rmNormal(cmd_list);
+                    }
                 }
                 items.items->clear();
             }
@@ -228,7 +232,8 @@ void render_item(u32 context_id, const T& item)
     //     cmd_list.set_CullMode(cullMode == CULL_CW ? CULL_CCW : CULL_CW);
     // }
 
-    const float lod = calcLOD(item.first);
+    // item.first is the sort key (squared distance), the item keeps its SSA
+    const float lod = calcLOD(item.second.ssa);
     dsgraph.cmd_list.lod.set_lod(lod); // !!!
     V->Render(dsgraph.cmd_list, lod, dsgraph.phase != CRender::PHASE_NORMAL);
 }

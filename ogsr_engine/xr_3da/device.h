@@ -9,6 +9,7 @@
 #include <numeric>
 
 extern u32 g_dwFPSlimit;
+extern u32 g_dwMMenuFPSlimit;
 
 #define VIEWPORT_NEAR 0.2f
 #define HUD_VIEWPORT_NEAR 0.005f
@@ -59,7 +60,10 @@ public:
 
     Fmatrix mView{};
     Fmatrix mInvView{};
+
     Fmatrix mProject{};
+    Fmatrix mProjectNear{}; // special cases: mProject with near plane = HUD_VIEWPORT_NEAR. Same view, same vectors.
+
     Fmatrix mFullTransform{};
     Fmatrix mInvFullTransform{};
 

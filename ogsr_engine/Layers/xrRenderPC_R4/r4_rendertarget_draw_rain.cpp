@@ -3,14 +3,9 @@
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
     // Common calc for quad-rendering
-    u32 Offset;
-    u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(get_width(cmd_list));
-    float _h = float(get_height(cmd_list));
-    Fvector2 p0, p1;
-    p0.set(.5f / _w, .5f / _h);
-    p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-    float d_Z = EPS_S, d_W = 1.f;
+    constexpr u32 C = color_rgba(255, 255, 255, 255);
+    const float _w = float(get_width(cmd_list));
+    constexpr float d_W = 1.f;
 
     // Common constants (light-related)
     Fvector L_dir;
@@ -25,31 +20,13 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
     Device.mView.transform_dir(W_dirZ, Fvector().set(0.0f, 0.0f, 1.0f));
     W_dirZ.normalize();
 
-    // Perform masking (only once - on the first/near phase)
-    // cmd_list.set_CullMode			(CULL_NONE	);
-    // if (SE_SUN_NEAR==sub_phase)	//.
-    {
-        // Fill vertex buffer
-        FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-        pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-        pv++;
-        pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-        pv++;
-        pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-        pv++;
-        pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-        cmd_list.set_Geometry(g_combine);
-    }
-
     // recalculate d_Z, to perform depth-clipping
     const float fRainFar = ps_r3_dyn_wet_surf_far;
 
     Fvector center_pt;
     center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, fRainFar);
     Device.mFullTransform.transform(center_pt);
-    d_Z = center_pt.z;
+    const float d_Z = center_pt.z;
 
     // Perform lighting
     {
@@ -117,6 +94,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         j1.set(scale_X, scale_X).add(offset);
 
         // Fill vertex buffer
+        u32 Offset;
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(3, g_combine_2UV->vb_stride, Offset);
         pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
         pv++;

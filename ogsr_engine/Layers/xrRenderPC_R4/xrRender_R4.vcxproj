@@ -130,6 +130,7 @@
     <ClInclude Include="..\xrRenderDX10\imgui\Stratum2_Bold.hpp" />
     <ClInclude Include="..\xrRenderDX10\imgui\imgui_styles.hpp" />
     <ClInclude Include="..\xrRenderDX10\imgui_impl_win32.h" />
+    <ClInclude Include="..\xrRender\Debug\dxGpuZones.h" />
     <ClInclude Include="..\xrRender\DetailFormat.h" />
     <ClInclude Include="..\xrRender\ParticleEffectActions.h" />
     <ClInclude Include="..\..\Include\xrRender\RainRender.h" />
@@ -211,7 +212,6 @@
     <ClInclude Include="..\xrRender\FVisual.h" />
     <ClInclude Include="..\xrRender\HOM.h" />
     <ClInclude Include="..\xrRender\HW.h" />
-    <ClInclude Include="..\xrRender\HWCaps.h" />
     <ClInclude Include="..\xrRender\IRenderDetailModel.h" />
     <ClInclude Include="..\xrRender\light.h" />
     <ClInclude Include="..\xrRender\LightTrack.h" />
@@ -279,6 +279,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\xrRenderDX10\imgui_impl_win32.cpp" />
+    <ClCompile Include="..\xrRender\Debug\dxGpuZones.cpp" />
     <ClCompile Include="..\xrRender\ParticleEffectActions.cpp" />
     <ClCompile Include="..\xrRenderDX10\3DFluid\blender_fluid.cpp" />
     <ClCompile Include="..\xrRenderDX10\3DFluid\dx103DFluidData.cpp" />
@@ -354,7 +355,6 @@
     <ClCompile Include="..\xrRender\FTreeVisual.cpp" />
     <ClCompile Include="..\xrRender\FVisual.cpp" />
     <ClCompile Include="..\xrRender\HOM.cpp" />
-    <ClCompile Include="..\xrRender\HWCaps.cpp" />
     <ClCompile Include="..\xrRender\light.cpp" />
     <ClCompile Include="..\xrRender\LightTrack.cpp" />
     <ClCompile Include="..\xrRender\Light_DB.cpp" />
@@ -436,6 +436,7 @@
     <ClCompile Include="r4_rendertarget_draw_rain.cpp" />
     <ClCompile Include="r4_rendertarget_draw_volume.cpp" />
     <ClCompile Include="r4_rendertarget_phase_accumulator.cpp" />
+    <ClCompile Include="r4_rendertarget_phase_benders.cpp" />
     <ClCompile Include="r4_rendertarget_phase_bloom.cpp" />
     <ClCompile Include="r4_rendertarget_phase_combine.cpp" />
     <ClCompile Include="r4_rendertarget_phase_luminance.cpp" />

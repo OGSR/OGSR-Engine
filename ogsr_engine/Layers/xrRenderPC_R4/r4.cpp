@@ -159,19 +159,15 @@ void CRender::reset_begin()
     // BUG-ID: 10646
     if (!Lights_LastFrame.empty() && !ps_r2_ls_flags_ext.test(R2FLAGEXT_DISABLE_SMAPVIS))
     {
-        for (const auto& it : Lights_LastFrame)
+        for (auto* it : Lights_LastFrame)
         {
             if (nullptr == it)
                 continue;
-            //try
-            //{
-            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-                it->svis[id].finish();
-            /*}
-            catch (...)
-            {
-                Msg("! Failed to flush-OCCq on light [%d] %X", it, *(u32*)(&Lights_LastFrame[it]));
-            }*/
+
+            for (auto& svi : it->svis)
+                svi.finish();
+
+            it->in_last_frame = false;
         }
         Lights_LastFrame.clear();
     }
@@ -179,7 +175,7 @@ void CRender::reset_begin()
     reset_frame = Device.dwFrame;
 
     // AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && dm_current_size != dm_size)
+    if (b_loaded)
     {
         Details->Unload();
         xr_delete(Details);
@@ -195,7 +191,7 @@ void CRender::reset_end()
     Target = xr_new<CRenderTarget>();
 
     // AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && dm_current_size != dm_size)
+    if (b_loaded)
     {
         Details = xr_new<CDetailManager>();
         Details->Load();
@@ -342,10 +338,6 @@ FSlideWindowItem* CRender::getSWI(int id)
 IRender_Target* CRender::getTarget() { return Target; }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-
-//BOOL CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-//BOOL CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-//BOOL CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
 
 void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
 {
@@ -708,12 +700,6 @@ HRESULT CRender::shader_compile(LPCSTR name, DWORD const* pSrcData, UINT SrcData
     // HW smap PCF
     appendShaderOption(1, "USE_HWSMAP_PCF", "1");
 
-    // Branching
-    appendShaderOption(HW.Caps.raster_major >= 3, "USE_BRANCHING", "1");
-
-    // Vertex texture fetch
-    appendShaderOption(HW.Caps.geometry.bVTF, "USE_VTF", "1");
-
     // Motion blur
     appendShaderOption(ps_r2_ls_flags_ext.test(R2FLAGEXT_MOTION_BLUR), "USE_MBLUR", "1");
 
@@ -795,6 +781,8 @@ HRESULT CRender::shader_compile(LPCSTR name, DWORD const* pSrcData, UINT SrcData
     appendShaderOption(ps_r2_ls_flags.test(R2FLAGEXT_SSFX_INTER_GRASS), "SSFX_INTER_GRASS", "1");
 
     appendShaderOption(ps_r2_ls_flags.test(R2FLAGEXT_SSFX_INTER_BRANCHES), "SSFX_INTER_BRANCHES", "1");
+
+    appendShaderOption(ps_r2_ls_flags.test(R2FLAGEXT_WIND_BY_HEIGHT), "WIND_BY_HEIGHT", "1");
 
     if (ps_ssfx_rain_1.w > 0.f)
     {
@@ -1017,17 +1005,16 @@ void CRender::End()
     {
         ZoneScopedN("PresentWait");
 
-        HW.WaitOnSwapChain(); // wait for prev Present to finish. not sure that it is best place to wait, but it works
+        // Normally a no-op: the slot for this Present was taken after the previous one (end of this function). Waits on the first frame only
+        HW.WaitOnSwapChain();
     }
 
-    {
+    auto fps_lock = [] {
         ZoneScopedN("fps_lock");
 
         const auto now = std::chrono::high_resolution_clock::now();
         static auto s_LastPresentTime = now;
-
-        constexpr long long menuFPSlimit{60ll}, pauseFPSlimit{60ll};
-        const long long curFPSLimit = IsMainMenuActive() ? menuFPSlimit : Device.Paused() ? pauseFPSlimit : g_dwFPSlimit;
+        const long long curFPSLimit = IsMainMenuActive() ? g_dwMMenuFPSlimit : Device.Paused() ? 60ll : g_dwFPSlimit;
 
         if (curFPSLimit > 0ll)
         {
@@ -1037,15 +1024,6 @@ void CRender::End()
 
             if (frameTime < targetFrameTime)
             {
-                // считаем сколько спать
-                const auto remainingTime = targetFrameTime - frameTime;
-                const auto sleepTime = remainingTime / 1000ll;
-
-                if (sleepTime > 2ll)
-                {
-                    Sleep(static_cast<DWORD>(sleepTime - 2ll)); // поспать на 2мс меньше, чтоб не переспать
-                }
-
                 // spinwait оставшееся время
                 const auto spinWaitEnd = now + std::chrono::microseconds(targetFrameTime - frameTime);
                 while (std::chrono::high_resolution_clock::now() < spinWaitEnd)
@@ -1056,7 +1034,7 @@ void CRender::End()
         }
 
         s_LastPresentTime = std::chrono::high_resolution_clock::now();
-    }
+    };
 
     PIX_FRAME_END();
 
@@ -1064,17 +1042,30 @@ void CRender::End()
         ZoneScopedN("Present");
 
         if (psDeviceFlags.test(rsVSync))
-            {
-                // 512: DXGI_PRESENT_ALLOW_TEARING - allows for true V-Sync off with flip model
-                HW.m_pSwapChain->Present(1, 0);
-            }
+        {
+            // 512: DXGI_PRESENT_ALLOW_TEARING - allows for true V-Sync off with flip model
+            CHK_DX(HW.m_pSwapChain->Present(1, 0));
+        }
         else
-            {
-                HW.m_pSwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING);
-            }
+        {
+            CHK_DX(HW.m_pSwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING));
+        }
+
+        HW.OnPresent(); // the next WaitOnSwapChain takes a slot again
     }
 
     TracyD3D11Collect(HW.profiler_ctx);
+    gpu_zones::collect();
 
     Target->reset_target_dimensions();
+
+    // Frame limiter and the wait for the next present-queue slot right after Present, not before it: nothing that reads input runs between them and
+    // the next frame's input (lower latency, as at the frame start), and the second thread tasks (joined after process_render) keep running meanwhile
+    fps_lock();
+
+    {
+        ZoneScopedN("PresentWaitNext");
+
+        HW.WaitOnSwapChain();
+    }
 }

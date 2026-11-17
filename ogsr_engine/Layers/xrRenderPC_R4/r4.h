@@ -34,12 +34,14 @@ struct render_main /*: public i_render_phase*/
 
     void wait_static() const;
     void wait_dynamic() const;
+    void wait_lods() const; // after wait_static: the static task starts it
 
     void sync() const;
 
 private:
     std::future<void> static_waiter;
     std::future<void> dynamic_waiter;
+    std::future<void> lods_task{}; // LOD impostors of the main view (r_dsgraph_prepare_lods), started by the static task
 
     u32 static_calc_frame{};
 };
@@ -113,6 +115,7 @@ public:
 
     ID3DIndexBuffer* QuadIB;
     ID3DIndexBuffer* old_QuadIB;
+    static constexpr u32 QuadIB_quads_max = 4 * 1024; // one draw with QuadIB can't take more quads
 
     CPSLibrary PSLibrary;
 

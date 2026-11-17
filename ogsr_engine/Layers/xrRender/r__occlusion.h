@@ -21,7 +21,6 @@ private:
         u32 ttl{};
     };
 
-    static constexpr u32 iInvalidHandle = 0xFFFFFFFF;
 
     bool enabled;
     xr_vector<_Q> pool; // sorted (max ... min), insertions are usually at the end
@@ -32,6 +31,7 @@ private:
     std::recursive_mutex lock;
 
 public:
+    static constexpr u32 iInvalidHandle = 0xFFFFFFFF;
     using occq_result = u64;
     static constexpr auto OCC_NOT_AVAIL{occq_result(-1)};
     static constexpr auto OCC_CONTINUE_WAIT{OCC_NOT_AVAIL - 1};

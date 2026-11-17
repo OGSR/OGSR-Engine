@@ -387,9 +387,18 @@ constexpr xr_token FpsLockToken[] = {
     {"nofpslock", 0},
     {"fpslock60", 60},
     {"fpslock120", 120},
-    {"fpslock144", 144},
+    {"fpslock144", 144}, 
+    {"fpslock165", 165},
     {"fpslock240", 240},
     {nullptr, 0}};
+
+constexpr xr_token MMenuFpsLockToken[] = {
+    {"fpslock60", 60},
+    {"fpslock120", 120},
+    {"fpslock144", 144}, 
+    {"fpslock165", 165},
+    {"fpslock240", 240},
+    {}};
 
 class CCC_soundDevice : public CCC_Token
 {
@@ -524,6 +533,9 @@ void CCC_Register()
     // Render device states
     CMD3(CCC_Mask, "rs_always_active", &psDeviceFlags, rsAlwaysActive);
     CMD3(CCC_Token, "r_fps_lock", &g_dwFPSlimit, FpsLockToken);
+    CMD3(CCC_Token, "r_mm_fps_lock", &g_dwMMenuFPSlimit, MMenuFpsLockToken);
+
+    CMD3(CCC_Mask, "g_hom_dbg", &psDeviceFlags, rsHomDraw);
 
     CMD3(CCC_Mask, "rs_v_sync", &psDeviceFlags, rsVSync);
     CMD3(CCC_Mask, "rs_fullscreen", &psDeviceFlags, rsFullscreen);

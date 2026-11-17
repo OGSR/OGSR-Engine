@@ -14,7 +14,7 @@ v2p_bumped main(v_in I)
     float hemi = I.Nh.w;
 
     // Eye-space pos/normal
-    v2p_bumped O;
+    v2p_bumped O = (v2p_bumped)0; // tess.hs reads every field (RDrops is only written by the HUD VS)
     float3 Pe = mul(m_WV, w_pos);
     O.hpos = mul(m_WVP, w_pos);
     O.hpos_curr = O.hpos;

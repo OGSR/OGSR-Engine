@@ -6,8 +6,6 @@
 
 #include <dxgi1_4.h>
 
-#include "hwcaps.h"
-
 #include "stats_manager.h"
 
 class CHW
@@ -39,8 +37,6 @@ public:
     IDXGIAdapter1* m_pAdapter = nullptr;
     IDXGISwapChain2* m_pSwapChain = nullptr;
 
-    CHWCaps Caps;
-
     DXGI_SWAP_CHAIN_DESC m_ChainDesc;
     D3D_FEATURE_LEVEL FeatureLevel;
 
@@ -64,7 +60,10 @@ public:
     }
 
     bool ThisInstanceIsGlobal() const;
-    void WaitOnSwapChain() const;
+
+    // Waits for a free present-queue slot (frame latency waitable). Once per presented frame: further calls are no-ops until OnPresent()
+    void WaitOnSwapChain();
+    void OnPresent() { m_swapchain_waited = false; }
 
 private:
     bool b_modern{};
@@ -78,6 +77,7 @@ private:
     ID3D11DeviceContext* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 
     HANDLE m_frameLatencyWaitableObject{};
+    bool m_swapchain_waited{}; // a slot was taken and Present has not given it back yet
 };
 
 extern ECORE_API CHW HW;

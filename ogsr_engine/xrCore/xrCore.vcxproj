@@ -136,7 +136,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\3rd_party\Src\tracy\public\TracyClient.cpp">
+    <ClCompile Include="..\..\3rd_party\Src\tracy\tracy\public\TracyClient.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Layers\xrAPI\xrAPI.cpp" />
