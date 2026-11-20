@@ -312,6 +312,14 @@ void CUIPdaWnd::Show()
     inherited::Show();
     if (Is3DPDAActive())
         FinishFade();
+
+    if (Core.Features.test(xrCore::Feature::pda_map_center_on_actor))
+    {
+        if (m_pActiveSection == eptMap)
+            UIMapWnd->CenterOnActor();
+        else if (m_pActiveSection == eptQuests)
+            UIEventsWnd->CenterMapOnActor();
+    }
 }
 
 void CUIPdaWnd::Hide()
