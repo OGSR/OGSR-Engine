@@ -736,6 +736,10 @@ bool CGamePersistent::OnKeyboardPress(int dik)
         Device.Pause(FALSE, TRUE, TRUE, "AUTOPAUSE_END");
         load_screen_renderer.stop();
         GameAutopaused = false;
+
+        if (!m_intro_event.empty())
+            m_intro_event();
+
         return true;
     }
 
