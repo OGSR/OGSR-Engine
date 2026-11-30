@@ -168,10 +168,8 @@ function load_dialog:OnListItemClicked()
 		self.file_caption:SetText	("")
 		self.file_data:SetText		("")
 
-		local r = self.picture:GetTextureRect()
-		self.picture:InitTexture						("ui\\ui_noise")
-		self.picture:SetTextureRect(Frect():set(r.x1,r.y1,r.x2,r.y2))
-
+		self.picture:ResetOriginalRect()
+		self.picture:InitTexture("ui\\ui_noise")
 		return
 	end
 	local item_text				= item.fn:GetText()
@@ -184,13 +182,12 @@ function load_dialog:OnListItemClicked()
 		return
 	end
 
-	local r = self.picture:GetTextureRect()
+	self.picture:ResetOriginalRect()
 	if getFS():exist("$game_saves$", item_text .. ".dds") then
 		self.picture:InitTexture(item_text)
 	else
 		self.picture:InitTexture("ui\\ui_noise")
 	end
-	self.picture:SetTextureRect(Frect():set(r.x1,r.y1,r.x2,r.y2))
 end
 
 function load_dialog:OnListItemDbClicked()
@@ -296,17 +293,14 @@ end
 
 function load_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
 	CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+
 	local bind = dik_to_bind(dik)
 	if bind == key_bindings.kQUIT then
 		self:OnButton_back_clicked()
-	else
-
-		 DIK_RETURN = 28
-
-		if dik == DIK_RETURN and keyboard_action == ui_events.WINDOW_KEY_PRESSED then
-			self:OnButton_load_clicked()
-		end
+	elseif dik == DIK_keys.DIK_RETURN and keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+		self:OnButton_load_clicked()
 	end
+
 	return true
 end
 

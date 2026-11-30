@@ -1,6 +1,6 @@
 
 local hint_colors = {
-	["green"]  = { 255, 153, 255, 153 }, --{ 255, 0, 128, 0 },
+	["green"]  = { 255, 170, 170, 170 }, --{ 255, 0, 128, 0 },
 	["yellow"] = { 255, 237, 118, 14 }, --{ 255, 186, 149, 0 },
 	["red"]    = { 255, 238, 32, 77 }, --{ 255, 255, 0, 0 },
 }
@@ -56,14 +56,14 @@ local adv_vid_opt_params = { --имя статика, тип статика, н�
     { "steep_parallax",          "check",     0, hint_colors.yellow, "video_settings_desc_39"         },
     { "terrain_parallax",        "check",     1, hint_colors.yellow, "video_settings_desc_24"         --[[, true]]}, --на модах с ориг текстурами лучше заблокировать эту опцию но релизы двига же типа для разрабов, потому я не решил пока как быть.
 
-    { "separator",               "separator", 0, false,              "ui_mm_opt_caption_adv_video_7"  },
-    --{ "separator",               "separator", 0, false,              "ui_mm_opt_caption_adv_video_6"  },
-	--TODO: Доф надо переделать в новом виде, когда переделаю - раскомментирую
-    --{ "dof_reload",              "check",     0, hint_colors.green, "video_settings_desc_41"          },
-    --{ "dof_zoom",                "check",     0, hint_colors.green, "video_settings_desc_42"          },
-    --{ "dof_zoom_param",          "track",     0, hint_colors.green                                    },
+    { "separator",               "separator", 0, false,              "ui_mm_opt_caption_adv_video_6"  },
+    { "dof_reload",              "check",     0, hint_colors.green, "video_settings_desc_41"          },
+    { "dof_zoom",                "check",     0, hint_colors.green, "video_settings_desc_42"          },
+    { "dof_zoom_param",          "track",     0, hint_colors.green                                    },
     { "mblur",                   "check",     0, hint_colors.green , "video_settings_desc_1"          },
     { "mblur_param",             "track",     0, hint_colors.green                                    },
+
+    { "separator",               "separator", 0, false,              "ui_mm_opt_caption_adv_video_7"  },
     --Для работы настроек шлема требуется управление со скриптов, надо же как то определять на каком костюме надо маски и капли, а на каком нет.
 	--Когда надо - надо со скрипта выставить консольки r2_mask_control и соотв. r2_rain_drops_control в on, когда не надо - в off
 	--Возможно по дефолту лучше заблокировать эти опции тут, но я не решил пока как быть
@@ -103,6 +103,11 @@ function opt_video_adv:InitControls(x, y, xml, handler)
         local stl_name = "video_adv:" .. type .. "_" .. opt
         local ctl = xml[opt_types[type]](xml, stl_name, _st)
 
+        local _st_warn_red = xml:InitStatic("video_adv:warning_red", _st)
+        _st_warn_red:Show(false)
+        local _st_warn = xml:InitStatic("video_adv:warning", _st)
+        _st_warn:Show(false)
+
         if type == "separator" then
             cap:SetText(game.translate_string(hint))
         else
@@ -121,8 +126,8 @@ function opt_video_adv:InitControls(x, y, xml, handler)
             if disabled then
                 cap:Enable(false)
                 ctl:Enable(false)
-            elseif color then
-                cap:SetTextColor(unpack(color))
+            --elseif color then
+            --    cap:SetTextColor(unpack(color))
             end
 			
             if opt == "aa" then
@@ -136,6 +141,16 @@ function opt_video_adv:InitControls(x, y, xml, handler)
                 self.dlss_preset_cap = cap
 		    elseif opt == "fsr3_quality" then
                 self.upscaler_rows[opt] = _st
+            end
+        end
+
+        if color and not disabled then
+            if (color == hint_colors.red) then
+                _st_warn_red:Show(true)
+            	_st_warn_red:SetHint("ui_mm_opt_warn_red")
+            elseif (color == hint_colors.yellow) then
+                _st_warn:Show(true)
+            	_st_warn:SetHint("ui_mm_opt_warn_yellow")
             end
         end
 

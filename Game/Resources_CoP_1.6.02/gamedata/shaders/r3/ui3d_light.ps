@@ -1,0 +1,39 @@
+#include "common.h"
+#include "lmodel.h"
+
+// 3D models in UI (r4_ui_models.cpp): lights the tile's G-buffer with a fixed rig (two directional lights + ambient, view space) through the
+// scene's BRDF, then exposure, a filmic curve and sRGB. Background (nothing drawn: position cleared to 0) stays transparent
+uniform float4 ui3d_tile; // xy: tile size / scratch size (uv scale)
+uniform float4 ui3d_proj; // x: 1 orthographic, yz: tan of the half field of view (x, y), perspective only
+uniform float4 ui3d_l0_dir, ui3d_l0_color; // direction the light travels, linear colour
+uniform float4 ui3d_l1_dir, ui3d_l1_color;
+uniform float4 ui3d_ambient; // rgb: linear ambient, w: exposure
+
+float4 main(p_screen I) : SV_Target
+{
+    const float2 tc = I.tc0 * ui3d_tile.xy;
+    const float4 P = s_position.SampleLevel(smp_nofilter, tc, 0);
+    if (P.z <= 0.f)
+        return 0;
+
+    const float4 C = s_diffuse.SampleLevel(smp_nofilter, tc, 0);
+    const float3 N = normalize(gbuf_unpack_normal(P.xy));
+    const float mtl = gbuf_unpack_mtl(P.w);
+
+    float3 V;
+    if (ui3d_proj.x > 0.5f)
+        V = float3(0.f, 0.f, -1.f);
+    else
+    {
+        const float2 ndc = float2(I.tc0.x * 2.f - 1.f, 1.f - I.tc0.y * 2.f);
+        V = normalize(-float3(ndc * ui3d_proj.yz * P.z, P.z));
+    }
+
+    float3 light = compute_lighting(N, V, -ui3d_l0_dir.xyz, C, mtl).rgb * ui3d_l0_color.rgb;
+    light += compute_lighting(N, V, -ui3d_l1_dir.xyz, C, mtl).rgb * ui3d_l1_color.rgb;
+    light += SRGBToLinear(C.rgb) * ui3d_ambient.rgb;
+
+    float3 c = light * ui3d_ambient.w;
+    c = 1.f - exp(-c); // filmic shoulder: no clipped highlights
+    return float4(LinearTosRGB(saturate(c)), 1.f);
+}

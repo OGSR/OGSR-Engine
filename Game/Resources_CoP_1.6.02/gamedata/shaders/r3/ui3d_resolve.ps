@@ -1,0 +1,82 @@
+#include "common.h"
+
+// 3D models in UI (r4_ui_models.cpp): box filter of the supersampled tile into its rect of the atlas page, premultiplied alpha.
+// Alpha is the coverage of the opaque G-buffer only: the forward pass (particles, glass) blends its own alpha into the lit target, which for
+// additive particles on the empty background is the sprite's texture alpha and would darken the UI behind it. Without it the forward colour
+// over an empty background adds to the UI (premultiplied with alpha 0), over the model it is part of the opaque colour
+uniform float4 ui3d_resolve; // xy: tile origin in the page (pixels), z: supersampling factor, w: outline mask radius in tile pixels (0: none)
+uniform float4 ui3d_resolve_size; // xy: the tile's size in the scratch targets (supersampled pixels)
+
+struct resolve_out
+{
+    float4 color : SV_Target0;
+    float mask : SV_Target1; // distance to the silhouette / radius (tile pixels), 0 inside, 1 at the radius or farther
+};
+
+// covered (for the outline mask): the opaque G-buffer has a position at this supersampled pixel, or the forward pass left visible colour there
+// on the empty background (a model of glass / translucent materials only: no opaque pixel, so no silhouette and no outline). The tile's alpha
+// stays the opaque coverage (see above)
+bool covered(int2 p)
+{
+    // only inside the tile: past it the scratch targets keep the colour of tiles rendered before (lines of outline along the right and
+    // bottom edges of cells)
+    if (any(p < 0) || p.x >= (int)ui3d_resolve_size.x || p.y >= (int)ui3d_resolve_size.y)
+        return false;
+    return s_position.Load(int3(p, 0)).z > 0.f || dot(s_base.Load(int3(p, 0)).rgb, 1.f / 3.f) > 0.03f;
+}
+
+resolve_out main(p_screen I)
+{
+    const int ss = (int)ui3d_resolve.z;
+    const int2 base = int2(I.hpos.xy - ui3d_resolve.xy) * ss;
+
+    float3 rgb = 0;
+    float coverage = 0;
+    float mask_cover = 0; // covered() samples: opaque or visible forward colour
+    [loop] for (int y = 0; y < ss; ++y)
+    {
+        [loop] for (int x = 0; x < ss; ++x)
+        {
+            const int3 tc = int3(base + int2(x, y), 0);
+            rgb += s_base.Load(tc).rgb;
+            coverage += s_position.Load(tc).z > 0.f ? 1.f : 0.f;
+            mask_cover += covered(tc.xy) ? 1.f : 0.f;
+        }
+    }
+    const float n = ss * ss;
+
+    resolve_out O;
+    O.color = float4(rgb / n, coverage / n);
+
+    // outline mask: inside (partly covered) the uncovered part; outside the distance to the nearest covered tile pixel (its centre sample),
+    // searched over a disc of the radius. Only for models with an outline (w > 0): about 200 taps a pixel, once for a cached tile
+    O.mask = 1.f;
+    const float radius = ui3d_resolve.w;
+    [branch] if (radius > 0.f)
+    {
+        // fully inside a translucent part (covered, no opaque sample): no outline there (1, "far"): hud_ui3d draws the outline behind the
+        // model by its alpha, which is 0 on translucent pixels, so "inside" (0) tinted the whole translucent body with the outline colour
+        if (mask_cover >= n && coverage <= 0.f)
+            O.mask = 1.f;
+        else if (mask_cover > 0.f)
+            O.mask = (1.f - mask_cover / n) / radius;
+        else
+        {
+            const int r = (int)radius;
+            const int2 c = base + ss / 2;
+            float best = radius;
+            [loop] for (int dy = -r; dy <= r; ++dy)
+            {
+                [loop] for (int dx = -r; dx <= r; ++dx)
+                {
+                    const float d = length(float2(dx, dy));
+                    if (d < best && covered(c + int2(dx, dy) * ss))
+                        best = d;
+                }
+            }
+            // nothing within the radius: "far" (1), not just under it (a wide glow tinted the whole tile)
+            O.mask = best < radius ? saturate((best - 0.5f) / radius) : 1.f;
+        }
+    }
+    return O;
+}

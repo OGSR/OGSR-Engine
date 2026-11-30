@@ -191,17 +191,14 @@ end
 
 function save_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
 	CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+
 	local bind = dik_to_bind(dik)
 	if bind == key_bindings.kQUIT then
 		self:OnButton_cancel_clicked()
-	else
+	elseif dik == DIK_keys.DIK_RETURN and keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+		self:OnButton_ok_clicked()
+	end
 
-	   DIK_RETURN			= 28
-
-		if dik == DIK_RETURN and keyboard_action == ui_events.WINDOW_KEY_PRESSED then
-			self:OnButton_ok_clicked()
-		end
-   end
 	return true
 end
 
