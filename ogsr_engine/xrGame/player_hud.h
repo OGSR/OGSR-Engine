@@ -86,6 +86,9 @@ struct hud_item_measures
     };
     Fvector m_hands_offset[m_hands_offset_size][m_hands_offset_type_size]{};
 
+    Fvector m_custom_addon_offset[2]; // scope attach pos,rot
+    float m_custom_addon_scale; // scope attach scale
+
     u16 m_fire_bone;
     Fvector m_fire_point_offset;
     u16 m_fire_bone2;
@@ -97,6 +100,7 @@ struct hud_item_measures
     Fvector m_hands_attach[2]{}; // pos,rot
 
     void load(const shared_str& sect_name, IKinematics* K);
+    void load_aim_offsets(const shared_str& sect_name);
 
     //bool useCopFirePoint{true};
 };

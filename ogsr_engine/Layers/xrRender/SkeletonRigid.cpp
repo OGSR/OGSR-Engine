@@ -188,6 +188,11 @@ void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* 
         }
 
         bi.mRenderTransform.mul_43(bi.mTransform, bd->m2b_transform);
+        if (render_hidden.is(SelfID))
+        {
+            bi.mRenderTransform.scale(0.f, 0.f, 0.f);
+            bi.mRenderTransform.c = bi.mTransform.c;
+        }
     }
 }
 

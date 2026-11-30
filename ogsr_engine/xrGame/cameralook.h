@@ -6,14 +6,22 @@ class CCameraLook : public CCameraBase
 {
     typedef CCameraBase inherited;
 
+protected:
     Fvector2 lim_zoom;
     float dist, prev_d;
+
+    // dist follows the wanted one smoothly, the wheel and the zoom keys change the wanted one
+    float m_zoom_target{};
+    float m_zoom_step{};
+    float m_zoom_speed{};
+    void UpdateZoom();
 
 public:
     CCameraLook(CObject* p, u32 flags = 0);
     virtual ~CCameraLook();
     virtual void Load(LPCSTR section);
     virtual void Move(int cmd, float val = 0, float factor = 1.0f);
+    void ZoomWheel(int direction);
 
     virtual void OnActivate(CCameraBase* old_cam);
     virtual void Update(Fvector& point, Fvector& noise_dangle);

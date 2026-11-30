@@ -43,9 +43,10 @@ static_assert(std::size(ef_boosters_section_names) == eBoostMaxCount);
 struct SBooster
 {
     float fBoostTime;
+    float fBoostTimeMax;
     float fBoostValue;
     EBoostParams m_type;
-    SBooster() : fBoostTime(-1.0f) {};
+    SBooster() : fBoostTime(-1.0f), fBoostTimeMax(-1.0f) {};
     void Load(const shared_str& sect, EBoostParams type);
 };
 
@@ -103,8 +104,9 @@ public:
     IC float GetPower() const { return m_fPower; }
     IC float GetRadiation() const { return m_fRadiation; }
     IC float GetPsyHealth() const { return m_fPsyHealth; }
-    IC float GetSatiety() const { return 1.0f; }
-    IC float GetThirst() const { return 1.0f; }
+    virtual float GetAlcohol() { return 0.f; }
+    virtual float GetSatiety() const { return 0.f; }
+    virtual float GetThirst() const { return 0.f; }
 
     IC float GetEntityMorale() const { return m_fEntityMorale; }
 
@@ -112,13 +114,13 @@ public:
 
     virtual bool IsLimping() const;
 
-    virtual void ChangeSatiety(const float value){};
-    virtual void ChangeThirst(const float value){};
+    virtual void ChangeSatiety(float value){};
+    virtual void ChangeThirst(float value){};
     void ChangeHealth(const float value);
     void ChangePower(const float value);
     void ChangeRadiation(const float value);
     void ChangePsyHealth(const float value);
-    virtual void ChangeAlcohol(const float value) {};
+    virtual void ChangeAlcohol(float value){};
 
     IC void MaxPower() { m_fPower = m_fPowerMax; };
     IC void SetMaxPower(const float val)

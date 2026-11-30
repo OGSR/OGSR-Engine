@@ -14,57 +14,58 @@ class CCustomDetector : public CHudItemObject
     typedef CHudItemObject inherited;
 
 protected:
-    CUIArtefactDetectorBase* m_ui;
-    bool m_bFastAnimMode;
-    bool m_bNeedActivation;
+    CUIArtefactDetectorBase* m_ui{};
+    bool m_bFastAnimMode{};
+    bool m_bNeedActivation{};
 
 public:
     CCustomDetector();
     virtual ~CCustomDetector();
 
-    virtual BOOL net_Spawn(CSE_Abstract* DC);
-    virtual void Load(LPCSTR section);
+    virtual BOOL net_Spawn(CSE_Abstract* DC) override;
+    virtual void Load(LPCSTR section) override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    virtual void OnH_A_Chield() override;
+    virtual void OnH_B_Independent(bool just_before_destroy) override;
 
-    virtual void shedule_Update(u32 dt);
-    virtual void UpdateCL();
+    virtual void shedule_Update(u32 dt) override;
+    virtual void UpdateCL() override;
 
-    bool IsWorking();
+    bool IsWorking() const;
 
-    virtual void OnMoveToSlot(const SInvItemPlace& prev);
-    virtual void OnMoveToRuck(const SInvItemPlace& prev);
+    virtual void OnMoveToSlot(const SInvItemPlace& prev) override;
+    virtual void OnMoveToRuck(const SInvItemPlace& prev) override;
 
-    virtual void OnActiveItem();
-    virtual void OnHiddenItem();
-    virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual void OnAnimationEnd(u32 state);
-    virtual void UpdateXForm();
+    virtual void OnActiveItem() override;
+    virtual void OnHiddenItem() override;
+    virtual void OnStateSwitch(u32 S, u32 oldState) override;
+    virtual void OnAnimationEnd(u32 state) override;
+    virtual void UpdateXForm() override;
 
     void ToggleDetector(bool bFastMode);
     void HideDetector(bool bFastMode);
     void ShowDetector(bool bFastMode);
+    virtual void ForceHide();
     float m_fAfDetectRadius;
-    virtual bool CheckCompatibility(CHudItem* itm);
+    virtual bool CheckCompatibility(CHudItem* itm) override;
 
-    virtual u32 ef_detector_type() const { return 1; };
+    virtual u32 ef_detector_type() const override { return 1; }
 
 protected:
-    size_t GetWeaponTypeForCollision() const override { return Detector; }
-    Fvector GetPositionForCollision() override;
-    Fvector GetDirectionForCollision() override;
-
     bool CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate);
     void TurnDetectorInternal(bool b);
-    void UpdateNightVisionMode(bool b_off);
+    //void UpdateNightVisionMode(bool b_off);
     void UpdateVisibility();
     virtual void UpfateWork();
-    virtual void UpdateAf() {};
-    virtual void CreateUI() {};
+    virtual void UpdateAf() {}
+    virtual void CreateUI() {}
 
     bool m_bWorking;
     float m_fAfVisRadius;
 
     CAfList m_artefacts;
+
+    virtual size_t GetWeaponTypeForCollision() const override { return Detector; }
+    virtual Fvector GetPositionForCollision() override;
+    virtual Fvector GetDirectionForCollision() override;
 };

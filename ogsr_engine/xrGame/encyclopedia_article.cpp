@@ -49,6 +49,8 @@ void CEncyclopediaArticle::Load(shared_str id)
     inherited_shared::load_shared(m_ArticleId, nullptr);
 }
 
+bool SArticleData::HasImage() { return ltx.size() || (image.GetShader() && image.GetShader()->inited()); }
+
 void CEncyclopediaArticle::load_shared(LPCSTR)
 {
     const ITEM_DATA& item_data = *id_to_index::GetById(m_ArticleId);
@@ -69,16 +71,14 @@ void CEncyclopediaArticle::load_shared(LPCSTR)
     // секция ltx, откуда читать данные
     LPCSTR ltx = pXML->Read(pNode, "ltx", 0, nullptr);
 
+    // the item icon's rect (its size: without inv_grid_x / inv_grid_y the item has no 2D icon, only the size)
+    Frect ltx_rect{};
     if (ltx)
     {
-        data()->image.SetShader(InventoryUtilities::GetEquipmentIconsShader());
-        Frect tex_rect;
-        tex_rect.x1 = float(pSettings->r_u32(ltx, "inv_grid_x") * INV_GRID_WIDTH);
-        tex_rect.y1 = float(pSettings->r_u32(ltx, "inv_grid_y") * INV_GRID_HEIGHT);
-        tex_rect.x2 = float(pSettings->r_u32(ltx, "inv_grid_width") * INV_GRID_WIDTH);
-        tex_rect.y2 = float(pSettings->r_u32(ltx, "inv_grid_height") * INV_GRID_HEIGHT);
-        tex_rect.rb.add(tex_rect.lt);
-        data()->image.GetUIStaticItem().SetTextureRect(tex_rect);
+        const CIconParams params(ltx);
+        params.set_shader(&(data()->image));
+        ltx_rect = params.texture_rect();
+        data()->ltx = ltx;
     }
     else
     {
@@ -90,9 +90,9 @@ void CEncyclopediaArticle::load_shared(LPCSTR)
         }
     }
 
-    if (data()->image.GetShader() && data()->image.GetShader()->inited())
+    if (data()->HasImage())
     {
-        Frect r = data()->image.GetUIStaticItem().GetTextureRect();
+        Frect r = ltx ? ltx_rect : data()->image.GetUIStaticItem().GetTextureRect();
         data()->image.SetAutoDelete(false);
 
         const int minSize = 65;

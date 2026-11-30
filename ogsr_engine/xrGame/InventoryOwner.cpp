@@ -25,6 +25,7 @@
 #include "purchase_list.h"
 #include "alife_object_registry.h"
 #include "CustomOutfit.h"
+#include "ActorHelmet.h"
 #include "Bolt.h"
 
 CInventoryOwner::CInventoryOwner()
@@ -346,18 +347,13 @@ void CInventoryOwner::spawn_supplies()
     if (use_bolts())
         Level().spawn_item(bolt_section, game_object->Position(), game_object->ai_location().level_vertex_id(), game_object->ID());
 
-    if (!ai().get_alife())
-    {
-        CSE_Abstract* abstract = Level().spawn_item(pda_section, game_object->Position(), game_object->ai_location().level_vertex_id(), game_object->ID(), true);
-        CSE_ALifeItemPDA* pda = smart_cast<CSE_ALifeItemPDA*>(abstract);
-        R_ASSERT(pda);
-        pda->m_original_owner = (u16)game_object->ID();
+    // эта штука в игре реально никогда не вызывается из за ai().get_alife()
+    // реально спаун отрабатывает через CSE_ALifeObject spawn_supplies
 
-        NET_Packet P;
-        abstract->Spawn_Write(P, TRUE);
-        Level().Send(P, net_flags(TRUE));
-        F_entity_Destroy(abstract);
-    }
+    if (ai().get_alife())
+        return;
+
+    FATAL(__FUNCTION__ " call!");
 }
 
 extern const xr_token* GetLanguagesToken();
@@ -443,6 +439,22 @@ void CInventoryOwner::SetRank(CHARACTER_RANK_VALUE rank)
 
 void CInventoryOwner::ChangeRank(CHARACTER_RANK_VALUE delta) { SetRank(Rank() + delta); }
 
+// Игровое имя на клиентском и серверном объекте (имя персонажа, введённое перед новой игрой)
+void CInventoryOwner::SetName(LPCSTR name)
+{
+    m_game_name = name ? name : "";
+    m_game_name_translated.clear();
+
+    CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
+    VERIFY(EA);
+    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), true);
+    if (!e_entity)
+        return;
+    CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
+    if (trader)
+        trader->m_character_name = m_game_name;
+}
+
 void CInventoryOwner::SetReputation(CHARACTER_REPUTATION_VALUE reputation)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
@@ -495,6 +507,7 @@ void CInventoryOwner::OnItemSlot(CInventoryItem* inventory_item, const SInvItemP
 }
 
 CCustomOutfit* CInventoryOwner::GetOutfit() const { return smart_cast<CCustomOutfit*>(inventory().ItemFromSlot(OUTFIT_SLOT)); }
+CHelmet* CInventoryOwner::GetHelmet() const { return smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)); }
 
 void CInventoryOwner::on_weapon_shot_start(CWeapon* weapon) {}
 

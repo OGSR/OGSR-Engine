@@ -60,7 +60,7 @@ struct TipString
 class ENGINE_API CConsole :
 	public pureRender,
 	public pureFrame,
-	public pureScreenResolutionChanged
+	public CUIResetNotifier
 {
 public:
 
@@ -111,7 +111,7 @@ public:
 
 	virtual void OnRender();
 	virtual void OnFrame();
-	virtual void OnScreenResolutionChanged() override;
+	virtual void OnUIReset() override;
 
 	string64 ConfigFile;
 	bool bVisible;

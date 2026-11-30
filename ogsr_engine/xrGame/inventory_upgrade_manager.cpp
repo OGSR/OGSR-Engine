@@ -337,6 +337,8 @@ bool Manager::upgrade_install(CInventoryItem& item, shared_str const& upgrade_id
         {
             upgrade->run_effects(loading);
             item.add_upgrade(upgrade_id, loading);
+            if (!loading)
+                item.post_install_upgrade();
 
             if (g_upgrades_log == 1)
             {

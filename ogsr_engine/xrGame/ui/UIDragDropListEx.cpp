@@ -97,6 +97,10 @@ void CUIDragDropListEx::CreateDragItem(CUICellItem* itm)
     {
         GetParent()->SetCapture(m_drag_item, true);
     }
+
+    Fvector2 p;
+    itm->GetAbsolutePos(p);
+    itm->OnMouseAction(p.x, p.y, EUIMessages::DRAG_DROP_ITEM_DRAG);
 }
 
 void CUIDragDropListEx::DestroyDragItem()
@@ -144,6 +148,13 @@ void CUIDragDropListEx::OnItemDrop(CUIWindow* w, void* pData)
     OnItemSelected(w, pData);
     CUICellItem* itm = smart_cast<CUICellItem*>(w);
     VERIFY(itm->OwnerList() == itm->OwnerList());
+
+    if (itm)
+    {
+        Fvector2 p;
+        itm->GetAbsolutePos(p);
+        itm->OnMouseAction(p.x, p.y, EUIMessages::DRAG_DROP_ITEM_DROP);
+    }
 
     if (m_f_item_drop && m_f_item_drop(itm))
     {
@@ -838,10 +849,10 @@ void CUICellContainer::Draw()
     drawLT.set(lt_abs_pos.x + tgt_cells.lt.x * (cell_sz.x + m_cellSpacing.x), lt_abs_pos.y + tgt_cells.lt.y * (cell_sz.y + m_cellSpacing.y));
     UI().ClientToScreenScaled(drawLT, drawLT.x, drawLT.y);
 
-    const Fvector2 pts[6] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+    constexpr Fvector2 pts[6] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
     constexpr auto ty = 1.0f;
     constexpr auto tx = 0.25f;
-    const Fvector2 uvs[6] = {{0.0f, 0.0f}, {tx, 0.0f}, {tx, ty}, {0.0f, 0.0f}, {tx, ty}, {0.0f, ty}};
+    constexpr Fvector2 uvs[6] = {{0.0f, 0.0f}, {tx, 0.0f}, {tx, ty}, {0.0f, 0.0f}, {tx, ty}, {0.0f, ty}};
 
     // calculate cell size in screen pixels
     Fvector2 f_len, sp_len;
@@ -868,7 +879,7 @@ void CUICellContainer::Draw()
             CUICell& ui_cell = GetCellAt(cpos);
 
             u8 select_mode = 0;
-            if (!ui_cell.Empty())
+            if (!ui_cell.Empty() && (!ui_cell.m_item->Is3DIcon() || cell_settings_db::get().SelectGridFor3DIcons))
             {
                 if (ui_cell.m_item->m_cur_mark)
                 {

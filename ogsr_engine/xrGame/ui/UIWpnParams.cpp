@@ -9,6 +9,9 @@
 #include "UIInventoryUtilities.h"
 #include "Weapon.h"
 #include "WeaponKnife.h"
+#include "UIIconParams.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 struct SLuaWpnParams
 {
@@ -195,35 +198,40 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
     xr_sprintf(str, sizeof(str), "%s", pSettings->r_string(ammo_types[0].c_str(), "inv_name_short"));
     m_textAmmoUsedType.SetTextST(str);
 
-    m_stAmmoType1.SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    Frect tex_rect;
-    tex_rect.x1 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_x") * INV_GRID_WIDTH);
-    tex_rect.y1 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_y") * INV_GRID_HEIGHT);
-    tex_rect.x2 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_width") * INV_GRID_WIDTH);
-    tex_rect.y2 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_height") * INV_GRID_HEIGHT);
-    tex_rect.rb.add(tex_rect.lt);
-    m_stAmmoType1.SetTextureRect(tex_rect);
-    m_stAmmoType1.TextureOn();
-    m_stAmmoType1.SetStretchTexture(true);
-    m_stAmmoType1.SetWndSize(Fvector2().set((tex_rect.x2 - tex_rect.x1) * UI().get_current_kx(), tex_rect.y2 - tex_rect.y1));
+    SetAmmoIcon(m_stAmmoType1, ammo_types[0]);
+    SetAmmoIcon(m_stAmmoType2, ammo_types.size() > 1 ? ammo_types[1] : shared_str{});
+}
 
-    m_stAmmoType2.SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    if (ammo_types.size() == 1)
+void CUIWpnParams::SetAmmoIcon(CUIStatic& st, const shared_str& section)
+{
+    // the icon is the section's cell in icon mode (its 3D model or 2D icon) at the inventory size of a 40 px grid; a section that is not an
+    // item: its 2D icon; no section: an empty 1 px static, as the old layout
+    auto* cell = smart_cast<CUICellItem*>(st.FindChild(item_icon_cell_name));
+    if (cell && cell->object_section() == section)
+        return;
+    st.DetachAll();
+    st.TextureOff();
+
+    Fvector2 grid{1.f / UI().inv_grid_kx(), 1.f / UI().inv_grid_kx()};
+    CIconParams icon;
+    if (section.size())
     {
-        tex_rect.set(0, 0, 1, 1);
+        icon.Load(section);
+        grid.set(icon.grid_width, icon.grid_height);
+    }
+    st.SetWndSize(Fvector2().set(grid.x * UI().inv_grid_40_kx() * UI().get_current_kx(), grid.y * UI().inv_grid_40_kx()));
+
+    if (!section.size())
+        return;
+    if (is_cell_item_section(section.c_str()))
+    {
+        cell = create_cell_item(section);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(&st);
     }
     else
-    {
-        tex_rect.x1 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_x") * INV_GRID_WIDTH);
-        tex_rect.y1 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_y") * INV_GRID_HEIGHT);
-        tex_rect.x2 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_width") * INV_GRID_WIDTH);
-        tex_rect.y2 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_height") * INV_GRID_HEIGHT);
-        tex_rect.rb.add(tex_rect.lt);
-    }
-    m_stAmmoType2.SetTextureRect(tex_rect);
-    m_stAmmoType2.TextureOn();
-    m_stAmmoType2.SetStretchTexture(true);
-    m_stAmmoType2.SetWndSize(Fvector2().set((tex_rect.x2 - tex_rect.x1) * UI().get_current_kx(), tex_rect.y2 - tex_rect.y1));
+        icon.set_shader(&st);
 }
 
 bool CUIWpnParams::Check(const shared_str& wpn_section)
@@ -240,6 +248,77 @@ bool CUIWpnParams::Check(const shared_str& wpn_section)
         return true;
     }
     return false;
+}
+
+// -------------------------------------------------------------------------------------------------
+
+CUIWpnAddons::CUIWpnAddons()
+{
+    AttachChild(&m_Prop_line);
+    AttachChild(&m_caption);
+    AttachChild(&m_grid);
+}
+
+CUIWpnAddons::~CUIWpnAddons() {}
+
+void CUIWpnAddons::InitFromXml(CUIXml& xml_doc)
+{
+    if (!xml_doc.NavigateToNode("wpn_addons", 0))
+        return;
+    CUIXmlInit::InitWindow(xml_doc, "wpn_addons", 0, this);
+    CUIXmlInit::InitStatic(xml_doc, "wpn_addons:prop_line", 0, &m_Prop_line);
+    CUIXmlInit::InitTextWnd(xml_doc, "wpn_addons:caption", 0, &m_caption);
+    CUIXmlInit::InitWindow(xml_doc, "wpn_addons:grid", 0, &m_grid);
+    m_cell_size.set(xml_doc.ReadAttribFlt("wpn_addons:grid", 0, "cell_width", 52.f), xml_doc.ReadAttribFlt("wpn_addons:grid", 0, "cell_height", 26.f));
+    m_enabled = true;
+}
+
+bool CUIWpnAddons::SetInfo(CInventoryItem& cur_wpn)
+{
+    CWeapon* weapon = cur_wpn.cast_weapon();
+    if (!m_enabled || !weapon)
+        return false;
+
+    // the same addons as CWeaponMagazined::CanAttach; several scopes_sect entries can name one scope item
+    xr_vector<shared_str> sections;
+    const auto add = [&sections](const shared_str& section) {
+        if (is_cell_item_section(section.c_str()) && std::find(sections.begin(), sections.end(), section) == sections.end())
+            sections.push_back(section);
+    };
+    if (weapon->ScopeAttachable())
+        for (const shared_str& scope : weapon->m_scopes)
+            add(pSettings->r_string(scope, "scope_name"));
+    if (weapon->SilencerAttachable())
+        add(weapon->GetSilencerName());
+    if (weapon->GrenadeLauncherAttachable())
+        add(weapon->GetGrenadeLauncherName());
+
+    if (sections.empty())
+        return false;
+    if (sections == m_sections)
+        return true;
+    m_sections = std::move(sections);
+
+    m_grid.DetachAll();
+    const int columns = std::max(iFloor(m_grid.GetWidth() / m_cell_size.x), 1);
+    for (size_t i = 0; i < m_sections.size(); ++i)
+    {
+        auto* holder = xr_new<CUIWindow>();
+        holder->SetAutoDelete(true);
+        holder->SetWndPos(Fvector2().set(static_cast<float>(i % columns) * m_cell_size.x, static_cast<float>(i / columns) * m_cell_size.y));
+        holder->SetWndSize(m_cell_size);
+        m_grid.AttachChild(holder);
+
+        CUICellItem* cell = create_cell_item(m_sections[i]);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(holder);
+    }
+
+    const float grid_height = static_cast<float>((m_sections.size() + columns - 1) / columns) * m_cell_size.y;
+    m_grid.SetHeight(grid_height);
+    SetHeight(m_grid.GetWndPos().y + grid_height);
+    return true;
 }
 
 // -------------------------------------------------------------------------------------------------

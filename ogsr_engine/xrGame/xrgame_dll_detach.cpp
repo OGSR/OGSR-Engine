@@ -47,7 +47,6 @@ void init_game_globals()
     CInfoPortion::InitInternal();
     CEncyclopediaArticle::InitInternal();
     CPhraseDialog::InitInternal();
-    InventoryUtilities::CreateShaders();
     CCharacterInfo::InitInternal();
     CSpecificCharacter::InitInternal();
     CHARACTER_COMMUNITY::InitInternal();
@@ -55,9 +54,6 @@ void init_game_globals()
     CHARACTER_REPUTATION::InitInternal();
     MONSTER_COMMUNITY::InitInternal();
 }
-
-extern CUIXml* g_uiSpotXml;
-extern CUIXml* pWpnScopeXml;
 
 extern void destroy_lua_wpn_params();
 
@@ -101,8 +97,6 @@ void clean_game_globals()
     CEntityAlive::UnloadFireParticles();
     // очищение памяти таблицы строк
     CStringTable::Destroy();
-    // Очищение таблицы цветов
-    CUIXmlInit::DeleteColorDefs();
     // Очищение таблицы идентификаторов рангов и отношений сталкеров
     InventoryUtilities::ClearCharacterInfoStrings();
 
@@ -114,9 +108,6 @@ void clean_game_globals()
     dump_list_lines();
     dump_list_sublines();
     clean_wnd_rects();
-    xr_delete(g_uiSpotXml);
     dump_list_xmls();
     DestroyUIGeom();
-    xr_delete(pWpnScopeXml);
-    CUITextureMaster::FreeTexInfo();
 }

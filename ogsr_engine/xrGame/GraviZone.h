@@ -39,6 +39,8 @@ public:
     virtual bool BlowoutState();
     virtual bool IdleState();
 
+    void exit_Zone(SZoneObjectInfo& io) override;
+
     virtual float BlowoutRadiusPercent(CPhysicsShellHolder* /*GO*/) { return m_fBlowoutRadiusPercent; }
 
 protected:

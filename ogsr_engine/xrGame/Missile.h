@@ -48,6 +48,8 @@ public:
 
     virtual void State(u32 state, u32 old_state);
     virtual void OnStateSwitch(u32 S, u32 oldState);
+    virtual void PlayAnimIdle();
+
     virtual bool GetBriefInfo(II_BriefInfo& info);
 
 protected:
@@ -83,7 +85,6 @@ protected:
     bool m_constpower;
     float m_fThrowForce;
 
-protected:
     // относительная точка и направление вылета гранаты
     Fvector m_vThrowPoint;
     Fvector m_vThrowDir;
@@ -93,6 +94,15 @@ protected:
 
 public:
     Fvector const& throw_point_offset() const { return m_vThrowPoint; }
+
+    bool m_bQuickThrow{}, m_bQuickThrowProsess{};
+    Fvector m_vQuickThrowPoint{};
+    shared_str m_sQuickThrowPointBoneName{};
+    bool m_bThrowPointUpdated{};
+    shared_str m_sThrowPointBoneName{};
+    virtual bool g_ThrowPointParams(Fvector& FirePos, Fvector& FireDir);
+
+public:
     virtual void activate_physic_shell();
     virtual void setup_physic_shell();
     virtual void create_physic_shell();

@@ -10,16 +10,16 @@
 #include "../Include/xrRender/Kinematics.h"
 #include "../xrPhysics/MathUtils.h"
 #include "game_object_space.h"
+
+static xr_vector<Fmatrix> bones_bind_forms;
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::DoorHit(float P, s16 element, ALife::EHitType hit_type)
 {
-    if (hit_type == ALife::eHitTypeStrike && P > 20.f)
-    {
-        xr_map<u16, SDoor>::iterator i = m_doors.begin(), e = m_doors.end();
-        for (; e != i; ++i)
-            i->second.Open();
-    }
-    xr_map<u16, SDoor>::iterator i = m_doors.find(element);
+    // a strike above 20 (every crash: collision damage) no longer opens all the doors: the doors are the player's (use key), a crash threw
+    // them all open (Advanced X-Ray 20d4e3b dropped DoorHit for it); the hit door still takes the damage and can break
+    if (element < 0) // no bone (-1 would become BI_NONE in the u16 map)
+        return false;
+    xr_map<u16, SDoor>::iterator i = m_doors.find(u16(element));
     if (i != m_doors.end())
     {
         i->second.Hit(P);
@@ -38,6 +38,15 @@ void CCar::SDoor::Init()
     // zerro limited !!!");
     R_ASSERT2(joint->IsHingeJoint(), "Wrong door joint!!! Only simple joint valid for a door and only one axis can be active, check other axes are zerro limited !!!");
     joint->SetBackRef(&joint);
+    if (!no_deactivate)
+    {
+        CPhysicsShell* shell = pcar->PPhysicsShell();
+        for (u16 i = 0, n = shell->get_JointsNumber(); i < n && !no_deactivate; ++i)
+        {
+            CPhysicsJoint* other = shell->get_JointByStoreOrder(i);
+            no_deactivate = other && other != joint && other->PFirst_element() == joint->PSecond_element();
+        }
+    }
     Fvector door_position, door_axis;
     // dJointGetHingeAnchor (joint->GetDJoint(),(float*) &door_position);
     joint->GetAnchorDynamic(door_position);
@@ -175,7 +184,7 @@ void CCar::SDoor::Init()
     Fvector shoulder;
 
     shoulder.sub(door_transform.c, joint->PSecond_element()->mass_Center());
-    torque = shoulder.magnitude() * joint->PSecond_element()->getMass() * pcar->m_doors_torque_factor * 10.f;
+    torque = shoulder.magnitude() * joint->PSecond_element()->getMass() * pcar->m_doors_torque_factor * 100.f;
     state = opened;
     //	Close();
 }
@@ -188,15 +197,29 @@ void CCar::SDoor::Open()
         return;
     }
 
+    const eState was = state;
     switch (state)
     {
-    case closed: ClosedToOpening(); PlaceInUpdate();
+    case closed:
+        ClosedToOpening();
+        PlaceInUpdate();
+        // at the door at once: the position update runs only while the car is processed (not for a parked, sleeping car)
+        if (snd_open._handle())
+        {
+            Fvector pos;
+            SoundPosition(pos);
+            snd_open.play_at_pos(pcar, pos);
+        }
+        [[fallthrough]];
     case closing: state = opening; ApplyOpenTorque();
     case opened:
     case opening: break;
     case broken: break;
     default: NODEFAULT;
     }
+
+    if (was == closed || was == closing)
+        pcar->DoorsFollow(bone_id, true);
 }
 
 void CCar::SDoor::Close()
@@ -207,14 +230,19 @@ void CCar::SDoor::Close()
         return;
     }
 
+    const eState was = state;
     switch (state)
     {
     case opened: PlaceInUpdate();
     case opening: state = closing; ApplyCloseTorque();
     case closed:
     case closing: break;
+    case broken: break; // the trunk door breaks and is still closed by bind_car (CloseTrunkDoor): NODEFAULT was UB in release
     default: NODEFAULT;
     }
+
+    if (was == opened || was == opening)
+        pcar->DoorsFollow(bone_id, false);
 }
 
 void CCar::SDoor::PlaceInUpdate()
@@ -229,16 +257,20 @@ void CCar::SDoor::PlaceInUpdate()
 void CCar::SDoor::RemoveFromUpdate() { update = false; }
 void CCar::SDoor::Update()
 {
+    const float angle = GetAngle();
     switch (state)
     {
     case closing: {
-        if (pos_open * closed_angle > pos_open * GetAngle())
+        if ((!pos_open_invert && pos_open * closed_angle > pos_open * angle) || (pos_open_invert && pos_open * opened_angle < pos_open * angle))
+        {
             ClosingToClosed();
+            snd_close_queued = true; // the physics step: played by UpdateSounds on the main thread
+        }
 
         break;
     }
     case opening: {
-        if (pos_open * opened_angle < pos_open * GetAngle())
+        if ((!pos_open_invert && pos_open * opened_angle < pos_open * angle) || (pos_open_invert && pos_open * closed_angle > pos_open * angle))
         {
             NeutralTorque(torque);
             open_time = Device.dwTimeGlobal;
@@ -252,8 +284,51 @@ void CCar::SDoor::Update()
             ApplyTorque(torque / 5.f, a_vel);
             RemoveFromUpdate();
         }
+        break;
     }
+    default: break;
     }
+}
+
+void CCar::SDoor::DoorwayPosition(Fvector& pos) const
+{
+    smart_cast<IKinematics*>(pcar->Visual())->LL_GetBindTransform(bones_bind_forms);
+    pcar->XFORM().transform_tiny(pos, bones_bind_forms[bone_id].c);
+}
+
+// the door bone in the world (its model transform: the physics element's form is not in the car's frame)
+void CCar::SDoor::SoundPosition(Fvector& pos) const
+{
+    pos.set(smart_cast<IKinematics*>(pcar->Visual())->LL_GetTransform(bone_id).c);
+    pcar->XFORM().transform_tiny(pos);
+}
+
+void CCar::SDoor::UpdateSounds()
+{
+    if (snd_close_queued)
+    {
+        snd_close_queued = false;
+        if (snd_close._handle())
+        {
+            Fvector pos;
+            SoundPosition(pos);
+            snd_close.play_at_pos(pcar, pos);
+        }
+    }
+
+    Fvector pos;
+    if (snd_open._feedback() || snd_close._feedback())
+        SoundPosition(pos);
+    if (snd_open._feedback())
+        snd_open.set_position(pos);
+    if (snd_close._feedback())
+        snd_close.set_position(pos);
+}
+
+void CCar::SDoor::Destroy()
+{
+    snd_open.destroy();
+    snd_close.destroy();
 }
 
 void CCar::SDoor::Use()
@@ -286,33 +361,33 @@ void CCar::SDoor::ApplyTorque(float atorque, float aa_vel)
     // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,atorque);
     joint->SetForce(atorque, 0);
     // dJointSetHingeParam(joint->GetDJoint(),dParamVel,aa_vel*pos_open);
-    joint->SetVelocity(aa_vel * pos_open, 0);
+    joint->SetVelocity(aa_vel * pos_open * (pos_open_invert ? -1.f : 1.f), 0);
 }
 void CCar::SDoor::ApplyOpenTorque()
 {
-    if (!joint->bActive)
+    if (!joint || !joint->bActive) // null after the joint is deleted (breakable joint, split; SetBackRef)
         return;
     joint->PSecond_element()->Enable();
     // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,torque);
     joint->SetForce(torque, 0);
     // dJointSetHingeParam(joint->GetDJoint(),dParamVel,a_vel*pos_open);
-    joint->SetVelocity(a_vel * pos_open, 0);
+    joint->SetVelocity(a_vel * pos_open * (pos_open_invert ? -1.f : 1.f), 0);
 }
 
 void CCar::SDoor::ApplyCloseTorque()
 {
-    if (!joint->bActive)
+    if (!joint || !joint->bActive)
         return;
     joint->PSecond_element()->Enable();
     // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,torque);
     joint->SetForce(torque, 0);
     // dJointSetHingeParam(joint->GetDJoint(),dParamVel,-a_vel*pos_open);
-    joint->SetVelocity(-a_vel * pos_open, 0);
+    joint->SetVelocity(-a_vel * pos_open * (pos_open_invert ? -1.f : 1.f), 0);
 }
 
 void CCar::SDoor::NeutralTorque(float atorque)
 {
-    if (!joint->bActive)
+    if (!joint || !joint->bActive)
         return;
     // joint->PSecond_element()->Enable();
     // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,atorque);
@@ -337,7 +412,18 @@ void CCar::SDoor::ClosedToOpening()
     // door_form.mulB(pcar->XFORM());
     joint->PSecond_element()->mXFORM.set(door_form);
     pcar->m_pPhysicsShell->GetGlobalTransformDynamic(&root_form);
-    joint->PSecond_element()->Activate(root_form, false);
+    // the door starts with the body's motion (its velocity at the door's position and its spin), not at rest: on a moving car (a crash
+    // opens every door, DoorHit) the hinge had to yank a resting door to the car's speed in one step
+    Fmatrix global_door;
+    global_door.mul_43(root_form, door_form);
+    Fvector lin_vel{}, ang_vel{};
+    CPhysicsElement* body = joint->PFirst_element();
+    if (body && body->isActive())
+    {
+        body->GetPointVel(lin_vel, global_door.c);
+        body->get_AngularVel(ang_vel);
+    }
+    joint->PSecond_element()->Activate(global_door, lin_vel, ang_vel, false);
     pcar->m_pPhysicsShell->Enable();
     joint->Activate();
     pKinematics->CalculateBones();
@@ -348,17 +434,23 @@ void CCar::SDoor::ClosingToClosed()
     state = closed;
     if (!joint)
         return;
+    if (no_deactivate)
+    {
+        NeutralTorque(torque); // held shut by the hinge motor
+        RemoveFromUpdate();
+        return;
+    }
     smart_cast<IKinematics*>(pcar->Visual())->CalculateBones();
 
     //	Fmatrix door_form;
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
     //	CBoneData& bone_data= pKinematics->LL_GetData(u16(bone_id));
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
-    bone_instance.set_callback(bctPhysics, 0, joint->PFirst_element(), FALSE);
-    // bone_instance.set_callback( bone_instance.callback_type(),bone_instance.callback(),bone_instance.callback_param(),FALSE);
-    // bone_instance.Callback_overwrite=FALSE;
     joint->PSecond_element()->Deactivate();
     joint->Deactivate();
+    // the bone belongs to the body while the door is closed (no callback, the element as the marker CPHShell::applyImpulseTrace reads).
+    // After the deactivation: CPHElement::Deactivate resets the bone's callback, it wiped the marker and hits on a closed door pushed nothing
+    bone_instance.set_callback(bctPhysics, 0, joint->PFirst_element(), FALSE);
 
     RemoveFromUpdate();
 
@@ -374,7 +466,6 @@ float CCar::SDoor::GetAngle()
     return joint->GetAxisAngle(0);
 }
 
-static xr_vector<Fmatrix> bones_bind_forms;
 bool CCar::SDoor::IsFront(const Fvector& pos, const Fvector& dir)
 {
     IKinematics* K = PKinematics(pcar->Visual());
@@ -400,6 +491,8 @@ bool CCar::SDoor::IsFront(const Fvector& pos, const Fvector& dir)
 }
 bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
 {
+    if (joint && (!joint->bActive || state == closed)) // a closed door (inactive joint, or held shut: no_deactivate) has no open area
+        return false;
     if (!joint)
     {
         if (!IsFront(pos, dir))
@@ -469,7 +562,8 @@ bool CCar::SDoor::CanExit(const Fvector& pos, const Fvector& dir)
 
 void CCar::SDoor::GetExitPosition(Fvector& pos)
 {
-    if (!joint)
+    // from the door bone's bind box without a joint or with an inactive one (a closed door: the joint getters below are not valid for it)
+    if (!joint || !joint->bActive)
     {
         IKinematics* K = PKinematics(pcar->Visual());
         // CBoneInstance bi=K->LL_GetBoneInstance(bone_id);
@@ -551,6 +645,9 @@ bool CCar::SDoor::TestPass(const Fvector& pos, const Fvector& dir)
         // dif.normalize_safe();
         return (dif.dotproduct(dir) > 0.f);
     }
+    // the joint getters below are not valid for an inactive joint; a closed door can't be passed (CanExit returns false for it)
+    if (!joint->bActive || state == closed)
+        return false;
     float lo_ext, hi_ext;
     Fvector door_axis, door_pos, door_dir, closed_door_dir;
 
@@ -615,12 +712,41 @@ void CCar::SDoor::SaveNetState(NET_Packet& P)
     ds.write(P);
 }
 
+void CCar::SDoor::SaveNetState(CSE_ALifeCar::SDoorState& ds)
+{
+    ds.health = Health();
+    ds.open_state = u8(state);
+}
+
 void CCar::SDoor::RestoreNetState(const CSE_ALifeCar::SDoorState& a_state)
 {
-    eState lstate = eState(a_state.open_state);
+    // a bad value would reach NODEFAULT in Open/Close
+    eState lstate = a_state.open_state <= broken ? eState(a_state.open_state) : closed;
     if (lstate == closed)
         ClosingToClosed();
     state = lstate;
+    // an open door (its joint active with the restored bones) goes back into the update: a door restored as opening / closing stayed in
+    // that state for good, one restored as opened never got its hold torque
+    switch (state)
+    {
+    case opening:
+        PlaceInUpdate();
+        ApplyOpenTorque();
+        break;
+    case closing:
+        PlaceInUpdate();
+        ApplyCloseTorque();
+        break;
+    case opened:
+        if (joint && joint->bActive)
+        {
+            NeutralTorque(torque);
+            open_time = Device.dwTimeGlobal;
+            PlaceInUpdate();
+        }
+        break;
+    default: break;
+    }
     SetHealth(a_state.health);
     RestoreEffect();
 }
@@ -633,8 +759,12 @@ void CCar::SDoor::Break()
     {
     case closed: ClosedToOpening(); break;
     case opened:
-    case closing: RemoveFromUpdate();
-    case opening: ApplyTorque(torque / 10.f, 0.f);
+    case closing:
+    case opening: // a door broken while opening stayed in m_doors_update for good (Update does nothing for broken)
+        RemoveFromUpdate();
+        ApplyTorque(torque / 10.f, 0.f);
+        break;
+    default: break;
     }
     if (joint)
     {

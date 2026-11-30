@@ -733,17 +733,19 @@ void CEntityAlive::OnChangeVisual()
 {
     inherited::OnChangeVisual();
 
+    std::scoped_lock lock{m_hit_bone_surface_areas_lock};
     m_hit_bone_surface_areas_actual = false;
+    m_hit_bone_surface_areas_kinematics = nullptr;
 }
 
-void CEntityAlive::fill_hit_bone_surface_areas() const
+// must be called under the unique lock of m_hit_bone_surface_areas_lock
+void CEntityAlive::fill_hit_bone_surface_areas(IKinematics* kinematics) const
 {
-    VERIFY(!m_hit_bone_surface_areas_actual);
-    m_hit_bone_surface_areas_actual = true;
-
-    IKinematics* const kinematics = smart_cast<IKinematics*>(Visual());
     VERIFY(kinematics);
     VERIFY(kinematics->LL_BoneCount());
+
+    m_hit_bone_surface_areas_actual = true;
+    m_hit_bone_surface_areas_kinematics = kinematics;
 
     m_hit_bone_surface_areas.clear();
 
@@ -781,9 +783,7 @@ void CEntityAlive::fill_hit_bone_surface_areas() const
     std::sort(m_hit_bone_surface_areas.begin(), m_hit_bone_surface_areas.end(), sort_surface_area_predicate());
 }
 
-
-#pragma todo("SIMP: см комментарии ниже")
-BOOL g_ai_use_old_vision = 1; //0;
+BOOL g_ai_use_old_vision = 0;
 
 Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
 {
@@ -797,49 +797,65 @@ Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
     if (!kinematics->LL_BoneCount())
         return inherited::get_new_local_point_on_mesh(bone_id);
 
-    if (!m_hit_bone_surface_areas_actual)
-        fill_hit_bone_surface_areas();
+    const u16 bone_count = kinematics->LL_BoneCount();
+
+    std::shared_lock lock{m_hit_bone_surface_areas_lock};
+
+    // The cache is lazy and shared by all the vision tasks looking at this object: build it under the unique lock,
+    // and rebuild it if it was made for another visual (its bone ids would be out of range or point at other bones)
+    if (!m_hit_bone_surface_areas_actual || m_hit_bone_surface_areas_kinematics != kinematics)
+    {
+        lock.unlock();
+        {
+            std::scoped_lock write_lock{m_hit_bone_surface_areas_lock};
+            if (!m_hit_bone_surface_areas_actual || m_hit_bone_surface_areas_kinematics != kinematics)
+                fill_hit_bone_surface_areas(kinematics);
+        }
+        lock.lock();
+
+        // the visual could change again while the lock was released
+        if (!m_hit_bone_surface_areas_actual || m_hit_bone_surface_areas_kinematics != kinematics)
+            return inherited::get_new_local_point_on_mesh(bone_id);
+    }
 
     if (m_hit_bone_surface_areas.empty())
         return inherited::get_new_local_point_on_mesh(bone_id);
 
-    float hit_bones_surface_area = 0.f;
-    hit_bone_surface_areas_type::const_iterator i = m_hit_bone_surface_areas.begin();
-    hit_bone_surface_areas_type::const_iterator const e = m_hit_bone_surface_areas.end();
-    for (; i != e; ++i)
-    {
-#pragma todo("SIMP: тут чето вылетает по невалидным костям на загрузке сейвов (и не только), мб под многопоточный feel vision не хватает локов каких то или хз. Надо разбираться. Если в консоли сделать ai_use_old_vision 1 то этот код не юзается и вылетов нет")
-        if (!kinematics->LL_GetBoneVisible((*i).first))
-            continue;
-#ifdef DEBUG
-        SBoneShape const& shape = kinematics->LL_GetData((*i).first).shape;
-        VERIFY(shape.type != SBoneShape::stNone);
-        VERIFY(!shape.flags.is(SBoneShape::sfNoPickable));
-#endif
-        hit_bones_surface_area += (*i).second;
-    }
+    const auto is_candidate = [&](const std::pair<u16, float>& area) { return area.first < bone_count && kinematics->LL_GetBoneVisible(area.first); };
 
-    VERIFY2(hit_bones_surface_area > 0.f, make_string("m_hit_bone_surface_areas[%d]", m_hit_bone_surface_areas.size()));
+    float hit_bones_surface_area = 0.f;
+    for (const auto& area : m_hit_bone_surface_areas)
+        if (is_candidate(area))
+            hit_bones_surface_area += area.second;
+
+    // all the pickable bones are hidden
+    if (hit_bones_surface_area <= 0.f)
+        return inherited::get_new_local_point_on_mesh(bone_id);
+
     float const selected_area = Random.randF(hit_bones_surface_area);
 
-    i = m_hit_bone_surface_areas.begin();
-    for (float accumulator = 0.f; i != e; ++i)
+    // Bone visibility can change between the two passes (it is not ours to lock), so the pass may run off the end:
+    // then the last visible bone is taken instead of dereferencing end()
+    u16 selected_bone = BI_NONE;
+    float accumulator = 0.f;
+    for (const auto& area : m_hit_bone_surface_areas)
     {
-        if (!kinematics->LL_GetBoneVisible((*i).first))
+        if (!is_candidate(area))
             continue;
-#ifdef DEBUG
-        SBoneShape const& shape = kinematics->LL_GetData((*i).first).shape;
-        VERIFY(shape.type != SBoneShape::stNone);
-        VERIFY(!shape.flags.is(SBoneShape::sfNoPickable));
-#endif
-        accumulator += (*i).second;
+
+        selected_bone = area.first;
+        accumulator += area.second;
         if (accumulator >= selected_area)
             break;
     }
 
-    VERIFY2(i != e, make_string("m_hit_bone_surface_areas[%d]", m_hit_bone_surface_areas.size()));
-    SBoneShape const& shape = kinematics->LL_GetData((*i).first).shape;
-    bone_id = (*i).first;
+    lock.unlock();
+
+    if (selected_bone == BI_NONE)
+        return inherited::get_new_local_point_on_mesh(bone_id);
+
+    SBoneShape const& shape = kinematics->LL_GetData(selected_bone).shape;
+    bone_id = selected_bone;
     Fvector result = Fvector().set(flt_max, flt_max, flt_max);
     switch (shape.type)
     {
@@ -911,10 +927,15 @@ Fvector CEntityAlive::get_last_local_point_on_mesh(Fvector const& last_point, u1
         return inherited::get_last_local_point_on_mesh(last_point, bone_id);
 
     IKinematics* const kinematics = smart_cast<IKinematics*>(Visual());
-    VERIFY(kinematics);
 
-    Fmatrix transform;
-    kinematics->Bone_GetAnimPos(transform, bone_id, u8(-1), false);
+    // bone_id is kept in Feel::Vision between calls and may belong to the previous visual
+    if (!kinematics || bone_id >= kinematics->LL_BoneCount())
+        return inherited::get_last_local_point_on_mesh(last_point, u16(-1));
+
+    // Not Bone_GetAnimPos(): it re-evaluates the animation blends, and this runs in a vision task (TTAPI) while the
+    // main thread plays/frees those blends (crash in LL_BuldBoneMatrixDequatize, blend == nullptr).
+    // The bone matrix from the last CalculateBones() is enough here; Bone_GetAnimPos() took its position from it anyway.
+    const Fmatrix transform = kinematics->LL_GetTransform(bone_id);
 
     Fvector result;
     transform.transform_tiny(result, last_point);

@@ -9,6 +9,8 @@ CUIEditBoxEx::CUIEditBoxEx()
     AttachChild(m_pFrameWindow);
 
     TextItemControl()->SetTextComplexMode(true);
+    TextItemControl()->SetUseNewLineMode(false);
+    TextItemControl()->SetVTextAlignment(valTop);
 }
 
 CUIEditBoxEx::~CUIEditBoxEx() { xr_delete(m_pFrameWindow); }

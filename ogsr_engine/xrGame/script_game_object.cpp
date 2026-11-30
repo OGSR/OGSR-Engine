@@ -33,6 +33,8 @@
 #include "detail_path_manager.h"
 #include "level_graph.h"
 #include "Actor.h"
+#include "actor_defs.h"
+#include "xr_level_controller.h"
 #include "actorcondition.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
@@ -91,6 +93,89 @@ BIND_FUNCTION10(&object(), CScriptGameObject::GetScriptControlName, CScriptEntit
 BIND_FUNCTION10(&object(), CScriptGameObject::GetEnemyStrength, CScriptEntity, get_enemy_strength, int, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetActionCount, CScriptEntity, GetActionCount, u32, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::can_script_capture, CScriptEntity, can_script_capture, bool, 0);
+
+u32 CScriptGameObject::get_body_state() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->MovingState() : 0;
+}
+bool CScriptGameObject::is_actor_normal() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_normal() : false;
+}
+bool CScriptGameObject::is_actor_crouch() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_crouch() : false;
+}
+void CScriptGameObject::press_action(u32 action)
+{
+    if (CActor* actor = smart_cast<CActor*>(&object()))
+        actor->IR_OnKeyboardPress(int(action));
+}
+void CScriptGameObject::hold_action(u32 action)
+{
+    if (CActor* actor = smart_cast<CActor*>(&object()))
+        actor->IR_OnKeyboardHold(int(action));
+}
+void CScriptGameObject::release_action(u32 action)
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    if (!actor)
+        return;
+
+    actor->IR_OnKeyboardRelease(int(action));
+
+    // the key release does not touch crouch: with g_crouch_toggle the crouch stays on, so a script release stands the actor up as in Anomaly
+    if (action == kCROUCH)
+        actor->set_state_wishful(actor->get_state_wishful() & ~mcCrouch);
+}
+bool CScriptGameObject::is_actor_creep() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_creep() : false;
+}
+bool CScriptGameObject::is_actor_climb() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_climb() : false;
+}
+bool CScriptGameObject::is_actor_walking() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_walking() : false;
+}
+bool CScriptGameObject::is_actor_running() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_running() : false;
+}
+bool CScriptGameObject::is_actor_sprinting() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_sprinting() : false;
+}
+bool CScriptGameObject::is_actor_crouching() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_crouching() : false;
+}
+bool CScriptGameObject::is_actor_creeping() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_creeping() : false;
+}
+bool CScriptGameObject::is_actor_climbing() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_climbing() : false;
+}
+bool CScriptGameObject::is_actor_moving() const
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? actor->is_actor_moving() : false;
+}
 
 BIND_FUNCTION10(&object(), CScriptGameObject::GetAlcohol, CActor, conditions().GetAlcohol, float, 0.0f);
 BIND_FUNCTION01(&object(), CScriptGameObject::ChangeAlcohol, CActor, conditions().ChangeAlcohol, float, float);

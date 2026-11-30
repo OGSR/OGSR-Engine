@@ -17,6 +17,7 @@
 #include "game_base_space.h"
 #include "Artefact.h"
 #include "WeaponKnife.h"
+#include "WeaponBinoculars.h"
 #include "../xr_3da/CustomHUD.h"
 
 constexpr float VEL_MAX = 10.f;
@@ -68,14 +69,23 @@ void CActor::g_fireParams(CHudItem* pHudItem, Fvector& fire_pos, Fvector& fire_d
 
     if (auto pMissile = smart_cast<CMissile*>(pHudItem); pMissile && !for_cursor)
     {
-        Fvector offset;
-        XFORM().transform_dir(offset, pMissile->throw_point_offset());
-        fire_pos.add(offset);
+        if (active_cam() == eacFirstEye)
+        {
+            Fvector offset;
+            XFORM().transform_dir(offset, pMissile->throw_point_offset());
+            fire_pos.add(offset);
+        }
+        else
+        {
+            fire_dir = this->Direction();
+            pHudItem->object().Center(fire_pos);
+        }
     }
-    else if (auto weapon = smart_cast<CWeapon*>(pHudItem); weapon && !smart_cast<CWeaponKnife*>(pHudItem) && !smart_cast<CMissile*>(pHudItem))
+    else if (auto weapon = smart_cast<CWeapon*>(pHudItem); weapon && !smart_cast<CWeaponKnife*>(pHudItem) && !smart_cast<CMissile*>(pHudItem) && !smart_cast<CWeaponBinoculars*>(pHudItem))
     {
         // SIMP: Пусть пули летят из ствола даже в прицеливании, чарли сказал что в ЧН так надо, думаю тут тоже
-        if (psHUD_Flags.test(HUD_CROSSHAIR_HARD) && weapon->need_renderable() /*!(weapon->IsZoomed() && !weapon->IsRotatingToZoom())*/)
+        if (psHUD_Flags.test(HUD_CROSSHAIR_HARD) && weapon->need_renderable() &&
+            !(weapon->IsGrenadeMode() && weapon->IsZoomed()) /*!(weapon->IsZoomed() && !weapon->IsRotatingToZoom())*/)
         {
             fire_dir = weapon->get_LastFD();
             fire_pos = weapon->get_LastShootPoint();

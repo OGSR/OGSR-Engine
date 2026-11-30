@@ -274,6 +274,9 @@ public:
     virtual void GetAnchorDynamic(Fvector& anchor) = 0;
     virtual bool IsWheelJoint() = 0;
     virtual bool IsHingeJoint() = 0;
+    // hinge2 (wheel) joint: the distance between its anchor on the first body and on the second one, i.e. how far the wheel has left
+    // its bind position along the suspension; 0 for the other joint types
+    virtual float GetWheelSuspensionTravel() = 0;
     virtual void SetForce(const float force, const int axis_num = -1) = 0;
     virtual void SetVelocity(const float velocity = 0.f, const int axis_num = -1) = 0;
     //	DECLARE_SCRIPT_REGISTER_FUNCTION

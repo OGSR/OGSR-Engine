@@ -14,6 +14,8 @@
 #include "../Actor.h"
 #include "../alife_registry_wrappers.h"
 #include "UIHelper.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include "dinput.h"
 
 CUITalkDialogWnd::CUITalkDialogWnd() : m_pNameTextFont(nullptr)
@@ -197,6 +199,15 @@ void CUITalkDialogWnd::AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor)
     Actor()->game_news_registry->registry().objects().emplace_back(std::move(news_data));
 }
 
+void CUITalkDialogWnd::AddItemAnswer(LPCSTR caption, LPCSTR text, LPCSTR item_section, LPCSTR templ_name)
+{
+    // not in the PDA talk log: its rows show textures only
+    CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
+    itm->InitItem(text, caption, item_section);
+    UIAnswersList->AddWindow(itm, true);
+    UIAnswersList->ScrollToEnd();
+}
+
 void CUITalkDialogWnd::AddIconedAnswer(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
 {
     CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
@@ -368,4 +379,24 @@ void CUIAnswerItemIconed::Init(LPCSTR text, LPCSTR name, LPCSTR texture_name)
     m_icon->InitTexture(texture_name);
     m_icon->TextureOn();
     m_icon->SetStretchTexture(true);
+}
+
+void CUIAnswerItemIconed::InitItem(LPCSTR text, LPCSTR name, LPCSTR item_section)
+{
+    xr_string res;
+    res += name;
+    res += "\\n %c[250,255,232,208]";
+    res += text;
+
+    inherited::Init(res.c_str(), "");
+    m_icon->TextureOff();
+    if (!is_cell_item_section(item_section))
+    {
+        Msg("! [%s] [%s] is not an item section", __FUNCTION__, item_section ? item_section : "");
+        return;
+    }
+    CUICellItem* cell = create_cell_item(shared_str{item_section});
+    cell->SetAutoDelete(true);
+    cell->SetWindowName(item_icon_cell_name);
+    cell->InitIcon(m_icon);
 }

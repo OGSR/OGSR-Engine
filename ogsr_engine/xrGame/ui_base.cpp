@@ -2,11 +2,11 @@
 #include "ui_base.h"
 #include "GamePersistent.h"
 #include "UICursor.h"
+#include "ui/UIXmlInit.h"
+#include "ui/UITextureMaster.h"
 
 CUICursor& GetUICursor() { return UI().GetUICursor(); };
 ui_core& UI() { return *GamePersistent().m_pUI_core; };
-
-extern ENGINE_API Fvector2 g_current_font_scale;
 
 void S2DVert::rotate_pt(const Fvector2& pivot, const float cosA, const float sinA, const float kx)
 {
@@ -17,6 +17,7 @@ void S2DVert::rotate_pt(const Fvector2& pivot, const float cosA, const float sin
     pt.x *= kx;
     pt.add(pivot);
 }
+
 void C2DFrustum::CreateFromRect(const Frect& rect)
 {
     m_rect.set(float(rect.x1), float(rect.y1), float(rect.x2), float(rect.y2));
@@ -106,16 +107,16 @@ sPoly2D* C2DFrustum::ClipPoly(sPoly2D& S, sPoly2D& D) const
 
         // here we end up with complete polygon in 'dest' which is inside plane #i
         if (dest->size() < 3)
-            return 0;
+            return nullptr;
     }
     return dest;
 }
 
 void ui_core::OnDeviceReset()
 {
-    m_scale_.set(float(Device.dwWidth) / UI_BASE_WIDTH, float(Device.dwHeight) / UI_BASE_HEIGHT);
+    m_scale_.set(static_cast<float>(Device.dwWidth) / UI_BASE_WIDTH, static_cast<float>(Device.dwHeight) / UI_BASE_HEIGHT);
 
-    m_2DFrustum.CreateFromRect(Frect().set(0.0f, 0.0f, float(Device.dwWidth), float(Device.dwHeight)));
+    m_2DFrustum.CreateFromRect(Frect().set(0.0f, 0.0f, static_cast<float>(Device.dwWidth), static_cast<float>(Device.dwHeight)));
 }
 
 void ui_core::ClientToScreenScaled(Fvector2& dest, float left, float top) const
@@ -147,7 +148,7 @@ void ui_core::ClientToScreenScaledHeight(float& src_and_dest) const
 void ui_core::AlignPixel(float& src_and_dest) const
 {
     if (m_currentPointType != IUIRender::pttLIT)
-        src_and_dest = (float)iFloor(src_and_dest);
+        src_and_dest = static_cast<float>(iFloor(src_and_dest));
 }
 
 void ui_core::PushScissor(const Frect& r_tgt, bool overlapped)
@@ -215,16 +216,44 @@ ui_core::ui_core()
     m_bPostprocess = false;
 
     OnDeviceReset();
+    OnUIReset();
 
-    m_current_scale = &m_scale_;
-    g_current_font_scale.set(1.0f, 1.0f);
     m_currentPointType = IUIRender::pttTL;
+    m_current_scale = &m_scale_;
+}
+
+
+void ui_core::OnUIReset()
+{
+    CUIXmlInit::DeleteColorDefs();
+    CUITextureMaster::FreeTexInfo();
+
+    ReadTextureInfo();
+    CUIXmlInit::InitColorDefs();
 }
 
 ui_core::~ui_core()
 {
     xr_delete(m_pFontManager);
     xr_delete(m_pUICursor);
+    CUIXmlInit::DeleteColorDefs();
+    CUITextureMaster::FreeTexInfo();
+}
+
+void ui_core::ReadTextureInfo()
+{
+    FS_FileSet fset;
+    FS.file_list(fset, "$game_config$", FS_ListFiles, "ui\\textures_descr\\*.xml");
+    FS_FileSetIt fit = fset.begin();
+    FS_FileSetIt fit_e = fset.end();
+
+    for (; fit != fit_e; ++fit)
+    {
+        string_path fn1, fn2, fn3;
+        _splitpath((*fit).name.c_str(), fn1, fn2, fn3, 0);
+        xr_strcat(fn3, ".xml");
+        CUITextureMaster::ParseShTexInfo(fn3);
+    }
 }
 
 void ui_core::pp_start()
@@ -238,15 +267,12 @@ void ui_core::pp_start()
 
     m_current_scale = &m_pp_scale_;
 
-    g_current_font_scale.set(float(::Render->getTarget()->get_width(cmd_list_imm)) / float(Device.dwWidth),
-                             float(::Render->getTarget()->get_height(cmd_list_imm)) / float(Device.dwHeight));
 }
 
 void ui_core::pp_stop()
 {
     m_bPostprocess = false;
     m_current_scale = &m_scale_;
-    g_current_font_scale.set(1.0f, 1.0f);
 }
 
 void ui_core::RenderFont() { Font().Render(); }
@@ -255,11 +281,17 @@ bool ui_core::is_widescreen() { return (Device.dwWidth) / float(Device.dwHeight)
 
 float ui_core::get_current_kx()
 {
-    float h = float(Device.dwHeight);
-    float w = float(Device.dwWidth);
+    const float h = static_cast<float>(Device.dwHeight);
+    const float w = static_cast<float>(Device.dwWidth);
 
-    float res = (h / w) / (UI_BASE_HEIGHT / UI_BASE_WIDTH);
+    const float res = h / w / (UI_BASE_HEIGHT / UI_BASE_WIDTH);
     return res;
+}
+
+float ui_core::inv_grid_kx()
+{
+    static const float size = READ_IF_EXISTS(pSettings, r_u8, "features", "icon_equipments_cell_size", 50.0f);
+    return size;
 }
 
 shared_str ui_core::get_xml_name(LPCSTR fn)

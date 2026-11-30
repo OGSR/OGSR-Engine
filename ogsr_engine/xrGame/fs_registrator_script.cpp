@@ -21,9 +21,14 @@ class FS_file_list
 
 public:
     FS_file_list(xr_vector<LPSTR>* p) : m_p(p) {}
-    u32 Size() { return m_p->size(); }
-    LPCSTR GetAt(u32 idx) { return m_p->at(idx); }
-    void Free() { FS.file_list_close(m_p); };
+    // file_list_open returns nullptr for a missing folder
+    u32 Size() { return m_p ? m_p->size() : 0; }
+    LPCSTR GetAt(u32 idx) { return m_p ? m_p->at(idx) : nullptr; }
+    void Free()
+    {
+        if (m_p)
+            FS.file_list_close(m_p);
+    };
 };
 
 struct FS_item

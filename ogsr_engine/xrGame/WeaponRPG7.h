@@ -31,7 +31,6 @@ public:
     virtual void net_Import(NET_Packet& P); // import from server
 protected:
     virtual bool AllowBore();
-    virtual void PlayAnimReload();
     size_t GetWeaponTypeForCollision() const override { return RPG; }
 
     shared_str m_sRocketSection;

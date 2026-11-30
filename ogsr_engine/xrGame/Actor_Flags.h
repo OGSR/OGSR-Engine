@@ -32,6 +32,7 @@ enum
     AF_WEAPON_BOBBING = 1 << 27,
     AF_ACTOR_SHADOW = 1 << 28,
     AF_THROW_DEBUG = 1 << 29,
+    AF_CAR_DRIVER_HANDS = 1 << 30, // the body with the hands on the wheel in first person in a car with a driver seat
 };
 
 extern Flags32 psActorFlags;

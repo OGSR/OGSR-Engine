@@ -1048,6 +1048,7 @@ CSE_ALifeCar::CSE_ALifeCar(LPCSTR caSection) : CSE_ALifeDynamicObjectVisual(caSe
     m_flags.set(flUseSwitches, FALSE);
     m_flags.set(flSwitchOffline, FALSE);
     health = 1.0f;
+    fuel = -1.f;
 }
 
 CSE_ALifeCar::~CSE_ALifeCar() {}
@@ -1064,6 +1065,21 @@ void CSE_ALifeCar::STATE_Read(NET_Packet& tNetPacket, u16 size)
         health = tNetPacket.r_float();
     if (health > 1.0f)
         health /= 100.0f;
+
+    part_states.clear();
+    if (m_wVersion > 128)
+    {
+        u8 parts_number = tNetPacket.r_u8();
+        for (u8 i = 0; i < parts_number; ++i)
+        {
+            SPartState ps;
+            ps.read(tNetPacket);
+            part_states.push_back(ps);
+        }
+    }
+    fuel = -1.f;
+    if (m_wVersion > 129)
+        fuel = tNetPacket.r_float();
 }
 
 void CSE_ALifeCar::STATE_Write(NET_Packet& tNetPacket)
@@ -1071,6 +1087,11 @@ void CSE_ALifeCar::STATE_Write(NET_Packet& tNetPacket)
     inherited1::STATE_Write(tNetPacket);
     inherited2::STATE_Write(tNetPacket);
     tNetPacket.w_float(health);
+
+    tNetPacket.w_u8(u8(part_states.size()));
+    for (auto& ps : part_states)
+        ps.write(tNetPacket);
+    tNetPacket.w_float(fuel);
 }
 
 void CSE_ALifeCar::UPDATE_Read(NET_Packet& tNetPacket)
@@ -1092,7 +1113,7 @@ bool CSE_ALifeCar::can_save() const { return CSE_PHSkeleton::need_save(); }
 void CSE_ALifeCar::load(NET_Packet& tNetPacket)
 {
     inherited1::load(tNetPacket);
-    inherited2::load(tNetPacket);
+    inherited2::load(tNetPacket); // CSE_PHSkeleton::load
 }
 
 void CSE_ALifeCar::data_load(NET_Packet& tNetPacket)
@@ -1159,6 +1180,17 @@ void CSE_ALifeCar::SDoorState::write(NET_Packet& P)
 
 void CSE_ALifeCar::SWheelState::read(NET_Packet& P) { health = P.r_float(); }
 void CSE_ALifeCar::SWheelState::write(NET_Packet& P) { P.w_float(health); }
+
+void CSE_ALifeCar::SPartState::read(NET_Packet& P)
+{
+    installed = P.r_u8();
+    condition = P.r_float();
+}
+void CSE_ALifeCar::SPartState::write(NET_Packet& P)
+{
+    P.w_u8(installed);
+    P.w_float(condition);
+}
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeObjectBreakable

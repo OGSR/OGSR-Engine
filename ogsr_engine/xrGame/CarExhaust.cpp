@@ -20,6 +20,12 @@ void CCar::SExhaust::Init()
     VERIFY(!physics_world()->Processing());
     pelement = (bone_map.find(bone_id))->second.element;
     IKinematics* K = smart_cast<IKinematics*>(pcar->Visual());
+    // a bone without a physics element (no collision shape) gave a null element that Update dereferenced every frame: no particles
+    if (!pelement)
+    {
+        Msg("! car [%s]: exhaust bone [%s] has no physics element (no shape in the visual [%s]), skipped", pcar->cName().c_str(), K->LL_BoneName(bone_id), pcar->cNameVisual().c_str());
+        return;
+    }
     CBoneData& bone_data = K->LL_GetData(u16(bone_id));
     transform.set(bone_data.bind_transform);
     /// transform.mulA(pcar->XFORM());
@@ -36,6 +42,8 @@ void CCar::SExhaust::Init()
 void CCar::SExhaust::Update()
 {
     VERIFY(!physics_world()->Processing());
+    if (!p_pgobject)
+        return;
     Fmatrix global_transform;
     pelement->InterpolateGlobalTransform(&global_transform);
     global_transform.mulB_43(transform);
@@ -57,6 +65,8 @@ void CCar::SExhaust::Clear() { CParticlesObject::Destroy(p_pgobject); }
 void CCar::SExhaust::Play()
 {
     VERIFY(!physics_world()->Processing());
+    if (!p_pgobject)
+        return;
     p_pgobject->Play(false);
     Update();
 }
@@ -64,5 +74,6 @@ void CCar::SExhaust::Play()
 void CCar::SExhaust::Stop()
 {
     VERIFY(!physics_world()->Processing());
-    p_pgobject->Stop();
+    if (p_pgobject)
+        p_pgobject->Stop();
 }

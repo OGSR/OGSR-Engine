@@ -17,6 +17,8 @@ protected:
         om_vert = 1,
         om_back = 2,
         om_down = 3,
+        om_fromcenter = 4,
+        om_vfromcenter = 5,
         om_count
     } m_orient_mode;
 
@@ -33,6 +35,7 @@ protected:
 
 public:
     bool m_bUseColor;
+    bool m_bUseMiddleColor;
     Fcolor m_minColor;
     Fcolor m_middleColor;
     Fcolor m_maxColor;
@@ -61,6 +64,9 @@ public:
 
     void ShowBackground(bool status) { m_bBackgroundPresent = status; }
     bool IsShownBackground() { return m_bBackgroundPresent; }
+
+    void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f);
+    void ResetColorAnimation();
 
     virtual void Draw();
     virtual void Update();

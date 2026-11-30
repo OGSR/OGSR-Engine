@@ -1,6 +1,7 @@
 #pragma once
 
 #include <queue>
+#include <unordered_set>
 
 #include "xalloc.h"
 
@@ -48,6 +49,9 @@ using xr_multimap = std::multimap<K, V, P, allocator>;
 
 template <typename K, typename V, class _Hasher = std::hash<K>, class _Keyeq = std::equal_to<K>, class _Alloc = xr_allocator<std::pair<const K, V>>>
 using xr_unordered_map = std::unordered_map<K, V, _Hasher, _Keyeq, _Alloc>;
+
+template <typename K, class _Hasher = std::hash<K>, class _Keyeq = std::equal_to<K>, class _Alloc = xr_allocator<K>>
+using xr_unordered_set = std::unordered_set<K, _Hasher, _Keyeq, _Alloc>;
 
 #define mk_pair std::make_pair // TODO: Везде заменить, а это убрать.
 

@@ -27,5 +27,20 @@ public:
     CEffectorBobbing();
     virtual ~CEffectorBobbing();
     virtual BOOL ProcessCam(SCamEffectorInfo& info);
+    virtual bool AbsolutePositioning() override { return true; }
     void SetState(u32 st, bool limping, bool ZoomMode);
+};
+
+class CFPCamEffector : public CEffectorCam
+{
+public:
+    Fvector m_Position;
+    Fvector m_HPB;
+    Fmatrix m_Camera;
+    bool hudEnabled = false;
+    unsigned int m_customSmoothing = 0;
+
+    virtual void ema(Fvector& current, Fvector& target, unsigned int steps);
+    CFPCamEffector();
+    virtual BOOL ProcessCam(SCamEffectorInfo& info);
 };

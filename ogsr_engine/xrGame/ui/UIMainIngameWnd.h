@@ -14,8 +14,10 @@ class CMissile;
 class CInventoryItem;
 class CUIHudStatesWnd;
 class CUIMotionIcon;
+class CActor;
 
 class CUIStatic;
+class CUIMultiElement;
 class CUITextWnd;
 class CUIXml;
 
@@ -30,33 +32,54 @@ public:
     virtual void Update();
 
 protected:
-    CUIStatic* UIStaticDiskIO;
-    CUITextWnd* UIStaticQuickHelp;
-    CUIMotionIcon* UIMotionIcon;
-    CUIZoneMap* UIZoneMap;
+    // the ring around the crosshair while holding use on a car (DayZ style get in / out)
+    ui_shader m_car_use_shader;
+    void DrawCarUseProgress(CActor* actor);
 
-    CUIHudStatesWnd* m_ui_hud_states;
+    CUIStatic* UIStaticDiskIO{};
+    CUITextWnd* UIStaticQuickHelp{};
+    CUIMotionIcon* UIMotionIcon{};
+    CUIZoneMap* UIZoneMap{};
 
-    CUIStatic* m_ind_bleeding;
-    CUIStatic* m_ind_radiation;
-    CUIStatic* m_ind_starvation;
-    CUIStatic* m_ind_thirst;
-    CUIStatic* m_ind_weapon_broken;
-    CUIStatic* m_ind_helmet_broken;
-    CUIStatic* m_ind_outfit_broken;
-    CUIStatic* m_ind_overweight;
+    CUIHudStatesWnd* m_ui_hud_states{};
+
+    CUIStatic* m_ind_position_set{};
+    CUIStatic* m_ind_block_icon{};
+    int i_ind_max_icons{};
+    bool b_ind_is_vertical_attrib{};
+    bool b_ind_show_text{};
+    float f_ind_pos_shift_add{};
+    bool b_ind_dir_left{};
+    bool b_ind_dir_bottom{};
+    bool b_ind_cop_textures{};
+    CUIMultiElement* m_ind_health{};
+    CUIMultiElement* m_ind_power{};
+    CUIMultiElement* m_ind_bleeding{};
+    CUIMultiElement* m_ind_radiation{};
+    CUIMultiElement* m_ind_starvation{};
+    CUIMultiElement* m_ind_thirst{};
+    CUIMultiElement* m_ind_weapon_broken{};
+    CUIMultiElement* m_ind_helmet_broken{};
+    CUIMultiElement* m_ind_outfit_broken{};
+    CUIMultiElement* m_ind_overweight{};
 
 public:
-    CUIStatic* m_ind_boost_psy;
-    CUIStatic* m_ind_boost_radia;
-    CUIStatic* m_ind_boost_chem;
-    CUIStatic* m_ind_boost_wound;
-    CUIStatic* m_ind_boost_weight;
-    CUIStatic* m_ind_boost_health;
-    CUIStatic* m_ind_boost_power;
-    CUIStatic* m_ind_boost_rad;
-    CUIStatic* m_ind_boost_satiety;
-    CUIStatic* m_ind_boost_thirst;
+    CUIStatic* m_ind_boost_position_set{};
+    bool m_ind_boost_is_vertical_attrib{};
+    bool m_ind_boost_show_seconds{};
+    float f_ind_boost_pos_shift_add{};
+    bool m_ind_boost_dir_left{};
+    bool m_ind_boost_dir_bottom{};
+    CUIMultiElement* m_ind_boost_psy{};
+    CUIMultiElement* m_ind_boost_radia{};
+    CUIMultiElement* m_ind_boost_chem{};
+    CUIMultiElement* m_ind_boost_wound{};
+    CUIMultiElement* m_ind_boost_weight{};
+    CUIMultiElement* m_ind_boost_health{};
+    CUIMultiElement* m_ind_boost_power{};
+    CUIMultiElement* m_ind_boost_rad{};
+    CUIMultiElement* m_ind_boost_satiety{};
+    CUIMultiElement* m_ind_boost_thirst{};
 
 public:
     void ShowZoneMap(bool status);
@@ -135,7 +158,8 @@ public:
 
     void ReceiveNews(GAME_NEWS_DATA* news);
     void UpdateMainIndicators();
-    void UpdateBoosterIndicators(const xr_map<EBoostParams, SBooster> influences);
+    void UpdateIndicatorsIcons(CActor* actor);
+    void UpdateBoosterIndicators(const xr_map<EBoostParams, SBooster>& influences);
 
     virtual bool OnKeyboardPress(int dik);
 

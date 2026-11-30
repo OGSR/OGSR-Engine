@@ -96,6 +96,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 
 // Обработка нажатия клавиш
 extern bool g_block_pause;
+extern bool g_block_all_except_movement;
 
 // Lain: added TEMP!!!
 extern float g_separate_factor;
@@ -103,6 +104,7 @@ extern float g_separate_radius;
 
 #include "script_engine.h"
 #include "ai_space.h"
+#include "script_callback_ex.h"
 
 void CLevel::IR_OnKeyboardPress(int key)
 {
@@ -115,6 +117,12 @@ void CLevel::IR_OnKeyboardPress(int key)
     bool b_ui_exist = (!!CurrentGameUI());
 
     EGameActions _curr = get_binded_action(key);
+
+    if (g_block_all_except_movement)
+    {
+        if (!(_curr < kCAM_1 || _curr == kPAUSE || _curr == kSCREENSHOT || _curr == kQUIT || _curr == kCONSOLE))
+            return;
+    }
 
     if (_curr == kPAUSE)
     {
@@ -132,6 +140,12 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     if (g_bDisableAllInput)
         return;
+
+    if (g_block_all_except_movement)
+    {
+        if (!(_curr < kCAM_1 || _curr == kPAUSE || _curr == kSCREENSHOT || _curr == kQUIT || _curr == kCONSOLE))
+            return;
+    }
 
     switch (_curr)
     {
@@ -163,6 +177,14 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     if (!bReady || !b_ui_exist)
         return;
+
+    if (Actor())
+    {
+        Actor()->callback(GameObject::eOnKeyPress)(key, _curr);
+
+        if (g_bDisableAllInput)
+            return;
+    }
 
     if (b_ui_exist && CurrentGameUI()->IR_UIOnKeyboardPress(key))
         return;
@@ -269,7 +291,6 @@ void CLevel::IR_OnKeyboardPress(int key)
     case DIK_BACK:
         if (GameID() == eGameIDSingle)
             DRender->NextSceneMode();
-        // HW.Caps.SceneMode			= (HW.Caps.SceneMode+1)%3;
         return;
 
     case DIK_F4: {
@@ -432,6 +453,9 @@ void CLevel::IR_OnKeyboardRelease(int key)
 
     if (!bReady || g_bDisableAllInput)
         return;
+
+    EGameActions _curr = get_binded_action(key);
+
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnKeyboardRelease(key))
         return;
     if (game && game->OnKeyboardRelease(get_binded_action(key)))
@@ -442,6 +466,9 @@ void CLevel::IR_OnKeyboardRelease(int key)
 #endif // DEBUG
     )
         return;
+
+    if ((key != DIK_LALT) && (key != DIK_RALT) && (key != DIK_F4) && Actor())
+        Actor()->callback(GameObject::eOnKeyRelease)(key, _curr);
 
     if (CURRENT_ENTITY())
     {
@@ -458,6 +485,14 @@ void CLevel::IR_OnKeyboardHold(int key)
 
     if (g_bDisableAllInput)
         return;
+
+    EGameActions _curr = get_binded_action(key);
+
+    if (g_block_all_except_movement)
+    {
+        if (!(_curr < kCAM_1 || _curr == kPAUSE || _curr == kSCREENSHOT || _curr == kQUIT || _curr == kCONSOLE))
+            return;
+    }
 
 #ifdef DEBUG
     // Lain: added
@@ -494,6 +529,9 @@ void CLevel::IR_OnKeyboardHold(int key)
 
     if (Device.Paused() && !psActorFlags.test(AF_NO_CLIP))
         return;
+
+    if ((key != DIK_LALT) && (key != DIK_RALT) && (key != DIK_F4) && Actor())
+        Actor()->callback(GameObject::eOnKeyHold)(key, _curr);
 
     if (CURRENT_ENTITY())
     {

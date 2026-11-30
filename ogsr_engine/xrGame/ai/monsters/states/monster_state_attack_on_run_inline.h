@@ -37,6 +37,7 @@ void ATTACK_ON_RUN_STATE::initialize()
 
     m_target_vertex = (u32)(-1);
     m_attacking = false;
+    m_enemy_to_attack = nullptr;
 
     m_attack_side = !(rand() % 2) ? left : right;
     m_prepare_side_chosen_time = 0;
@@ -176,9 +177,21 @@ void ATTACK_ON_RUN_STATE::calculate_predicted_enemy_pos()
 }
 
 TEMPLATE_SIGNATURE
+void ATTACK_ON_RUN_STATE::remove_links(CObject* object_)
+{
+    inherited::remove_links(object_);
+
+    if (m_enemy_to_attack == object_)
+        m_enemy_to_attack = nullptr;
+}
+
+TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::update_aim_side()
 {
     CEntityAlive const* const enemy = m_attacking ? m_enemy_to_attack : this->object->EnemyMan.get_enemy();
+
+    if (!enemy)
+        return;
 
     Fvector const self_dir = this->object->Direction();
     Fvector const self_to_enemy = enemy->Position() - this->object->Position();

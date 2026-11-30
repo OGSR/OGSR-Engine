@@ -7,10 +7,6 @@
 
 class CUITextWnd;
 
-// размеры сетки в текстуре инвентаря
-#define INV_GRID_WIDTH 50.0f
-#define INV_GRID_HEIGHT 50.0f
-
 // размеры сетки в текстуре иконок персонажей
 #define ICON_GRID_WIDTH 64.0f
 #define ICON_GRID_HEIGHT 64.0f
@@ -33,12 +29,10 @@ bool GreaterRoomInRuck(PIItem item1, PIItem item2);
 // для проверки свободного места
 bool FreeRoom_inBelt(TIItemContainer& item_list, PIItem item, int width, int height);
 
-// get shader for BuyWeaponWnd
-const ui_shader& GetBuyMenuShader();
 // получить shader на иконки инвенторя
-const ui_shader& GetEquipmentIconsShader();
-// shader на иконки персонажей в мультиплеере
-const ui_shader& GetMPCharIconsShader();
+ui_shader& GetEquipmentIconsShader(size_t icon_group = 0);
+// the inventory lists' cell textures (ui\ui_grid: the states side by side, CUICellContainer::GetTexUVLT), for cells outside a list
+ui_shader& GetCellGridShader();
 // get shader for outfit icons in upgrade menu
 const ui_shader& GetOutfitUpgradeIconsShader();
 // get shader for weapon icons in upgrade menu

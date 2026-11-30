@@ -1521,3 +1521,14 @@ void CPHJoint::ClearDestroyInfo() { xr_delete(m_destroy_info); }
 
 bool CPHJoint::IsWheelJoint() { return dJointGetType(GetDJoint()) == dJointTypeHinge2; }
 bool CPHJoint::IsHingeJoint() { return dJointGetType(GetDJoint()) == dJointTypeHinge; }
+
+float CPHJoint::GetWheelSuspensionTravel()
+{
+    if (!bActive || !m_joint || eType != hinge2)
+        return 0.f;
+    // the suspension spring of a hinge2 pulls anchor2 (on the wheel) back to anchor1 (on the body) along axis 1: at the bind pose they coincide
+    dVector3 a1, a2;
+    dJointGetHinge2Anchor(m_joint, a1);
+    dJointGetHinge2Anchor2(m_joint, a2);
+    return _sqrt(_sqr(a1[0] - a2[0]) + _sqr(a1[1] - a2[1]) + _sqr(a1[2] - a2[2]));
+}

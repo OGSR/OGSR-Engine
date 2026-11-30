@@ -25,6 +25,7 @@ private:
         float height;
         u32 color;
         EAligment align;
+        u32 max_chars_to_render{static_cast<u32>(-1)};
     };
 
 
@@ -96,7 +97,7 @@ public:
 
     float CurrentHeight_();
 
-    float ScaleHeightDelta() const { return (fCurrentHeight * vInterval.y * GetHeightScale() - fCurrentHeight * vInterval.y) / 2; }
+    //float ScaleHeightDelta() const { return (fCurrentHeight * vInterval.y * GetHeightScale() - fCurrentHeight * vInterval.y) / 2; }
 
     void OutSetI(float x, float y);
     void OutSet(float x, float y);
@@ -120,11 +121,14 @@ public:
 
     IC void Clear() { strings.clear(); };
 
-    float GetWidthScale() const;
-    float GetHeightScale() const;
+    float GetCurrentWidthScale() const;
+    float GetCurrentHeightScale() const;
 
     void SetWidthScale(float f) { fXScale = f; }
     void SetHeightScale(float f) { fYScale = f; }
+
+    float GetWidthScale() const { return fXScale; }
+    float GetHeightScale() const { return fYScale; }
 
     float GetfXStep() const { return fXStep; }
 

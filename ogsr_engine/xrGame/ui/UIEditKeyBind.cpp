@@ -182,11 +182,12 @@ void CUIEditKeyBind::SetCurrentOptValue()
 {
     if (!m_action)
         return;
+    if (m_action->id == kNOTBINDED)
+        return;
 
     _binding* pbinding = &g_key_bindings[m_action->id];
 
-    int idx = (m_bPrimary) ? 0 : 1;
-    m_keyboard = pbinding->m_keyboard[idx];
+    m_keyboard = pbinding->m_keyboard[m_bPrimary ? 0 : 1];
 
     SetValue();
 }

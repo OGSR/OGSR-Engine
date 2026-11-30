@@ -120,6 +120,7 @@ public:
     virtual void GetAnchorDynamic(Fvector& anchor);
     virtual bool IsWheelJoint();
     virtual bool IsHingeJoint();
+    virtual float GetWheelSuspensionTravel();
     virtual void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num);
     virtual void GetJointSDfactors(float& spring_factor, float& damping_factor);
     virtual void GetMaxForceAndVelocity(float& force, float& velocity, int axis_num);

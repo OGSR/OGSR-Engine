@@ -80,7 +80,8 @@ u32 MakeMeUnsigned(T InType)
 TEMPLATE_SPECIALIZATION
 inline u32 CHashFixedVertexManager::hash_index(const Index& vertex_id) const 
 {
-    // Pilot: костыль из IX-Ray, на удивление, работает, но надо будет переделать, основная проблема в том, что
+#pragma todo("SIMP: ???")
+    // Pilot: костыль, на удивление, работает, но надо будет переделать, основная проблема в том, что
     // сюда попадает const shared_str, откуда - не ясно.
     return (MakeMeUnsigned(vertex_id) % HashSize);
     // return hash_fixed_vertex_manager::to_u32(vertex_id) % HashSize;

@@ -328,6 +328,10 @@ bool CEnvironment::SetWeatherFXFromTime(const shared_str& name, const float time
     if (!res)
         return false;
     wfx_time -= time;
+    // Effect is resumed mid-way (after loading a save): pick its keyframes for the real time,
+    // otherwise the sky would blend from the pre-effect state to whatever keyframe is current.
+    if (time > 0.f)
+        SelectEnvs(CurrentWeather, Current[0], Current[1], fGameTime);
 #ifdef WEATHER_LOGGING
     Msg("Started WFX from time[%3.2f]: '%s' - %3.2f sec", time, *name, wfx_time);
     for (EnvIt l_it = CurrentWeather->begin(); l_it != CurrentWeather->end(); l_it++)
@@ -338,6 +342,10 @@ bool CEnvironment::SetWeatherFXFromTime(const shared_str& name, const float time
 
 void CEnvironment::StopWeatherFX()
 {
+    // wfx_end_desc is only valid while an effect is playing: scripts may call this after a forced SetWeather already dropped the effect.
+    if (!b_wfx)
+        return;
+
     VERIFY(CurrentCycleName.size());
     b_wfx = false;
     SetWeather(CurrentName, false);
@@ -701,4 +709,57 @@ void CEnvironment::SetWeatherNext(const shared_str& name)
     }
     EnvVec* NextWeather = &it->second;
     SelectEnv(NextWeather, Current[1], fGameTime);
+}
+
+shared_str CEnvironment::GetCurrentEnvCycle(const u32 idx) const
+{
+    const CEnvDescriptor* env = idx < 2 ? Current[idx] : nullptr;
+    if (!env)
+        return {};
+
+    for (const auto& [name, cycle] : WeatherCycles)
+        if (std::find(cycle.begin(), cycle.end(), env) != cycle.end())
+            return name;
+
+    return {};
+}
+
+shared_str CEnvironment::GetCurrentEnvId(const u32 idx) const
+{
+    const CEnvDescriptor* env = idx < 2 ? Current[idx] : nullptr;
+    return env ? env->m_identifier : shared_str{};
+}
+
+bool CEnvironment::RestoreWeatherEnvs(const shared_str& target, const shared_str& cycle0, const shared_str& id0, const shared_str& cycle1, const shared_str& id1)
+{
+    const auto find_env = [this](const shared_str& cycle_name, const shared_str& id) -> CEnvDescriptor* {
+        const auto cycle = WeatherCycles.find(cycle_name);
+        if (cycle == WeatherCycles.end())
+            return nullptr;
+        const auto env = std::find_if(cycle->second.begin(), cycle->second.end(), [&id](const CEnvDescriptor* e) { return e->m_identifier == id; });
+        return env != cycle->second.end() ? *env : nullptr;
+    };
+
+    const auto target_it = WeatherCycles.find(target);
+    CEnvDescriptor* env0 = find_env(cycle0, id0);
+    CEnvDescriptor* env1 = find_env(cycle1, id1);
+    if (target_it == WeatherCycles.end() || !env0 || !env1)
+        return false;
+
+    Invalidate();
+
+    CurrentName = target_it->first;
+    PrevWeatherName = cycle0;
+    CurrentWeatherName = target_it->first;
+    CurrentWeather = &target_it->second;
+
+    Current[0] = env0;
+    Current[1] = env1;
+    env0->on_prepare();
+    env1->on_prepare();
+
+    m_last_weather_shift = Device.dwFrame;
+    g_pGameLevel->OnChangeCurrentWeather(Current[0]->m_identifier.c_str());
+
+    return true;
 }

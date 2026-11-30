@@ -54,6 +54,7 @@ public:
     void SwitchToTrade();
     void SwitchToUpgrade();
     void AddIconedMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name);
+    void AddItemMessage(LPCSTR caption, LPCSTR text, LPCSTR item_section, LPCSTR templ_name);
 
 protected:
     // диалог

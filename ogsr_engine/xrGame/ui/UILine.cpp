@@ -6,7 +6,7 @@
 //
 // Copyright 2005 GSC Game World
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "UILine.h"
 #include "uilinestd.h"
 #include "ui_base.h"
@@ -34,6 +34,7 @@ void dump_list_lines() {}
 CUILine::CUILine()
 {
     m_tmpLine = nullptr;
+
 #ifdef LOG_ALL_LINES
     ListLinesCount++;
     dbg_list_lines.push_back(DBGList());
@@ -84,18 +85,16 @@ CUILine& CUILine::operator=(const CUILine& other)
 
 void CUILine::AddSubLine(const xr_string& str, u32 color)
 {
-    CUISubLine sline;
+    auto& sline = m_subLines.emplace_back();
     sline.m_color = color;
     sline.m_text = str;
-    m_subLines.push_back(sline);
 }
 
-void CUILine::AddSubLine(const char* str, u32 color)
+void CUILine::AddSubLine(xr_string&& str, u32 color)
 {
-    CUISubLine sline;
+    auto& sline = m_subLines.emplace_back();
     sline.m_color = color;
-    sline.m_text = str;
-    m_subLines.push_back(sline);
+    sline.m_text = std::move(str);
 }
 
 void CUILine::AddSubLine(const CUISubLine* subLine) { m_subLines.push_back(*subLine); }
@@ -106,18 +105,19 @@ void CUILine::ProcessNewLines()
 {
     for (u32 i = 0; i < m_subLines.size(); i++)
     {
-        StrSize pos = m_subLines[i].m_text.find("\\n");
-        //		if (pos != npos)
-        //			pos = m_subLines[i].m_text.find('\r');
-
+        const StrSize pos = m_subLines[i].m_text.find("\\n");
         if (pos != npos)
         {
             CUISubLine sbLine;
             if (pos)
-                sbLine = *m_subLines[i].Cut2Pos((int)pos - 1);
+            {
+                sbLine = *m_subLines[i].Cut2Pos(static_cast<int>(pos) - 1);
+            }
             sbLine.m_last_in_line = true;
+
             m_subLines.insert(m_subLines.begin() + i, sbLine);
             m_subLines[i + 1].m_text.erase(0, 2);
+
             if (m_subLines[i + 1].m_text.empty())
             {
                 m_subLines.erase(m_subLines.begin() + i + 1);
@@ -126,27 +126,114 @@ void CUILine::ProcessNewLines()
     }
 }
 
-void CUILine::Draw(CGameFont* pFont, float x, float y) const
+void CUILine::ProcessSpaces()
 {
-    float length = 0;
-    int size = m_subLines.size();
-
-    for (int i = 0; i < size; i++)
+    for (u32 i = 0; i < m_subLines.size(); i++)
     {
-        m_subLines[i].Draw(pFont, x + length, y);
-        float ll = pFont->SizeOf_(m_subLines[i].m_text.c_str()); //. all ok
-        UI().ClientToScreenScaledWidth(ll);
-        length += ll;
+        const StrSize pos = m_subLines[i].m_text.find(' ');
+        if (pos != npos)
+        {
+            CUISubLine sbLine;
+            if (pos)
+            {
+                sbLine = *m_subLines[i].Cut2Pos(static_cast<int>(pos) - 1);
+            }
+
+            m_subLines.insert(m_subLines.begin() + i, sbLine);
+            m_subLines[i + 1].m_text.erase(0, 1); // only one char
+
+            if (m_subLines[i + 1].m_text.empty())
+            {
+                m_subLines.erase(m_subLines.begin() + i + 1);
+            }
+        }
     }
 }
 
-int CUILine::GetSize()
+void CUILine::Draw(CGameFont* pFont, float x, float y, float max_w) const
+{
+    const int size = m_subLines.size();
+
+    float total_w = 0.f;
+    
+    int last_nonEmpty = 0;
+    int nonEmptyCount = 0;
+
+    for (int i = 0; i < size; i++)
+    {
+        float w = pFont->SizeOf_(m_subLines[i].m_text.c_str());
+
+        UI().ClientToScreenScaledWidth(w);
+
+        total_w += w;
+        if (w > 0.f)
+        {
+            nonEmptyCount++;
+            last_nonEmpty = i;
+        }
+    }
+
+    float def_add_w = 0.f; 
+    bool use_def_add_w = false;
+
+    float add_w = 0.f;
+
+    if (pFont->GetAligment() == CGameFont::alJustified)
+    {
+        def_add_w = pFont->SizeOf_(' ');
+
+        UI().ClientToScreenScaledWidth(def_add_w);
+
+        const float space_w = max_w - total_w - def_add_w * (size - nonEmptyCount);
+
+        add_w = space_w / static_cast<float>(nonEmptyCount - 1);
+
+        if (total_w < max_w * 3/4)
+        {
+            add_w = def_add_w;
+            use_def_add_w = true;
+        }
+    }
+
+    float length = 0;
+
+    for (int i = 0; i < size; i++)
+    {
+        float w = pFont->SizeOf_(m_subLines[i].m_text.c_str());
+        UI().ClientToScreenScaledWidth(w);
+
+        float d = length;
+
+        if (pFont->GetAligment() == CGameFont::alCenter)
+        {
+            // center align
+            d += (w / 2 - total_w / 2);
+        }
+        else if (pFont->GetAligment() == CGameFont::alRight)
+        {
+            // right align
+            d += (w - total_w);
+        }
+        else if (pFont->GetAligment() == CGameFont::alJustified)
+        {
+            if (i == last_nonEmpty && !use_def_add_w)
+            {
+                d += max_w - length - w;
+            }
+        }
+
+        m_subLines[i].Draw(pFont, x + d, y);
+
+        length += w + (w > 0.f ? add_w : def_add_w);
+    }
+}
+
+int CUILine::GetSize() const
 {
     int sz = 0;
-    int size = m_subLines.size();
+    const int size = m_subLines.size();
     for (int i = 0; i < size; i++)
-        sz += (int)m_subLines[i].m_text.size();
-
+        sz += static_cast<int>(m_subLines[i].m_text.size());
     return sz;
 }
 
@@ -154,41 +241,5 @@ const CUILine* CUILine::GetEmptyLine()
 {
     xr_delete(m_tmpLine);
     m_tmpLine = xr_new<CUILine>();
-
-    return m_tmpLine;
-}
-
-const CUILine* CUILine::Cut2Pos(Position& pos, bool to_first)
-{
-    xr_delete(m_tmpLine);
-    m_tmpLine = xr_new<CUILine>();
-
-    int last;
-
-    if (to_first || !pos.is_separated())
-        last = pos.curr_subline - 1;
-    else
-        last = pos.curr_subline;
-
-    for (int i = 0; i <= last; i++)
-    {
-        m_tmpLine->AddSubLine(&m_subLines[i]);
-
-        if (m_subLines[i].m_last_in_line) // check if this subline must be last in line
-        {
-            for (int j = 0; j <= i; j++)
-                m_subLines.erase(m_subLines.begin());
-            return m_tmpLine;
-        }
-    }
-
-    if (to_first)
-        m_tmpLine->AddSubLine(m_subLines[last + 1].Cut2Pos(pos.word_1.last_space()));
-    else
-        m_tmpLine->AddSubLine(m_subLines[last + 1].Cut2Pos(pos.word_2.last_space()));
-
-    for (int i = 0; i <= last; i++)
-        m_subLines.erase(m_subLines.begin());
-
     return m_tmpLine;
 }

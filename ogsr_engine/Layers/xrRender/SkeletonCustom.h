@@ -140,6 +140,7 @@ protected:
     std::recursive_mutex UCalc_Mutex;
 
     VisMask visimask;
+    VisMask render_hidden; // LL_SetBoneRenderHidden
 
     CSkeletonX* LL_GetChild(u32 idx) const;
 
@@ -238,6 +239,15 @@ public:
         return (*bones)[bone_id]->obb;
     }
     const Fbox& GetBox() const { return vis.box; }
+    bool GetMeshBox(Fbox& box) const override
+    {
+        box.invalidate();
+        for (dxRender_Visual* child : children)
+            if (child && child->getVisData().box.is_valid())
+                box.merge(child->getVisData().box);
+        return box.is_valid();
+    }
+    bool GetPosedMeshBox(Fbox& box, const xr_vector<bool>* skip_bones) const override;
     void LL_GetBindTransform(xr_vector<Fmatrix>& matrices);
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups);
 
@@ -259,6 +269,11 @@ public:
 
     void LL_SetMeshVisible(u16 bone_id, bool val, bool bRecursive) override;
     bool LL_GetMeshVisible(u16 bone_id) override;
+    void LL_SetBoneRenderHidden(u16 bone_id, bool val) override
+    {
+        if (bone_id < LL_BoneCount())
+            render_hidden.set(bone_id, val);
+    }
 
     // Main functionality
     virtual void CalculateBones(BOOL bForceExact = FALSE); // Recalculate skeleton

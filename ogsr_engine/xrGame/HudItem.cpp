@@ -16,6 +16,7 @@
 #include "Weapon.h"
 #include "../xrCore/_vector3d_ext.h"
 #include "PDA.h"
+#include "ui_base.h"
 #include <array>
 
 extern float psHUD_FOV_def;
@@ -32,6 +33,7 @@ CHudItem::CHudItem()
     m_bStopAtEndAnimIsRunning = false;
     m_current_motion_def = nullptr;
     m_started_rnd_anim_idx = u8(-1);
+    hud_sect = nullptr;
 }
 
 DLL_Pure* CHudItem::_construct()
@@ -42,10 +44,8 @@ DLL_Pure* CHudItem::_construct()
     m_item = smart_cast<CInventoryItem*>(this);
     VERIFY(m_item);
 
-    return m_object;
+    return (m_object);
 }
-
-CHudItem::~CHudItem() {}
 
 void CHudItem::Load(LPCSTR section)
 {
@@ -64,9 +64,6 @@ void CHudItem::Load(LPCSTR section)
 
     if (pSettings->line_exist(hud_sect, "allow_bobbing"))
         allow_bobbing = pSettings->r_bool(hud_sect, "allow_bobbing");
-
-    hud_recalc_koef = READ_IF_EXISTS(pSettings, r_float, hud_sect, "hud_recalc_koef",
-                                     1.35f); // На калаше при 1.35 вроде норм смотрится, другим стволам возможно придется подбирать другие значения.
 
     m_nearwall_on = READ_IF_EXISTS(pSettings, r_bool, section, "nearwall_on", READ_IF_EXISTS(pSettings, r_bool, "features", "default_nearwall_on", true));
 
@@ -264,7 +261,14 @@ void CHudItem::OnStateSwitch(u32 S, u32 oldState)
     else if (S == eHidden)
     {
         m_nearwall_last_hud_fov = m_base_fov > 0.0f ? m_base_fov : psHUD_FOV_def;
+        SprintType = false;
     }
+    else if (S == eSprintStart)
+        PlayAnimSprintStart();
+    else if (S == eSprintEnd)
+        PlayAnimSprintEnd();
+    else if (S != eIdle)
+        SprintType = false;
 
     g_player_hud->updateMovementLayerState();
 }
@@ -273,14 +277,24 @@ void CHudItem::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eBore: {
+    case eSprintStart:
+        SprintType = true;
         SwitchState(eIdle);
-    }
-    break;
+        break;
+    case eSprintEnd:
+        SprintType = false;
+        SwitchState(eIdle);
+        break;
+    case eBore: 
+        SwitchState(eIdle);
+    	break;
     }
 }
 
-void CHudItem::PlayAnimBore() { PlayHUDMotion("anm_bore", TRUE, this, GetState()); }
+void CHudItem::PlayAnimBore()
+{
+    PlayHUDMotion({ "anm_bore", "anm_idle" }, true, GetState());
+}
 
 bool CHudItem::ActivateItem()
 {
@@ -325,7 +339,7 @@ void CHudItem::UpdateCL()
 
                     const motion_marks::interval* Iprev = M.pick_mark(motion_prev_time);
                     const motion_marks::interval* Icurr = M.pick_mark(motion_curr_time);
-                    if (Iprev == NULL && Icurr != NULL /* || M.is_mark_between(motion_prev_time, motion_curr_time)*/)
+                    if (Iprev == nullptr && Icurr != nullptr /* || M.is_mark_between(motion_prev_time, motion_curr_time)*/)
                     {
                         OnMotionMark(m_startedMotionState, M);
                     }
@@ -335,7 +349,7 @@ void CHudItem::UpdateCL()
             m_dwMotionCurrTm = Device.dwTimeGlobal;
             if (m_dwMotionCurrTm > m_dwMotionEndTm)
             {
-                m_current_motion_def = NULL;
+                m_current_motion_def = nullptr;
                 m_dwMotionStartTm = 0;
                 m_dwMotionEndTm = 0;
                 m_dwMotionCurrTm = 0;
@@ -390,24 +404,30 @@ void CHudItem::on_b_hud_detach() { m_sounds.StopAllSounds(); }
 
 void CHudItem::on_a_hud_attach()
 {
-    if (m_current_motion_def)
-    {
-        PlayHUDMotion_noCB(m_current_motion, FALSE);
-//#ifdef DEBUG
-//		Msg("continue playing [%s][%d]",m_current_motion.c_str(), Device.dwFrame);
-//#endif // #ifdef DEBUG
-    }
-//    else
-//    {
-//#ifdef DEBUG
-//		Msg("no active motion");
-//#endif // #ifdef DEBUG
-//    }
+    if (m_current_motion_def && m_current_motion.size())
+        PlayHUDMotion_noCB(m_current_motion, false);
 }
 
-u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 state)
+u32 CHudItem::PlayHUDMotion(const char* M, const bool bMixIn, const u32 state, const bool randomAnim, float speed)
 {
-    u32 anim_time = PlayHUDMotion_noCB(M, bMixIn);
+    auto Wpn = g_player_hud->attached_item(0);
+    auto Det = g_player_hud->attached_item(1);
+
+    if (Det && Det->m_parent_hud_item != this && Wpn && Wpn->m_parent_hud_item == this && (smart_cast<CWeapon*>(this) || smart_cast<CMissile*>(this)) &&
+        Det->m_parent_hud_item->GetState() == eIdle)
+    {
+        if (strstr(M, "anm_") && !strstr(M, "idle"))
+        { 
+            //с айдловыми анимациями слишком много багов
+            string128 det_anm_name;
+            xr_strconcat(det_anm_name, "anm_lefthand_", Det->m_parent_hud_item->world_sect.c_str(), "_wpn_", M + 4);
+            if (Det->m_parent_hud_item->AnimationExist(det_anm_name))
+                Det->m_parent_hud_item->PlayHUDMotion(det_anm_name, true, Det->m_parent_hud_item->GetState());
+        }
+    }
+
+    // Msg("~~[%s] Playing motion [%s] for [%s]", __FUNCTION__, M.c_str(), HudSection().c_str());
+    u32 anim_time = PlayHUDMotion_noCB(M, bMixIn, randomAnim, speed);
     if (anim_time > 0)
     {
         m_bStopAtEndAnimIsRunning = true;
@@ -422,23 +442,47 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
     return anim_time;
 }
 
-u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn)
+u32 CHudItem::PlayHUDMotion(std::initializer_list<const char*> Ms, const bool bMixIn, const u32 state, const bool randomAnim, float speed)
+{
+    for (const auto* M : Ms)
+        if (AnimationExist(M))
+            return PlayHUDMotion(M, bMixIn, state, randomAnim, speed);
+    /*
+    xr_string dbg_anim_name;
+    for (const auto* M : Ms) {
+        dbg_anim_name += M;
+        dbg_anim_name += ", ";
+    }
+    Msg("~~[%s] Motions [%s] not found for [%s]", __FUNCTION__, dbg_anim_name.c_str(), HudSection().c_str());
+    */
+    return 0;
+}
+
+u32 CHudItem::PlayHUDMotionSuffix(std::initializer_list<const char*> Ms, const bool bMixIn, const u32 state)
+{
+    for (const auto* M : Ms)
+    {
+        std::string Mn = NeedAddSuffix(M);
+        M = Mn.c_str();
+
+        if (AnimationExist(M))
+            return PlayHUDMotion(M, bMixIn, state, true, 1.f);
+    }
+
+    return 0;
+}
+
+u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, const bool bMixIn, const bool randomAnim, float speed)
 {
     m_current_motion = motion_name;
 
-    if (bDebug && item().m_pInventory)
-    {
-        Msg("-[%s] as[%d] [%d]anim_play [%s][%d]", HudItemData() ? "HUD" : "Simulating", item().m_pInventory->GetActiveSlot(), item().object_id(), motion_name.c_str(),
-            Device.dwFrame);
-    }
     if (HudItemData())
     {
-        return HudItemData()->anim_play(motion_name, bMixIn, m_current_motion_def, m_started_rnd_anim_idx);
+        return HudItemData()->anim_play(motion_name, bMixIn, m_current_motion_def, randomAnim, speed);
     }
     else
     {
-        m_started_rnd_anim_idx = 0;
-        return g_player_hud->motion_length(motion_name, HudSection(), m_current_motion_def);
+        return g_player_hud->motion_length(motion_name, HudSection(), m_current_motion_def, speed);
     }
 }
 
@@ -456,57 +500,135 @@ bool CHudItem::GetHUDmode() const
     if (object().H_Parent())
     {
         CActor* A = smart_cast<CActor*>(object().H_Parent());
-        return A && A->HUDview() && HudItemData();
+        return (A && A->HUDview() && HudItemData());
     }
     return false;
 }
 
 void CHudItem::PlayAnimIdle()
 {
-    if (TryPlayAnimIdle())
-        return;
+    if (!TryPlayAnimIdle())
+        PlayHUDMotionSuffix({"anm_idle"}, true, GetState());
+}
 
-    PlayHUDMotion("anm_idle", TRUE, NULL, GetState());
+void CHudItem::PlayAnimSprintStart()
+{
+    std::string Mn = NeedAddSuffix("anm_idle_sprint_start");
+    const char* anim_name = Mn.c_str();
+
+    if (AnimationExist(anim_name))
+        PlayHUDMotion({anim_name}, true, GetState());
+    else
+    {
+        SprintType = true;
+        SwitchState(eIdle);
+    }
+}
+
+void CHudItem::PlayAnimSprintEnd()
+{
+    std::string Mn = NeedAddSuffix("anm_idle_sprint_end");
+    const char* anim_name = Mn.c_str();
+
+    if (AnimationExist(anim_name))
+        PlayHUDMotion({anim_name}, true, GetState());
+    else
+    {
+        SprintType = false;
+        SwitchState(eIdle);
+    }
 }
 
 bool CHudItem::TryPlayAnimIdle()
 {
     // SIMP: Странная функция проверка, она ведь отключает не только мовинг но и спринт, что как бы не логично
-    if (MovingAnimAllowedNow())
+    //if (MovingAnimAllowedNow()) 
+    if (!IsZoomed() || !smart_cast<CWeapon*>(this))
     {
-        CActor* pActor = smart_cast<CActor*>(object().H_Parent());
-        if (pActor)
+        if (auto pActor = smart_cast<CActor*>(object().H_Parent()))
         {
-            CEntity::SEntityState st;
-            pActor->g_State(st);
-            if (st.bSprint)
+            const u32 State = pActor->get_state();
+            if (State & mcSprint)
             {
+                if (!SprintType)
+                {
+                    SwitchState(eSprintStart);
+                    return true;
+                }
                 PlayAnimIdleSprint();
                 return true;
             }
-            else if (AnmIdleMovingAllowed() && !st.bCrouch && pActor->AnyMove())
+            else if (SprintType)
             {
-                PlayAnimIdleMoving();
+                SwitchState(eSprintEnd);
                 return true;
+            }
+            else if ((State & mcAnyMove) && AnmIdleMovingAllowed())
+            {
+                if (!(State & mcCrouch))
+                {
+                    if (State & mcAccel) //Ходьба медленная (SHIFT)
+                        PlayAnimIdleMovingSlow();
+                    else
+                        PlayAnimIdleMoving();
+                    return true;
+                }
+                else if (State & mcAccel) //Ходьба в присяде (CTRL+SHIFT)
+                {
+                    PlayAnimIdleMovingCrouchSlow();
+                    return true;
+                }
+                else
+                {
+                    PlayAnimIdleMovingCrouch();
+                    return true;
+                }
             }
         }
     }
     return false;
 }
 
-void CHudItem::PlayAnimIdleMoving() { PlayHUDMotion("anm_idle_moving", TRUE, NULL, GetState()); }
+void CHudItem::PlayAnimIdleMoving() { PlayHUDMotionSuffix({"anm_idle_moving", "anm_idle"}, true, GetState()); }
+void CHudItem::PlayAnimIdleMovingSlow() { PlayHUDMotionSuffix({"anm_idle_moving_slow", "anm_idle_moving", "anm_idle"}, true, GetState()); }
+void CHudItem::PlayAnimIdleMovingCrouch() { PlayHUDMotionSuffix({"anm_idle_moving_crouch", "anm_idle_moving", "anm_idle"}, true, GetState()); }
+void CHudItem::PlayAnimIdleMovingCrouchSlow() { PlayHUDMotionSuffix({"anm_idle_moving_crouch_slow", "anm_idle_moving_crouch", "anm_idle_moving", "anm_idle"}, true, GetState()); }
+void CHudItem::PlayAnimIdleSprint() { PlayHUDMotionSuffix({"anm_idle_sprint", "anm_idle_moving", "anm_idle"}, true, GetState()); }
 
-void CHudItem::PlayAnimIdleSprint() { PlayHUDMotion("anm_idle_sprint", TRUE, NULL, GetState()); }
+bool CHudItem::AnimationExist(const char* anim_name) const
+{
+    if (HudItemData())
+    {
+        string256 anim_name_r;
+        bool is_16x9 = UI().is_widescreen();
+        u16 attach_place_idx = HudItemData()->m_attach_place_idx;
+        player_hud_motion* anm_no_16x9 = HudItemData()->find_motion(anim_name);
+        xr_sprintf(anim_name_r, "%s%s", anim_name, (attach_place_idx == 1 && is_16x9) ? "_16x9" : "");
+        player_hud_motion* anm = HudItemData()->find_motion(anim_name_r);
+        if (anm_no_16x9 || anm)
+            return true;
+    }
+    else // Third person
+    {
+        const CMotionDef* temp_motion_def;
+        if (g_player_hud->motion_length(anim_name, HudSection(), temp_motion_def) > 100)
+            return true;
+    }
+#ifdef DEBUG
+    Msg("~ [WARNING] [%s]: Animation [%s] does not exist in [%s]", __FUNCTION__, anim_name, HudSection().c_str());
+#endif
+    return false;
+}
 
 void CHudItem::OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd)
 {
     if (GetState() == eIdle && !m_bStopAtEndAnimIsRunning)
     {
-        if ((cmd == ACTOR_DEFS::mcSprint) || (cmd == ACTOR_DEFS::mcAnyMove))
-        {
+        //if ((cmd == ACTOR_DEFS::mcSprint) || (cmd == ACTOR_DEFS::mcAnyMove))
+        //{
             PlayAnimIdle();
             ResetSubStateTime();
-        }
+        //}
     }
 }
 
@@ -594,8 +716,9 @@ void CHudItem::UpdateCollision(Fmatrix& trans)
                 if (auto* e = smart_cast<CEntityAlive*>(result.O); e && e->g_Alive())
                     return TRUE;
 
-                // if (smart_cast<CCustomShell*>(result.O))
-                //     return TRUE;
+                // client-only props (3D cases, debris) never push the weapon back
+                if (auto* go = smart_cast<CGameObject*>(result.O); go && go->cast_local_prop())
+                    return TRUE;
 
                 *RQ = result;
                 return FALSE;
@@ -733,6 +856,86 @@ void CHudItem::UpdateHudAdditional(Fmatrix& trans, const bool need_update_collis
     Fvector zr_offs = hi->m_measures.m_hands_offset[hud_item_measures::m_hands_offset_pos][idx];
     Fvector zr_rot = hi->m_measures.m_hands_offset[hud_item_measures::m_hands_offset_rot][idx];
 
+    // Fmatrix m_transform;
+    Fvector lead_gun_pos{}, lead_gun_rot{};
+    Fvector zoom_pos{}, zoom_rot{};
+    auto pActor = smart_cast<const CActor*>(object().H_Parent());
+    auto wpn = smart_cast<CWeapon*>(this);
+    if (wpn && wpn->IsZoomed() && !wpn->IsGrenadeMode() && wpn->m_scopeHUDVisual)
+    {
+        auto aim_bone = wpn->m_scopeHUDVisual->LL_BoneID(/* wpn->m_scopeAimAlt && wpn->AimAltEnabled ? "alt_aim_bone" : */"aim_bone");
+        if (aim_bone != BI_NONE)
+        {
+            // Получаем локальную трансформацию кости aim_bone
+            const auto kinematics = smart_cast<IKinematics*>(hi->m_model);
+            const Fmatrix& AttachBoneTransform = kinematics->LL_GetTransform(kinematics->LL_BoneID(wpn->m_scopeHUDAttachBone));
+            const Fmatrix& AimBoneTransform = wpn->m_scopeHUDVisual->LL_GetTransform(aim_bone);
+            const Fmatrix& offset = wpn->m_scopeHUDAttachOffsetMatrix;
+
+            // Извлекаем позицию
+            Fvector aim_pos{};
+            aim_pos.add(AimBoneTransform.c);
+            aim_pos.mul(hi->m_measures.m_custom_addon_scale);
+            aim_pos.add(AttachBoneTransform.c);
+            aim_pos.add(offset.c);
+
+            Fvector aim_rot{}, aim_bone_rot{};
+            AttachBoneTransform.transform_dir(aim_rot);
+            AimBoneTransform.transform_dir(aim_bone_rot);
+            aim_rot.add(aim_bone_rot);
+
+            // Получаем позицию кости lead_gun в модели рук
+            auto hand_kinematics = smart_cast<IKinematics*>(g_player_hud->Model());
+            u16 lead_gun = hand_kinematics->LL_BoneID("lead_gun");
+            if (lead_gun != BI_NONE)
+            {
+                // Позиция и поворот lead_gun кости
+                const CBoneInstance& lead_bone = hand_kinematics->LL_GetBoneInstance(lead_gun);
+                lead_bone.mTransform.transform_tiny(lead_gun_pos);
+                lead_bone.mTransform.transform_dir(lead_gun_rot);
+            }
+
+            // Вычисляем итоговый оффсет
+
+            zoom_pos.add(lead_gun_pos) // Позиция lead_gun
+                    .add(hi->hands_attach_pos()) // hands_position
+                    .add(hi->m_measures.m_item_attach[0]) // item_position
+                    .add(aim_pos); // Позиция прицеливания
+
+            Fvector item_rot{};
+            hi->m_attach_offset.getXYZi(item_rot); // item_orientation
+
+            zoom_rot.add(lead_gun_rot) // Поворот lead_gun
+                    .add(item_rot) // item_orientation
+                    .add(aim_rot); // Поворот прицеливания
+
+            // Вычитаем оффсеты
+            zr_offs.sub(zoom_pos);
+            zr_rot.sub(zoom_rot);
+
+            //Msg("lead_gun pos = %f, %f, %f", lead_gun_pos.x, lead_gun_pos.y, lead_gun_pos.z);
+            //Msg("lead_gun rot = %f, %f, %f", lead_gun_rot.x, lead_gun_rot.y, lead_gun_rot.z);
+            //Msg("hands_attach pos = %f, %f, %f", hi->hands_attach_pos().x, hi->hands_attach_pos().y, hi->hands_attach_pos().z);
+            //Msg("hands_attach rot = %f, %f, %f", hi->hands_attach_rot().x, hi->hands_attach_rot().y, hi->hands_attach_rot().z);
+            //Msg("aim_pos = %f, %f, %f", aim_pos.x, aim_pos.y, aim_pos.z);
+            //Msg("aim_rot = %f, %f, %f", aim_rot.x, aim_rot.y, aim_rot.z);
+            //Msg("zoom_pos = %f, %f, %f", zoom_pos.x, zoom_pos.y, zoom_pos.z);
+            //Msg("zoom_rot = %f, %f, %f", zoom_rot.x, zoom_rot.y, zoom_rot.z);
+            //Msg("zr_offs = %f, %f, %f", zr_offs.x, zr_offs.y, zr_offs.z);
+            //Msg("zr_rot = %f, %f, %f", zr_rot.x, zr_rot.y, zr_rot.z);
+        }
+    }
+
+    //auto& render = Level().debug_renderer();
+    //Fvector debug_pos1, debug_pos2, debug_pos3;
+    //debug_pos1.add(lead_gun_pos, pActor->Cameras().Position());
+    //debug_pos2.add(zoom_pos, pActor->Cameras().Position());
+    //debug_pos3.add(zr_offs, pActor->Cameras().Position());
+    //render.draw_aabb(debug_pos1, 0.01f, 0.01f, 0.01f, D3DCOLOR_XRGB(0, 0, 255), true); // Синий - Позиция кости lead_gun
+    //render.draw_aabb(debug_pos2, 0.01f, 0.01f, 0.01f, D3DCOLOR_XRGB(0, 255, 0), true); // Зеленый - Позиция прицеливания
+    //render.draw_aabb(debug_pos3, 0.01f, 0.01f, 0.01f, D3DCOLOR_XRGB(255, 0, 0), true); // Красный - измененная позиция
+    //render.draw_aabb(pActor->Cameras().Position(), 0.01f, 0.01f, 0.01f, D3DCOLOR_XRGB(255, 255, 0), true); // Жёлтый - позиция камеры
+
     //============= Поворот ствола во время аима =============//
     {
         const float factor = Device.fTimeDelta / m_fZoomRotateTime;
@@ -755,7 +958,7 @@ void CHudItem::UpdateHudAdditional(Fmatrix& trans, const bool need_update_collis
     }
     //====================================================//
 
-    auto pActor = smart_cast<const CActor*>(object().H_Parent());
+    //auto pActor = smart_cast<const CActor*>(object().H_Parent());
     const u32 iMovingState = pActor->MovingState();
     idx = b_aiming ? 1ui8 : 0ui8;
 
@@ -1096,7 +1299,8 @@ CHudItem::CWeaponBobbing::CWeaponBobbing(CHudItem* parent) : parent_hud_item(par
 
 void CHudItem::CWeaponBobbing::CheckState()
 {
-    dwMState = Actor()->MovingState();
+    //Actor()->MovingState();	-- cari0us -- проверить правильность
+    dwMState = Actor()->get_state();
     is_limping = Actor()->conditions().IsLimping();
     m_bZoomMode = Actor()->IsZoomAimingMode();
     fTime += Device.fTimeDelta;

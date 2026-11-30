@@ -24,11 +24,9 @@
 #include "../ActorHelmet.h"
 #include "../eatable_item.h"
 #include "UICellItem.h"
+#include "UICellItemFactory.h"
 
 extern const LPCSTR g_inventory_upgrade_xml;
-
-#define INV_GRID_WIDTH2 40.0f
-#define INV_GRID_HEIGHT2 40.0f
 
 CUIItemInfo::CUIItemInfo()
 {
@@ -41,6 +39,7 @@ CUIItemInfo::CUIItemInfo()
     UIDesc = nullptr;
     //	UIConditionWnd				= nullptr;
     UIWpnParams = nullptr;
+    UIWpnAddons = nullptr;
     UIProperties = nullptr;
     UIOutfitInfo = nullptr;
     UIBoosterInfo = nullptr;
@@ -56,6 +55,7 @@ CUIItemInfo::~CUIItemInfo()
 {
     //	xr_delete	(UIConditionWnd);
     xr_delete(UIWpnParams);
+    xr_delete(UIWpnAddons);
     xr_delete(UIArtefactParams);
     xr_delete(UIProperties);
     xr_delete(UIOutfitInfo);
@@ -70,7 +70,7 @@ void CUIItemInfo::InitItemInfo(LPCSTR xml_name)
 
     if (uiXml.NavigateToNode("main_frame", 0))
     {
-        Frect wnd_rect;
+        Frect wnd_rect{};
         wnd_rect.x1 = uiXml.ReadAttribFlt("main_frame", 0, "x", 0);
         wnd_rect.y1 = uiXml.ReadAttribFlt("main_frame", 0, "y", 0);
 
@@ -129,6 +129,9 @@ void CUIItemInfo::InitItemInfo(LPCSTR xml_name)
         UIWpnParams = xr_new<CUIWpnParams>();
         UIWpnParams->InitFromXml(uiXml);
 
+        UIWpnAddons = xr_new<CUIWpnAddons>();
+        UIWpnAddons->InitFromXml(uiXml);
+
         UIArtefactParams = xr_new<CUIArtefactParams>();
         UIArtefactParams->InitFromXml(uiXml);
 
@@ -166,6 +169,7 @@ void CUIItemInfo::InitItemInfo(LPCSTR xml_name)
         UIItemImage->TextureOff();
         UIItemImageSize.set(UIItemImage->GetWidth(), UIItemImage->GetHeight());
     }
+
     if (uiXml.NavigateToNode("outfit_info", 0))
     {
         UIOutfitInfo = xr_new<CUIOutfitInfo>();
@@ -184,6 +188,10 @@ void CUIItemInfo::InitItemInfo(Fvector2 pos, Fvector2 size, LPCSTR xml_name)
 
 void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem, u32 item_price, LPCSTR trade_tip)
 {
+    // the previous item's icon cell
+    if (UIItemImage)
+        UIItemImage->DetachAll();
+
     if (!pCellItem)
     {
         m_pInvItem = nullptr;
@@ -197,7 +205,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
     if (!m_pInvItem)
         return;
 
-    Fvector2 pos;
+    Fvector2 pos{};
     pos.set(0.0f, 0.0f);
     if (UIName)
     {
@@ -284,7 +292,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
             pItem->SetFont(m_desc_info.pDescFont);
             pItem->SetWidth(UIDesc->GetDesiredChildWidth());
             pItem->SetTextComplexMode(true);
-            pItem->SetText(*pInvItem->ItemDescription());
+            pItem->SetText(pInvItem->ItemDescription().c_str());
             pItem->AdjustHeightToText();
             UIDesc->AddWindow(pItem, true);
         }
@@ -298,7 +306,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
         if (m_b_FitToHeight)
         {
             UIDesc->SetWndSize(Fvector2().set(UIDesc->GetWndSize().x, UIDesc->GetPadSize().y));
-            Fvector2 new_size;
+            Fvector2 new_size{};
             new_size.x = GetWndSize().x;
             new_size.y = UIDesc->GetWndPos().y + UIDesc->GetWndSize().y + 20.0f;
             new_size.x = _max(105.0f, new_size.x);
@@ -313,24 +321,19 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
     }
     if (UIItemImage)
     {
-        // Загружаем картинку
-        UIItemImage->SetShader(InventoryUtilities::GetEquipmentIconsShader());
+        // the item's icon is its cell in icon mode (the 3D model or the 2D icon with a weapon's addons, as in the inventory lists): the
+        // static takes the icon's inventory size, smaller to fit in its XML size
+        const Frect rect = pInvItem->m_icon_params.texture_rect();
+        const float w = rect.width() * UI().get_current_kx(), h = rect.height();
+        const float scale = std::min({1.f, UIItemImageSize.x / std::max(w, 1.f), UIItemImageSize.y / std::max(h, 1.f)});
+        UIItemImage->TextureOff();
+        UIItemImage->SetWidth(w * scale);
+        UIItemImage->SetHeight(h * scale);
 
-        Irect item_grid_rect = pInvItem->GetInvGridRect();
-        Frect texture_rect;
-        texture_rect.lt.set(item_grid_rect.x1 * INV_GRID_WIDTH, item_grid_rect.y1 * INV_GRID_HEIGHT);
-        texture_rect.rb.set(item_grid_rect.x2 * INV_GRID_WIDTH, item_grid_rect.y2 * INV_GRID_HEIGHT);
-        texture_rect.rb.add(texture_rect.lt);
-        UIItemImage->GetUIStaticItem().SetTextureRect(texture_rect);
-        UIItemImage->TextureOn();
-        UIItemImage->SetStretchTexture(true);
-        Fvector2 v_r = {item_grid_rect.x2 * INV_GRID_WIDTH2, item_grid_rect.y2 * INV_GRID_HEIGHT2};
-
-        v_r.x *= UI().get_current_kx();
-
-        UIItemImage->GetUIStaticItem().SetSize(v_r);
-        UIItemImage->SetWidth(v_r.x);
-        UIItemImage->SetHeight(v_r.y);
+        CUICellItem* cell = create_icon_cell_item(pInvItem);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(UIItemImage);
     }
 }
 
@@ -349,6 +352,9 @@ void CUIItemInfo::TryAddWpnInfo(CInventoryItem& pInvItem, CInventoryItem* pCompa
     {
         UIWpnParams->SetInfo(pCompareItem, pInvItem);
         UIDesc->AddWindow(UIWpnParams, false);
+
+        if (UIWpnAddons->SetInfo(pInvItem))
+            UIDesc->AddWindow(UIWpnAddons, false);
     }
 }
 

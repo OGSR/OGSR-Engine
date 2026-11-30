@@ -59,6 +59,9 @@ public:
     virtual CParticlesPlayer* cast_particles_player() { return this; }
     virtual IDamageSource* cast_IDamageSource() { return nullptr; }
     virtual CPHSoundPlayer* ph_sound_player() { return nullptr; }
+    // collide_snd_vol (local props: 3D cases): contact sound volume from the contact speed alone; false: the default by speed and mass,
+    // which keeps light objects silent
+    virtual bool CollideSndVolume(float normal_speed, float& volume) const { return false; }
     virtual CCharacterPhysicsSupport* character_physics_support() { return nullptr; }
     virtual const CCharacterPhysicsSupport* character_physics_support() const { return nullptr; }
     virtual CIKLimbsController* character_ik_controller() { return nullptr; }

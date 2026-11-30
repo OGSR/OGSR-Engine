@@ -112,6 +112,7 @@ void CSoundRender_Core::_clear()
     for (u32 sit = 0; sit < s_sources.size(); sit++)
         xr_delete(s_sources[sit]);
     s_sources.clear();
+    s_sources_index.clear();
 
     // remove emmiters
     for (u32 eit = 0; eit < s_emitters.size(); eit++)

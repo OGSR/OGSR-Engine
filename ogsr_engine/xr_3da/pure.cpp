@@ -10,4 +10,4 @@ void rp_AppDeactivate(void* p) { static_cast<pureAppDeactivate*>(p)->OnAppDeacti
 void rp_AppStart(void* p) { static_cast<pureAppStart*>(p)->OnAppStart(); };
 void rp_AppEnd(void* p) { static_cast<pureAppEnd*>(p)->OnAppEnd(); };
 void rp_DeviceReset(void* p) { static_cast<pureDeviceReset*>(p)->OnDeviceReset(); };
-void rp_ScreenResolutionChanged(void* p) { static_cast<pureScreenResolutionChanged*>(p)->OnScreenResolutionChanged(); };
+void rp_UIReset(void* p) { static_cast<pureUIReset*>(p)->OnUIReset(); };

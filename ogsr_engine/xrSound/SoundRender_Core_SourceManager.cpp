@@ -11,16 +11,14 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(LPCSTR name)
     _strlwr(id);
     if (strext(id))
         *strext(id) = 0;
-    for (u32 it = 0; it < s_sources.size(); it++)
-    {
-        if (0 == xr_strcmp(*s_sources[it]->fname, id))
-            return s_sources[it];
-    }
+    if (const auto it = s_sources_index.find(std::string_view{id}); it != s_sources_index.end())
+        return it->second;
 
     // Load a _new one
     CSoundRender_Source* S = xr_new<CSoundRender_Source>();
     S->load(id);
     s_sources.push_back(S);
+    s_sources_index.emplace(shared_str{id}, S);
     return S;
 }
 

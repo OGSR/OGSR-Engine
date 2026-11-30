@@ -200,8 +200,10 @@ void CParticlesPlayer::StopParticles(u16 sender_id, u16 bone_id, bool bDestroy)
     }
     else
     {
-        SBoneInfo* bi = get_bone_info(bone_id);
-        VERIFY(bi);
+        // the bone StartParticles played on: the nearest one in the particle bones (a wheel or door bone of a car often is not one itself)
+        SBoneInfo* bi = m_self_object ? get_nearest_bone_info(smart_cast<IKinematics*>(m_self_object->Visual()), bone_id) : nullptr;
+        if (!bi)
+            return;
         bi->StopParticles(sender_id, bDestroy);
     }
     UpdateParticles();
@@ -216,8 +218,10 @@ void CParticlesPlayer::StopParticles(const shared_str& ps_name, u16 bone_id, boo
     }
     else
     {
-        SBoneInfo* bi = get_bone_info(bone_id);
-        VERIFY(bi);
+        // the bone StartParticles played on: the nearest one in the particle bones (a wheel or door bone of a car often is not one itself)
+        SBoneInfo* bi = m_self_object ? get_nearest_bone_info(smart_cast<IKinematics*>(m_self_object->Visual()), bone_id) : nullptr;
+        if (!bi)
+            return;
         bi->StopParticles(ps_name, bDestroy);
     }
     UpdateParticles();
@@ -237,8 +241,10 @@ void CParticlesPlayer::AutoStopParticles(const shared_str& ps_name, u16 bone_id,
     }
     else
     {
-        SBoneInfo* bi = get_bone_info(bone_id);
-        VERIFY(bi);
+        // the bone StartParticles played on: the nearest one in the particle bones (a wheel or door bone of a car often is not one itself)
+        SBoneInfo* bi = m_self_object ? get_nearest_bone_info(smart_cast<IKinematics*>(m_self_object->Visual()), bone_id) : nullptr;
+        if (!bi)
+            return;
         SParticlesInfo* pInfo = bi->FindParticles(ps_name);
         if (pInfo)
             pInfo->life_time = life_time;

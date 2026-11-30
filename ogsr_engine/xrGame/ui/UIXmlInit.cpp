@@ -21,6 +21,9 @@
 #include "UITextureMaster.h"
 #include "UIDragDropListEx.h"
 #include "UIDragDropReferenceList.h"
+#include "UIIconParams.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include "UILines.h"
 
 extern int keyname_to_dik(LPCSTR);
@@ -69,9 +72,15 @@ Frect CUIXmlInit::GetFRect(CUIXml& xml_doc, LPCSTR path, int index)
     return rect;
 }
 
-bool CUIXmlInit::InitWindow(CUIXml& xml_doc, LPCSTR path, int index, CUIWindow* pWnd)
+bool CUIXmlInit::InitWindow(CUIXml& xml_doc, LPCSTR path, int index, CUIWindow* pWnd, bool fatal)
 {
-    R_ASSERT3(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    if (!nodeExist)
+    {
+        if (fatal)
+            R_ASSERT3(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+        return false;
+    }
 
     Fvector2 pos, size;
     pos.x = xml_doc.ReadAttribFlt(path, index, "x");
@@ -87,6 +96,8 @@ bool CUIXmlInit::InitWindow(CUIXml& xml_doc, LPCSTR path, int index, CUIWindow* 
     xr_strconcat(buf, path, ":window_name");
     if (xml_doc.NavigateToNode(buf, index))
         pWnd->SetWindowName(xml_doc.Read(buf, index, nullptr));
+    else
+        pWnd->SetWindowName(path);
 
     InitAutoStaticGroup(xml_doc, path, index, pWnd);
     //.	InitAutoFrameLineGroup		(xml_doc, path, index, pWnd);
@@ -125,6 +136,8 @@ bool CUIXmlInit::InitOptionsItem(CUIXml& xml_doc, LPCSTR path, int index, CUIOpt
                 d = CUIOptionsItem::sdVidRestart;
             else if (0 == _stricmp(depends, "snd"))
                 d = CUIOptionsItem::sdSndRestart;
+            else if (0 == _stricmp(depends, "ui"))
+                d = CUIOptionsItem::sdUIRestart;
             else if (0 == _stricmp(depends, "restart"))
                 d = CUIOptionsItem::sdSystemRestart;
             else if (0 == _stricmp(depends, "runtime"))
@@ -140,11 +153,12 @@ bool CUIXmlInit::InitOptionsItem(CUIXml& xml_doc, LPCSTR path, int index, CUIOpt
         return false;
 }
 
-bool CUIXmlInit::InitStatic(CUIXml& xml_doc, LPCSTR path, int index, CUIStatic* pWnd)
+bool CUIXmlInit::InitStatic(CUIXml& xml_doc, LPCSTR path, int index, CUIStatic* pWnd, bool fatal)
 {
-    R_ASSERT3(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    //R_ASSERT3(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
 
-    InitWindow(xml_doc, path, index, pWnd);
+    if (!InitWindow(xml_doc, path, index, pWnd, fatal))
+        return false;
 
     string256 buf;
     InitText(xml_doc, xr_strconcat(buf, path, ":text"), index, pWnd);
@@ -189,7 +203,7 @@ bool CUIXmlInit::InitStatic(CUIXml& xml_doc, LPCSTR path, int index, CUIStatic* 
         pWnd->ClipperOn();
     else
         pWnd->ClipperOff();
-		
+
     bool bComplexMode = xml_doc.ReadAttribInt(path, index, "complex_mode", 0) ? true : false;
     if (bComplexMode)
         pWnd->TextItemControl()->SetTextComplexMode(bComplexMode);
@@ -269,6 +283,10 @@ bool CUIXmlInit::InitCheck(CUIXml& xml_doc, LPCSTR path, int index, CUICheckButt
         pWnd->SetStateTextColor(color, S_Highlighted);
     }
 
+    bool bTextOnOff = xml_doc.ReadAttribInt(path, index, "show_on_off_text", 0) == 1;
+    if (bTextOnOff)
+        pWnd->SetCheckTextOnOff(bTextOnOff);
+
     InitOptionsItem(xml_doc, path, index, pWnd);
 
     return true;
@@ -326,6 +344,9 @@ bool CUIXmlInit::InitText(CUIXml& xml_doc, LPCSTR path, int index, CUILines* pLi
         pLines->SetTextAlignment(CGameFont::alRight);
     else if (0 == xr_strcmp(al, "l"))
         pLines->SetTextAlignment(CGameFont::alLeft);
+    else if (0 == xr_strcmp(al, "j"))
+        pLines->SetTextAlignment(CGameFont::alJustified);
+
 
     al = xml_doc.ReadAttrib(path, index, "vert_align", "");
 
@@ -590,6 +611,14 @@ bool CUIXmlInit::InitProgressBar(CUIXml& xml_doc, LPCSTR path, int index, CUIPro
     {
         mode = CUIProgressBar::om_down;
     }
+    else if (_stricmp(mode_str, "from_center") == 0)
+    {
+        mode = CUIProgressBar::om_fromcenter;
+    }
+    else if (_stricmp(mode_str, "vert_from_center") == 0)
+    {
+        mode = CUIProgressBar::om_vfromcenter;
+    }
 
     pWnd->InitProgressBar(pos, size, mode);
 
@@ -631,8 +660,12 @@ bool CUIXmlInit::InitProgressBar(CUIXml& xml_doc, LPCSTR path, int index, CUIPro
 
         xr_strconcat(buf, path, ":middle_color");
 
-        color = GetColor(xml_doc, buf, index, 0xff);
-        pWnd->m_middleColor.set(color);
+        if (xml_doc.NavigateToNode(buf, 0))
+        {
+            color = GetColor(xml_doc, buf, index, 0xff);
+            pWnd->m_middleColor.set(color);
+            pWnd->m_bUseMiddleColor = true;
+        }
 
         xr_strconcat(buf, path, ":max_color");
 
@@ -987,17 +1020,64 @@ bool CUIXmlInit::InitTexture(CUIXml& xml_doc, LPCSTR path, int index, ITextureOw
     LPCSTR texture = nullptr;
     LPCSTR shader = nullptr;
     xr_strconcat(buf, path, ":texture");
-    if (xml_doc.NavigateToNode(buf))
+    const bool has_texture_node = xml_doc.NavigateToNode(buf);
+    if (has_texture_node)
     {
         texture = xml_doc.Read(buf, index, nullptr);
         shader = xml_doc.ReadAttrib(buf, index, "shader", nullptr);
     }
+
+    bool item_icon{};
+
     if (texture)
     {
         if (shader)
             pWnd->InitTextureEx(texture, shader);
         else
             pWnd->InitTexture(texture);
+    }
+    else if (LPCSTR item_section = has_texture_node ? xml_doc.ReadAttrib(buf, index, "item_section", nullptr) : nullptr)
+    {
+        // <texture item_section="..."/>: the inventory icon of an item section, a cell in icon mode inside the static (its 3D model or 2D
+        // icon with a weapon's addons, as in the inventory lists). Attributes: hover="1" (lit under the cursor), highlight="selected"
+        // (CUICellItem::HighlightByName), scope / silencer / launcher="1" (a weapon's attached addons), icon_group. A section that is not an
+        // item (no class or inventory grid): the 2D icon texture, as CIconParams:set_shader
+        CUIStatic* st = dynamic_cast<CUIStatic*>(pWnd);
+        ASSERT_FMT(pSettings->section_exist(item_section), "XML [%s] node [%s]: item_section [%s] does not exist", xml_doc.m_xml_file_name, buf, item_section);
+        const bool has_icon_group = xml_doc.HasNodeAttribute(buf, index, "icon_group");
+        const int icon_group = xml_doc.ReadAttribInt(buf, index, "icon_group", 0);
+        if (st)
+        {
+            if (CUIWindow* old = st->FindChild(item_icon_cell_name); old && old->GetParent() == st)
+                st->DetachChild(old);
+        }
+        if (st && is_cell_item_section(item_section))
+        {
+            CUICellItem* cell = create_cell_item(item_section);
+            cell->SetAutoDelete(true);
+            cell->SetWindowName(item_icon_cell_name);
+            if (has_icon_group)
+            {
+                cell->IconParams().icon_group = icon_group;
+                cell->IconParams().set_shader(cell);
+            }
+            st->TextureOff();
+            // a weapon's attached addons, before InitIcon
+            cell->Params().is_scope = !!xml_doc.ReadAttribInt(buf, index, "scope", 0);
+            cell->Params().is_silencer = !!xml_doc.ReadAttribInt(buf, index, "silencer", 0);
+            cell->Params().is_launcher = !!xml_doc.ReadAttribInt(buf, index, "launcher", 0);
+            cell->InitIcon(st);
+            cell->SetHoverHighlight(!!xml_doc.ReadAttribInt(buf, index, "hover", 0));
+            cell->SetScriptHighlight(CUICellItem::HighlightByName(xml_doc.ReadAttrib(buf, index, "highlight", nullptr)));
+        }
+        else if (st)
+        {
+            CIconParams icon(item_section);
+            if (has_icon_group)
+                icon.icon_group = icon_group;
+            icon.set_shader(st);
+            item_icon = true;
+        }
     }
     //--------------------
     Frect rect;
@@ -1006,7 +1086,7 @@ bool CUIXmlInit::InitTexture(CUIXml& xml_doc, LPCSTR path, int index, ITextureOw
     rect.x2 = rect.x1 + xml_doc.ReadAttribFlt(buf, index, "width", 0);
     rect.y2 = rect.y1 + xml_doc.ReadAttribFlt(buf, index, "height", 0);
 
-    bool stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch") ? true : false;
+    bool stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch", item_icon ? 1 : 0) ? true : false;
     pWnd->SetStretchTexture(stretch_flag);
 
     u32 color = GetColor(xml_doc, buf, index, 0xff);
@@ -1169,26 +1249,21 @@ bool CUIXmlInit::InitAlignment(CUIXml& xml_doc, const char* path, int index, flo
 
 void CUIXmlInit::InitColorDefs()
 {
-    if (nullptr != m_pColorDefs)
-        return;
-
-    m_pColorDefs = xr_new<ColorDefs>();
+    if (!m_pColorDefs)
+        m_pColorDefs = xr_new<ColorDefs>();
 
     CUIXml uiXml;
     uiXml.Load(CONFIG_PATH, UI_PATH, COLOR_DEFINITIONS);
 
-    int num = uiXml.GetNodesNum("colors", 0, "color");
+    const auto num = uiXml.GetNodesNum("colors", 0, "color");
 
-    shared_str name;
-    int r, b, g, a;
-
-    for (int i = 0; i < num; ++i)
+    for (size_t i = 0; i < num; ++i)
     {
-        name = uiXml.ReadAttrib("color", i, "name", "");
-        r = uiXml.ReadAttribInt("color", i, "r", 0);
-        g = uiXml.ReadAttribInt("color", i, "g", 0);
-        b = uiXml.ReadAttribInt("color", i, "b", 0);
-        a = uiXml.ReadAttribInt("color", i, "a", 255);
+        const shared_str name = uiXml.ReadAttrib("color", i, "name", "");
+        const int r = uiXml.ReadAttribInt("color", i, "r", 0);
+        const int g = uiXml.ReadAttribInt("color", i, "g", 0);
+        const int b = uiXml.ReadAttribInt("color", i, "b", 0);
+        const int a = uiXml.ReadAttribInt("color", i, "a", 255);
 
         (*m_pColorDefs)[name] = color_argb(a, r, g, b);
     }
@@ -1329,8 +1404,7 @@ bool CUIXmlInit::InitComboBox(CUIXml& xml_doc, LPCSTR path, int index, CUIComboB
     string512 _path;
     xr_strconcat(_path, path, ":list_font");
     InitFont(xml_doc, _path, index, color, pFont);
-    //.	pWnd->SetFont				(pFont);
-    pWnd->m_list_box.SetFont(pFont);
+    pWnd->SetFont(pFont);
     pWnd->m_list_box.SetTextColor(color);
 
     xr_strconcat(_path, path, ":text_color:e");

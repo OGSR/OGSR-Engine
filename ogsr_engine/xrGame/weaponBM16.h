@@ -8,19 +8,10 @@ class CWeaponBM16 : public CWeaponShotgun
     typedef CWeaponShotgun inherited;
 
 public:
-    virtual ~CWeaponBM16();
-    virtual void Load(LPCSTR section);
+    virtual ~CWeaponBM16() = default;
 
 protected:
-    virtual void PlayAnimShoot();
-    virtual void PlayAnimReload();
-    virtual void PlayReloadSound();
-    virtual void PlayAnimIdle();
-    virtual void PlayAnimIdleMoving();
-    virtual void PlayAnimIdleSprint();
-    virtual void PlayAnimShow();
-    virtual void PlayAnimHide();
-    virtual void PlayAnimBore();
+    virtual bool GetSuffixMagSize() override { return true; };
 
     size_t GetWeaponTypeForCollision() const override { return BM_16; }
 

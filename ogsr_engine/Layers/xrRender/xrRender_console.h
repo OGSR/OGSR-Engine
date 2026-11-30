@@ -46,6 +46,11 @@ extern float ps_r_alphatest_threshold;
 
 extern ECORE_API Fvector3 ps_r_taa_jitter;
 extern Fvector2 ps_r_taa_jitter_full;
+
+// 3D models in UI (r4_ui_models.cpp)
+extern int ps_r_ui3d_ssaa, ps_r_ui3d_ssaa_small;
+extern Fvector3 ps_r_ui3d_key_dir, ps_r_ui3d_key_color, ps_r_ui3d_fill_dir, ps_r_ui3d_fill_color, ps_r_ui3d_ambient;
+extern float ps_r_ui3d_exposure, ps_r_ui3d_mipbias;
 extern ECORE_API float ps_r_cas;
 
 extern ECORE_API u32 ps_r_ao_quality; //	=	0;
@@ -78,8 +83,6 @@ extern ECORE_API float ps_r__tf_Mipbias, ps_r__tf_Mipbias_SMAP;
 extern float ps_r2_ls_slope_bias;
 extern float ps_r2_ls_slope_bias_clamp;
 
-extern float ps_r2_no_details_radius;
-extern float ps_r2_no_rain_radius;
 
 // R2
 extern ECORE_API float ps_r2_ssaLOD_A;

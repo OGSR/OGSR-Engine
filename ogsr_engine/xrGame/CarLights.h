@@ -10,6 +10,7 @@ struct SCarLight
     ref_light light_render;
     //ref_glow glow_render;
     u16 bone_id;
+    Fvector m_offset{}; // section key position: in the bone's space
     CCarLights* m_holder;
     SCarLight();
     ~SCarLight();
@@ -30,6 +31,8 @@ class CCarLights
 public:
     void ParseDefinitions();
     void Init(CCar* pcar);
+    // deletes the lights (their render lights with them)
+    void Clear();
     void Update();
     CCar* PCar() { return m_pcar; }
     void SwitchHeadLights();
@@ -38,6 +41,14 @@ public:
     bool IsLight(u16 bone_id);
     bool findLight(u16 bone_id, SCarLight*& light);
     bool IsOn();
+    // [lights] stoplights / reverselights: switched by the drive code (CCar::SwitchStopLights / SwitchReverseLights)
+    void TurnOnStopLights();
+    void TurnOffStopLights();
+    void TurnOnReverseLights();
+    void TurnOffReverseLights();
+    // [lights] indoorlights: on while one of indoorlightdoors is open (CCar::UpdateIndoorLights)
+    void SwitchIndoorLights(bool on);
+    void ResetOff();
     CCarLights();
     ~CCarLights();
 
@@ -50,7 +61,13 @@ protected:
 
         bool operator()(const SCarLight* light) const { return light->bone_id == m_light->bone_id; }
     };
-    LIGHTS_STORAGE m_lights;
+    void ParseLights(LPCSTR key, LIGHTS_STORAGE& lights);
+
+    LIGHTS_STORAGE m_lights; // headlights
+    LIGHTS_STORAGE m_stopLights;
+    LIGHTS_STORAGE m_reverseLights;
+    LIGHTS_STORAGE m_indoorLights;
+    bool m_indoor_on{};
     CCar* m_pcar;
     bool m_is_on;
     /*

@@ -138,6 +138,9 @@ void CHUDTarget::Render()
     if (const auto Wpn = smart_cast<CWeapon*>(active_item); Wpn && (/*Wpn->IsLaserOn() ||*/ Wpn->GetState() == CWeapon::EWeaponStates::eReload))
         need_to_show_cursor = false;
 
+    if (psActorFlags.test(AF_CROSSHAIR_DBG))
+        need_to_show_cursor = true;
+
     if (!need_to_show_cursor)
     {
         fuzzyShowInfo = 0.f;

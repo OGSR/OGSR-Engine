@@ -233,7 +233,7 @@ bool CScriptGameObject::critically_wounded()
 
 bool CScriptGameObject::IsInvBoxEmpty()
 {
-    CInventoryBox* ib = smart_cast<CInventoryBox*>(&object());
+    IInventoryBox* ib = smart_cast<IInventoryBox*>(&object());
     if (!ib)
         return (false);
     else

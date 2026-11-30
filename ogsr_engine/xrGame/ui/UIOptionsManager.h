@@ -15,10 +15,13 @@ public:
     void OptionsPostAccept();
     void DoVidRestart();
     void DoSndRestart();
+    void DoUIRestart();
     void DoSystemRestart();
 
-    bool NeedSystemRestart() { return 0 != (m_restart_flags & e_system_restart); }
-    bool NeedVidRestart() { return 0 != (m_restart_flags & e_vid_restart); }
+    bool NeedSystemRestart() const { return 0 != (m_restart_flags & e_system_restart); }
+    bool NeedVidRestart() const { return 0 != (m_restart_flags & e_vid_restart); }
+    bool NeedSndRestart() const { return 0 != (m_restart_flags & e_snd_restart); }
+    bool NeedUIRestart() const { return 0 != (m_restart_flags & e_ui_restart); }
     void SendMessage2Group(const shared_str& group, const char* message);
 
     void RegisterItem(CUIOptionsItem* item, const shared_str& group);
@@ -36,7 +39,8 @@ protected:
     {
         e_vid_restart = (1 << 0),
         e_snd_restart = (1 << 1),
-        e_system_restart = (1 << 2)
+        e_ui_restart = (1 << 2),
+        e_system_restart = (1 << 3)
     };
     u16 m_restart_flags;
 };

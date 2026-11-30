@@ -171,10 +171,9 @@ bool CSE_ALifeDynamicObject::redundant() const { return (false); }
 
 /// ---------------------------- CSE_ALifeInventoryBox ---------------------------------------------
 
-void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
+// the items inside a container (a stash, a car trunk) go online and offline with it
+static void add_online_children(CSE_ALifeDynamicObjectVisual* object)
 {
-    CSE_ALifeDynamicObjectVisual* object = (this);
-
     NET_Packet tNetPacket;
     ClientID clientID;
     clientID.set(object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value() : 0);
@@ -195,7 +194,7 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         //			Msg					("[LSS] Spawning item
         //[%s][%s][%d]",l_tpALifeInventoryItem->base()->name_replace(),*l_tpALifeInventoryItem->base()->s_name,l_tpALifeDynamicObject->ID);
         Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal, l_tpALifeInventoryItem->base()->name_replace(),
-            l_tpALifeInventoryItem->base()->ID, ID, name_replace(), "*SERVER*");
+            l_tpALifeInventoryItem->base()->ID, object->ID, object->name_replace(), "*SERVER*");
 #endif
 
         l_tpALifeDynamicObject->o_Position = object->o_Position;
@@ -204,13 +203,17 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         l_tpALifeDynamicObject->s_flags.And(u16(-1) ^ M_SPAWN_UPDATE);
         l_tpALifeDynamicObject->m_bOnline = true;
     }
+}
 
+void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
+{
+    add_online_children(this);
     CSE_ALifeDynamicObjectVisual::add_online(update_registries);
 }
 
-void CSE_ALifeInventoryBox::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+static void add_offline_children(CSE_ALifeDynamicObjectVisual* object, const xr_vector<ALife::_OBJECT_ID>& saved_children)
 {
-    CSE_ALifeDynamicObjectVisual* object = (this);
+    const auto ID = object->ID;
 
     for (u32 i = 0, n = saved_children.size(); i < n; ++i)
     {
@@ -224,7 +227,7 @@ void CSE_ALifeInventoryBox::add_offline(const xr_vector<ALife::_OBJECT_ID>& save
         //		if (psAI_Flags.test(aiALife))
         //			Msg					("[LSS] Destroying item [%s][%s][%d]",inventory_item->base()->name_replace(),*inventory_item->base()->s_name,inventory_item->base()->ID);
         Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal, inventory_item->base()->name_replace(),
-            inventory_item->base()->ID, ID, name_replace(), "*SERVER*");
+            inventory_item->base()->ID, ID, object->name_replace(), "*SERVER*");
 #endif
 
         ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
@@ -240,11 +243,28 @@ void CSE_ALifeInventoryBox::add_offline(const xr_vector<ALife::_OBJECT_ID>& save
         child->clear_client_data();
         object->alife().graph().add(child, child->m_tGraphID, false);
         //		object->alife().graph().attach	(*object,inventory_item,child->m_tGraphID,true);
-        alife().graph().remove(child, child->m_tGraphID);
-        children.push_back(child->ID);
+        object->alife().graph().remove(child, child->m_tGraphID);
+        object->children.push_back(child->ID);
         child->ID_Parent = ID;
     }
+}
 
+void CSE_ALifeInventoryBox::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+{
+    add_offline_children(this, saved_children);
+    CSE_ALifeDynamicObjectVisual::add_offline(saved_children, update_registries);
+}
+
+// the car trunk (CCar is an IInventoryBox): without these the items saved in a car never spawned again after a load
+void CSE_ALifeCar::add_online(const bool& update_registries)
+{
+    add_online_children(this);
+    CSE_ALifeDynamicObjectVisual::add_online(update_registries);
+}
+
+void CSE_ALifeCar::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+{
+    add_offline_children(this, saved_children);
     CSE_ALifeDynamicObjectVisual::add_offline(saved_children, update_registries);
 }
 

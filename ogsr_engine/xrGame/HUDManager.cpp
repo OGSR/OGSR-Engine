@@ -24,8 +24,6 @@ CUIGameCustom* CurrentGameUI() { return HUD().GetGameUI(); }
 
 CFontManager::CFontManager()
 {
-    Device.seqDeviceReset.Add(this, REG_PRIORITY_HIGH);
-
     InitializeFonts();
 }
 
@@ -130,8 +128,6 @@ CGameFont* CFontManager::InitializeCustomFont(const char* section, const u32 fla
 
 CFontManager::~CFontManager()
 {
-    Device.seqDeviceReset.Remove(this);
-
     pFontMedium = nullptr;
     pFontStat = nullptr;
 
@@ -158,7 +154,8 @@ void CFontManager::Render()
         font->OnRender();
     }
 }
-void CFontManager::OnDeviceReset() { InitializeFonts(); }
+
+void CFontManager::OnUIReset() { InitializeFonts(); }
 
 //--------------------------------------------------------------------
 CHUDManager::CHUDManager() : pUIGame(nullptr), m_pHUDTarget(xr_new<CHUDTarget>()) {}
@@ -339,8 +336,6 @@ void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Gre
 // ------------------------------------------------------------------------------------
 
 #include "ui/UIMainIngameWnd.h"
-extern CUIXml* pWpnScopeXml;
-
 void CHUDManager::Load()
 {
     if (!pUIGame)
@@ -353,11 +348,9 @@ void CHUDManager::Load()
     }
 }
 
-void CHUDManager::OnScreenResolutionChanged()
+void CHUDManager::OnUIReset()
 {
     pUIGame->HideShownDialogs();
-
-    xr_delete(pWpnScopeXml);
 
     pUIGame->UnLoad();
     pUIGame->Load();

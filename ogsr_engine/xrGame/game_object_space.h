@@ -24,6 +24,11 @@ enum ECallbackType
     eMapLocationAdded,
 
     eUseObject,
+    eBeforeUseObject,
+
+    eOnKeyPress,
+    eOnKeyRelease,
+    eOnKeyHold,
 
     eHit,
 
@@ -59,6 +64,11 @@ enum ECallbackType
     eWeaponNoAmmoAvailable,
 
     eOnFootstep,
+
+    eCellItemFocus,
+    eCellItemFocusLost,
+    eCellItemSelect,
+    eOnCellItemMouse,
 
     eDummy = u32(-1),
 };

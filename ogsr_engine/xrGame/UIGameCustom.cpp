@@ -15,6 +15,7 @@
 #include "Actor.h"
 #include "Inventory.h"
 #include "game_cl_base.h"
+#include "ui/UIInventoryUtilities.h"
 
 #include "../xr_3da/x_ray.h"
 
@@ -40,6 +41,12 @@ CUIGameCustom::~CUIGameCustom()
 {
     delete_data(m_custom_statics);
     g_b_ClearGameCaptions = false;
+}
+
+void CUIGameCustom::OnUIReset()
+{
+    InventoryUtilities::DestroyShaders();
+    InventoryUtilities::CreateShaders();
 }
 
 void CUIGameCustom::OnFrame()

@@ -145,4 +145,5 @@
 #include "smart_cover_object.h"
 #include "ui/FactionState.h"
 #include "actor.h"
+#include "script_rq_result.h"
 #endif

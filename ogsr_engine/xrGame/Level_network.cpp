@@ -18,6 +18,7 @@
 #include "ui/UIGameTutorial.h"
 #include "ui/UIPdaWnd.h"
 #include "script_vars_storage.h"
+#include "LocalProp.h"
 #include "../xrPhysics/PhysicsCommon.h"
 
 const int max_objects_size = 2 * 1024;
@@ -39,6 +40,9 @@ void CLevel::remove_objects()
 
 //#pragma todo("Разобраться зачем это тут было, мб щас не надо.")
     //Game().reset_ui();
+
+    // client-only props: queued for destroy here, destroyed by the queue processing below (the server does not know them)
+    local_props().clear();
 
     int loop = 5;
     while (loop)

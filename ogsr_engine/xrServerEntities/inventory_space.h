@@ -53,11 +53,11 @@ struct SInvItemPlace
     };
 };
 
-extern u16 INV_STATE_LADDER;
-extern u16 INV_STATE_CAR;
-extern u16 INV_STATE_BLOCK_ALL;
-extern u16 INV_STATE_INV_WND;
-extern u16 INV_STATE_BUY_MENU;
+constexpr u16 INV_STATE_BLOCK_ALL = 0xffff;
+constexpr u16 INV_STATE_LADDER = INV_STATE_BLOCK_ALL;
+constexpr u16 INV_STATE_CAR = INV_STATE_BLOCK_ALL;
+constexpr u16 INV_STATE_INV_WND = INV_STATE_BLOCK_ALL;
+constexpr u16 INV_STATE_BUY_MENU = INV_STATE_BLOCK_ALL;
 
 struct II_BriefInfo
 {

@@ -23,6 +23,8 @@ void dxUIRender::SetShader(IUIShader& shader)
     VERIFY(&pShader);
     VERIFY(pShader->hShader);
     RCache.set_Shader(pShader->hShader);
+    // a 3D model tile's outline for this draw (also when the shader stayed the same: the binders only run on a constant table change)
+    CUIModels::apply_outline(RCache);
 }
 
 void dxUIRender::SetScissor(Irect* rect)

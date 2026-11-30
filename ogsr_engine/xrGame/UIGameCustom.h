@@ -57,7 +57,7 @@ typedef xr_vector<SGameWeathers> GAME_WEATHERS;
 typedef xr_vector<SGameWeathers>::iterator GAME_WEATHERS_IT;
 typedef xr_vector<SGameWeathers>::const_iterator GAME_WEATHERS_CIT;
 
-class CUIGameCustom : public DLL_Pure, public CDialogHolder
+class CUIGameCustom : public DLL_Pure, public CDialogHolder, public CUIResetNotifier
 {
 protected:
     CUIWindow* m_window;
@@ -85,7 +85,7 @@ public:
 
     virtual void Render();
     virtual void OnFrame();
-
+    virtual void OnUIReset() override;
     IC CUIActorMenu& ActorMenu() const { return *m_ActorMenu; }
     IC CUIPdaWnd& PdaMenu() const { return *m_PdaMenu; }
     bool ShowActorMenu();
@@ -100,8 +100,8 @@ public:
     void ShowCrosshair(bool b) { psHUD_Flags.set(HUD_CROSSHAIR_RT, b); }
     bool CrosshairShown() { return !!psHUD_Flags.test(HUD_CROSSHAIR_RT); }
 
-    virtual void HideShownDialogs() {};
-
+    virtual void HideShownDialogs() {}
+    virtual void ReinitDialogs() {}
     StaticDrawableWrapper* AddCustomStatic(LPCSTR id, bool bSingleInstance);
     StaticDrawableWrapper* GetCustomStatic(LPCSTR id);
     void RemoveCustomStatic(LPCSTR id);

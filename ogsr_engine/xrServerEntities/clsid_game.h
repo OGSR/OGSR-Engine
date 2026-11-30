@@ -130,6 +130,8 @@ constexpr CLASS_ID CLSID_OBJECT_CLIMABLE = make_clsid("O_CLMBL ");
 //
 constexpr CLASS_ID CLSID_PH_SKELETON_OBJECT = make_clsid("P_SKELET");
 constexpr CLASS_ID CLSID_OBJECT_PHYSIC = make_clsid("O_PHYSIC");
+// client-only spawn-and-drop prop (LocalProp.h): 3D cases, debris; never saved, not an inventory item
+constexpr CLASS_ID CLSID_LOCAL_PROP = make_clsid("L_PROP  ");
 constexpr CLASS_ID CLSID_PHYSICS_DESTROYABLE = make_clsid("P_DSTRBL");
 constexpr CLASS_ID CLSID_INVENTORY_BOX = make_clsid("O_INVBOX");
 

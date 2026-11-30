@@ -169,6 +169,10 @@ void CSoundPlayer::play(u32 internal_type, u32 max_start_time, u32 min_start_tim
         return;
     }
 
+    ref_sound* source = (*I).second.second->random(id);
+    if (!source)
+        return;
+
     remove_inappropriate_sounds(sound.m_synchro_mask);
 
     CSoundSingle sound_single;
@@ -192,7 +196,7 @@ void CSoundPlayer::play(u32 internal_type, u32 max_start_time, u32 min_start_tim
         sg_SourceType
     );
     /**/
-    sound_single.m_sound->clone((*I).second.second->random(id), st_Effect, sg_SourceType);
+    sound_single.m_sound->clone(*source, st_Effect, sg_SourceType);
 
     sound_single.m_sound->_p->g_object = m_object;
     sound_single.m_sound->_p->g_userdata = (*I).second.first.m_data;
@@ -228,32 +232,27 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
 {
     m_last_sound_id = u32(-1);
+    m_type = params.m_type;
 
     seed(u32(CPU::QPC() & 0xffffffff));
     m_sounds.clear();
+    m_names.clear();
     for (int j = 0, N = _GetItemCount(*params.m_sound_prefix); j < N; ++j)
     {
         string_path fn, s, temp;
         _GetItem(*params.m_sound_prefix, j, temp);
         xr_strconcat(s, *params.m_sound_player_prefix, temp);
         if (FS.exist(fn, "$game_sounds$", s, ".ogg"))
-        {
-            ref_sound* temp = add(params.m_type, s);
-            if (temp)
-                m_sounds.push_back(temp);
-        }
+            m_names.emplace_back(s);
         for (u32 i = 0; i < params.m_max_count; ++i)
         {
             string256 name;
             xr_sprintf(name, "%s%d", s, i);
             if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
-            {
-                ref_sound* temp = add(params.m_type, name);
-                if (temp)
-                    m_sounds.push_back(temp);
-            }
+                m_names.emplace_back(name);
         }
     }
+    m_sounds.resize(m_names.size(), nullptr);
 #ifdef DEBUG
     if (m_sounds.empty())
         Msg("- There are no sounds with prefix %s", *params.m_sound_prefix);
@@ -262,19 +261,26 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
 
 CSoundPlayer::CSoundCollection::~CSoundCollection()
 {
-#ifdef DEBUG
-    xr_vector<ref_sound*>::iterator I = m_sounds.begin();
-    xr_vector<ref_sound*>::iterator E = m_sounds.end();
-    for (; I != E; ++I)
+    for (ref_sound*& snd : m_sounds)
     {
-        VERIFY(*I);
-        VERIFY(!(*I)->_feedback());
+        if (!snd)
+            continue;
+        VERIFY(!snd->_feedback());
+        xr_delete(snd);
     }
-#endif
-    delete_data(m_sounds);
+    m_sounds.clear();
 }
 
-const ref_sound& CSoundPlayer::CSoundCollection::random(const u32& id)
+ref_sound* CSoundPlayer::CSoundCollection::get(u32 id)
+{
+    if (id >= m_sounds.size())
+        return nullptr;
+    if (!m_sounds[id])
+        m_sounds[id] = add(m_type, m_names[id].c_str());
+    return m_sounds[id];
+}
+
+ref_sound* CSoundPlayer::CSoundCollection::random(const u32& id)
 {
     VERIFY(!m_sounds.empty());
 
@@ -282,13 +288,13 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(const u32& id)
     {
         m_last_sound_id = id;
         VERIFY(id < m_sounds.size());
-        return (*m_sounds[id]);
+        return get(id);
     }
 
     if (m_sounds.size() <= 2)
     {
         m_last_sound_id = CRandom32::random(m_sounds.size());
-        return (*m_sounds[m_last_sound_id]);
+        return get(m_last_sound_id);
     }
 
     u32 result;
@@ -298,5 +304,5 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(const u32& id)
     } while (result == m_last_sound_id);
 
     m_last_sound_id = result;
-    return (*m_sounds[result]);
+    return get(result);
 }

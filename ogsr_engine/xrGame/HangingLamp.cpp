@@ -114,6 +114,7 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
     light_render->set_color(clr);
     light_render->set_cone(lamp->spot_cone_angle);
     light_render->set_texture(*lamp->light_texture);
+    light_render->set_moveable(m_animated);
 
     if (need_force_volumetric)
     {
@@ -142,6 +143,7 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
         light_ambient->set_color(clr);
         light_ambient->set_texture(*lamp->m_ambient_texture);
         light_ambient->set_virtual_size(lamp->m_virtual_size);
+        light_ambient->set_moveable(m_animated);
     }
 
     fHealth = lamp->m_health;

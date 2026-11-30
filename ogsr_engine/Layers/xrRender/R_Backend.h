@@ -264,6 +264,10 @@ public:
 
     void Invalidate();
 
+    // every shader resource slot unbound (the cache and the device): a target written next as a render target is not left bound as a texture
+    // in the cache while the device has dropped it (3D models in UI: the tile's scratch targets, CUIModels::render)
+    void unbind_textures();
+
     // tmp
     ICF void set_Format(SDeclaration* _decl);
 
@@ -626,8 +630,6 @@ public:
             SRVSManager.SetCSResource(slot, nullptr);
         cs_srv_count = 0;
     }
-
-    //ICF void Compute(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ);
 
     void gpu_mark_begin(const wchar_t* name);
     void gpu_mark_end();

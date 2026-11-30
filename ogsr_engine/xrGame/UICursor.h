@@ -3,7 +3,7 @@
 #include "ui_base.h"
 class CUIStatic;
 
-class CUICursor : public pureRender, public pureScreenResolutionChanged
+class CUICursor : public pureRender, public CUIResetNotifier
 {
     bool bVisible;
     Fvector2 vPos;
@@ -15,14 +15,14 @@ class CUICursor : public pureRender, public pureScreenResolutionChanged
 public:
     CUICursor();
     virtual ~CUICursor();
-    virtual void OnRender();
+    void OnRender() override;
+    void OnUIReset() override;
 
     Fvector2 GetCursorPositionDelta();
 
     Fvector2 GetCursorPosition();
     void SetUICursorPosition(const Fvector2& pos);
     void UpdateCursorPosition(int _dx, int _dy);
-    virtual void OnScreenResolutionChanged();
 
     bool IsVisible() { return bVisible; }
     void Show() { bVisible = true; }

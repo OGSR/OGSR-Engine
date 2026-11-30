@@ -462,11 +462,22 @@ struct SWheelState
     void write(NET_Packet& P);
     float health;
 };
+struct SPartState
+{
+    void read(NET_Packet& P);
+    void write(NET_Packet& P);
+    u8 installed;
+    float condition;
+};
 xr_vector<SDoorState> door_states;
 xr_vector<SWheelState> wheel_states;
+xr_vector<SPartState> part_states; // empty - parts were never initialized (fresh spawn)
+float fuel; // litres, < 0 - never saved (fresh spawn)
 float health;
 CSE_ALifeCar(LPCSTR caSection);
 virtual ~CSE_ALifeCar();
+virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries); // the trunk items
+virtual void add_online(const bool& update_registries);
 virtual bool used_ai_locations() const;
 virtual void load(NET_Packet& tNetPacket);
 virtual bool can_save() const;

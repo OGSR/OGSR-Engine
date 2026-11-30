@@ -50,7 +50,7 @@ struct HUD_SOUND_ITEM
 
 class HUD_SOUND_COLLECTION
 {
-    xr_vector<HUD_SOUND_ITEM> m_sound_items;
+    //xr_vector<HUD_SOUND_ITEM> m_sound_items;
 public:
     HUD_SOUND_ITEM* FindSoundItem(LPCSTR alias, bool b_assert);
 
@@ -58,6 +58,7 @@ public:
     ~HUD_SOUND_COLLECTION();
     shared_str m_alias;
 
+    xr_vector<HUD_SOUND_ITEM> m_sound_items; //Alundaio: made public
     void PlaySound(LPCSTR alias, const Fvector& position, const CObject* parent, bool hud_mode, bool looped = false, bool overlap = false, u8 index = u8(-1));
 
     void StopSound(LPCSTR alias);
@@ -70,7 +71,7 @@ public:
 
 class HUD_SOUND_COLLECTION_LAYERED
 {
-    xr_vector<HUD_SOUND_COLLECTION> m_sound_items;
+    xr_vector<HUD_SOUND_COLLECTION> m_sound_layered_items;
 
 public:
     ~HUD_SOUND_COLLECTION_LAYERED();

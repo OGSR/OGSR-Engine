@@ -18,6 +18,7 @@ class CUIFrameLineWnd;
 class CUIFrameWindow;
 class CUICharacterInfo;
 class CUIScrollView;
+class CUI3dStatic;
 
 class CUIRankingWnd : public CUIWindow, public CUIWndCallback
 {
@@ -43,6 +44,10 @@ private:
     CUIFrameWindow* m_favorite_weapon_over;
     CUIStatic* m_monster_icon_back;
     CUIStatic* m_monster_icon;
+    // the best monster's model (ui3d_cell_icons: enabled_for_pda_monster_icon) over its picture: rotated by the mouse as the actor's in the
+    // inventory - drag tilts it, the wheel turns it round
+    CUI3dStatic* m_monster_model{};
+    Fvector m_monster_model_hpb{}; // the model's view, the wheel changing its heading
     CUIStatic* m_favorite_weapon_bckgrnd;
     CUIStatic* m_favorite_weapon_icon;
 
@@ -63,7 +68,8 @@ private:
     u32 m_stat_count;
     LPCSTR m_last_monster_icon_back;
     LPCSTR m_last_monster_icon;
-    LPCSTR m_last_weapon_icon;
+    shared_str m_last_weapon_icon;
+    shared_str m_last_monster_section;
 
 public:
     CUIRankingWnd();
@@ -73,6 +79,7 @@ public:
     virtual void Update();
     virtual void DrawHint();
     virtual void ResetAll();
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
 
     void Init();
     void update_info();

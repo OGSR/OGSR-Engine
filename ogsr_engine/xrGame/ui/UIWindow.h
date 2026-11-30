@@ -22,8 +22,9 @@ public:
 
     ////////////////////////////////////
     // работа с дочерними и родительскими окнами
-    virtual void AttachChild(CUIWindow* pChild);
-    virtual void DetachChild(CUIWindow* pChild);
+    virtual void AttachChild(CUIWindow* pChild, bool bottom = false);
+    virtual void DetachChild(CUIWindow* pChild, bool from_destructor = false);
+    virtual void DoDetachChild(CUIWindow* pChild, bool from_destructor = false);
     virtual bool IsChild(CUIWindow* pChild) const;
     virtual void DetachAll();
     int GetChildNum() { return (int)m_ChildWndList.size(); }
@@ -36,7 +37,6 @@ public:
     {
         if (m_pParentWnd == nullptr)
             return this;
-        else
             return m_pParentWnd->GetTop();
     }
     CUIWindow* GetCurrentMouseHandler();
@@ -82,7 +82,7 @@ public:
         SetVisible(status);
         Enable(status);
     }
-    IC bool IsShown() { return GetVisible(); }
+    IC bool IsShown() { return this->GetVisible(); }
     void ShowChildren(bool show);
 
     // абсолютные координаты
@@ -122,7 +122,7 @@ public:
             return m_pParentWnd->GetFont();
     }
 
-    using WINDOW_LIST = xr_vector<CUIWindow*>;
+    using WINDOW_LIST = xr_list<CUIWindow*>;
     using WINDOW_LIST_it = WINDOW_LIST::iterator;
 
     WINDOW_LIST& GetChildWndList() { return m_ChildWndList; }

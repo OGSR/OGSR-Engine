@@ -17,12 +17,19 @@ CUIDragDropReferenceList::CUIDragDropReferenceList()
     AddCallbackStr("cell_item_reference", WINDOW_LBUTTON_DB_CLICK, fastdelegate::MakeDelegate(this, &CUIDragDropReferenceList::OnItemDBClick));
 }
 CUIDragDropReferenceList::~CUIDragDropReferenceList() {}
-void CUIDragDropReferenceList::Initialize()
+void CUIDragDropReferenceList::Initialize(bool is_horizontal)
 {
-    for (int i = 0; i < m_container->CellsCapacity().x; i++)
+    horizontal = is_horizontal;
+
+    for (int i = 0; horizontal ? i < m_container->CellsCapacity().x : i < m_container->CellsCapacity().y; i++)
     {
         m_references.push_back(xr_new<CUIStatic>());
-        Fvector2 pos = Fvector2().set((m_container->CellSize().x + m_container->CellsSpacing().x) * i, 0);
+        Fvector2 pos;
+        if (horizontal)
+            pos = Fvector2().set((m_container->CellSize().x + m_container->CellsSpacing().x) * i, 0);
+        else
+            pos = Fvector2().set(0, (m_container->CellSize().y + m_container->CellsSpacing().y) * i);
+
         m_references.back()->SetAutoDelete(true);
         m_references.back()->SetWndPos(pos);
         m_references.back()->SetWndSize(Fvector2().set(m_container->CellSize().x, m_container->CellSize().y));
@@ -49,12 +56,12 @@ void CUIDragDropReferenceList::SetItem(CUICellItem* itm, Fvector2 abs_pos)
 }
 void CUIDragDropReferenceList::SetItem(CUICellItem* itm, Ivector2 cell_pos)
 {
-    CUIStatic* ref = m_references[cell_pos.x];
-    ref->SetShader(itm->GetShader());
-    ref->SetTextureRect(itm->GetTextureRect());
-    ref->TextureOn();
+    // the cell draws the item itself (its 3D model or its 2D icon): the reference's texture is only for an item not in the inventory
+    // (LoadItemTexture), else a 3D icon lies over the 2D one
+    CUIStatic* ref = horizontal ? m_references[cell_pos.x] : m_references[cell_pos.y];
+    ref->DetachAll();
+    ref->TextureOff();
     ref->SetTextureColor(color_rgba(255, 255, 255, 255));
-    ref->SetStretchTexture(true);
 
     CUICell& C = m_container->GetCellAt(cell_pos);
     if (C.m_item != itm)
@@ -70,8 +77,9 @@ CUICellItem* CUIDragDropReferenceList::RemoveItem(CUICellItem* itm, bool force_r
     Ivector2 vec2 = m_container->GetItemPos(itm);
     if (vec2.x != -1 && vec2.y != -1)
     {
-        u8 index = u8(vec2.x);
+        u8 index = u8(horizontal ? vec2.x : vec2.y);
         xr_strcpy(ACTOR_DEFS::g_quick_use_slots[index], "");
+        m_references[index]->DetachAll();
         m_references[index]->SetTextureColor(color_rgba(255, 255, 255, 0));
     }
     inherited::RemoveItem(itm, force_root);
@@ -80,18 +88,25 @@ CUICellItem* CUIDragDropReferenceList::RemoveItem(CUICellItem* itm, bool force_r
 
 void CUIDragDropReferenceList::LoadItemTexture(LPCSTR section, Ivector2 cell_pos)
 {
-    CUIStatic* ref = m_references[cell_pos.x];
-    ref->SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    Frect texture_rect;
-    texture_rect.x1 = pSettings->r_float(section, "inv_grid_x") * INV_GRID_WIDTH;
-    texture_rect.y1 = pSettings->r_float(section, "inv_grid_y") * INV_GRID_HEIGHT;
-    texture_rect.x2 = pSettings->r_float(section, "inv_grid_width") * INV_GRID_WIDTH;
-    texture_rect.y2 = pSettings->r_float(section, "inv_grid_height") * INV_GRID_HEIGHT;
-    texture_rect.rb.add(texture_rect.lt);
-    ref->SetTextureRect(texture_rect);
-    ref->TextureOn();
-    ref->SetTextureColor(color_rgba(255, 255, 255, 255));
-    ref->SetStretchTexture(true);
+    // an item of the slot not in the inventory: its icon pale, the section's cell in icon mode (its 3D model or 2D icon) in the reference
+    constexpr u32 pale = color_rgba(255, 255, 255, 100);
+    CUIStatic* ref = horizontal ? m_references[cell_pos.x] : m_references[cell_pos.y];
+    ref->DetachAll();
+    ref->TextureOff();
+    ref->SetTextureColor(pale);
+    if (is_cell_item_section(section))
+    {
+        CUICellItem* cell = create_cell_item(shared_str{section});
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->SetTextureColor(pale);
+        cell->InitIcon(ref);
+    }
+    else if (pSettings->section_exist(section) && pSettings->line_exist(section, "inv_grid_width") && pSettings->line_exist(section, "inv_grid_height"))
+    {
+        // the icon from its place in the atlas (no inv_grid_x / inv_grid_y: none)
+        CIconParams(section).set_shader(ref);
+    }
 }
 
 void CUIDragDropReferenceList::ReloadReferences(CInventoryOwner* pActor)
@@ -105,7 +120,7 @@ void CUIDragDropReferenceList::ReloadReferences(CInventoryOwner* pActor)
     m_container->ClearAll(true);
     m_selected_item = nullptr;
 
-    for (u8 i = 0; i < m_container->CellsCapacity().x; i++)
+    for (u8 i = 0; i < (horizontal ? m_container->CellsCapacity().x : m_container->CellsCapacity().y); i++)
     {
         CUIStatic* ref = m_references[i];
         LPCSTR item_name = ACTOR_DEFS::g_quick_use_slots[i];
@@ -114,16 +129,16 @@ void CUIDragDropReferenceList::ReloadReferences(CInventoryOwner* pActor)
             PIItem itm = pActor->inventory().GetAny(item_name);
             if (itm)
             {
-                SetItem(create_cell_item(itm), Ivector2().set(i, 0));
+                SetItem(create_cell_item(itm), horizontal ? Ivector2().set(i, 0) : Ivector2().set(0, i));
             }
             else
             {
-                LoadItemTexture(item_name, Ivector2().set(i, 0));
-                ref->SetTextureColor(color_rgba(255, 255, 255, 100));
+                LoadItemTexture(item_name, horizontal ? Ivector2().set(i, 0) : Ivector2().set(0, i));
             }
         }
         else
         {
+            ref->DetachAll();
             ref->SetTextureColor(color_rgba(255, 255, 255, 0));
         }
     }
@@ -141,9 +156,10 @@ void CUIDragDropReferenceList::OnItemDBClick(CUIWindow* w, void* pData)
         {
             PIItem itm = actor->inventory().GetAny(ACTOR_DEFS::g_quick_use_slots[index]);
             if (itm)
-                inherited::RemoveItem(GetCellAt(Ivector2().set(index, 0)).m_item, false);
+                inherited::RemoveItem(GetCellAt(horizontal ? Ivector2().set(index, 0) : Ivector2().set(0, index)).m_item, false);
         }
         xr_strcpy(ACTOR_DEFS::g_quick_use_slots[index], "");
+        (*it)->DetachAll();
         (*it)->SetTextureColor(color_rgba(255, 255, 255, 0));
     }
 }
@@ -177,9 +193,10 @@ void CUIDragDropReferenceList::OnItemDrop(CUIWindow* w, void* pData)
             Ivector2 vec2 = m_container->GetItemPos(itm);
             if (vec2.x != -1 && vec2.y != -1)
             {
-                u8 index = u8(vec2.x);
-                shared_str tmp = ACTOR_DEFS::g_quick_use_slots[vec.x];
-                xr_strcpy(ACTOR_DEFS::g_quick_use_slots[vec.x], ACTOR_DEFS::g_quick_use_slots[index]);
+                u8 index = horizontal ? u8(vec2.x) : u8(vec2.y);
+                u8 index_vec = horizontal ? u8(vec.x) : u8(vec.y);
+                shared_str tmp = ACTOR_DEFS::g_quick_use_slots[index_vec];
+                xr_strcpy(ACTOR_DEFS::g_quick_use_slots[index_vec], ACTOR_DEFS::g_quick_use_slots[index]);
                 xr_strcpy(ACTOR_DEFS::g_quick_use_slots[index], tmp.c_str());
                 ReloadReferences(actor);
                 return;

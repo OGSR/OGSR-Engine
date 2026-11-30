@@ -48,7 +48,11 @@ public:
             enemy = e;
         }
 
-        void deactivate() { active = false; }
+        void deactivate()
+        {
+            active = false;
+            enemy = nullptr;
+        }
 
     } m_gravi_object;
 

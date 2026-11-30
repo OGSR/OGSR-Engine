@@ -196,9 +196,9 @@ Flags64 ps_r2_ls_flags = {
 //    | R2FLAGEXT_SSFX_SSS
 //    | R2FLAGEXT_SMAP_LOW_LOD
     | R2FLAGEXT_DISABLE_SMAPVIS
- //   | R2FLAG_SMAP_2SIDE //В ЗП не нужно вроде б, только фпс есть будет
-    | R2FLAGEXT_LENS_FLARE
+    | R2FLAG_SMAP_2SIDE
     | R2FLAGEXT_USE_ACES
+    | R2FLAGEXT_LENS_FLARE
     | R2FLAG_EXP_MT_LODS
 };
 
@@ -233,6 +233,18 @@ float ps_r2_dhemi_light_flow = 0.1f;
 int ps_r2_dhemi_count = 5; // 5
 
 float ps_lens_flare_sun_blend{};
+
+// 3D models in UI (r4_ui_models.cpp): supersampling and the light rig. Directions are in the tile camera's view space (x right, y up, z into the
+// screen) and point where the light travels; colours are linear, the result goes through exposure and a filmic curve
+int ps_r_ui3d_ssaa = 2;
+int ps_r_ui3d_ssaa_small = 4; // tiles up to 256 px
+Fvector3 ps_r_ui3d_key_dir{0.45f, -0.55f, 0.70f};
+Fvector3 ps_r_ui3d_key_color{2.6f, 2.5f, 2.4f};
+Fvector3 ps_r_ui3d_fill_dir{-0.75f, 0.10f, 0.65f};
+Fvector3 ps_r_ui3d_fill_color{0.55f, 0.6f, 0.7f};
+Fvector3 ps_r_ui3d_ambient{0.45f, 0.45f, 0.48f};
+float ps_r_ui3d_exposure = 1.f;
+float ps_r_ui3d_mipbias = -0.5f; // texture mip LOD bias in the tiles
 
 float ps_r2_lt_smooth = 1.f;
 float ps_r2_slight_fade = 1.0f;
@@ -320,8 +332,6 @@ float dm_current_fade = 47.5; // float(2*dm_current_size)-.5f;
 
 float ps_current_detail_density = 0.6;
 float ps_current_detail_scale = 1.f;
-float ps_r2_no_details_radius = 0.f;
-float ps_r2_no_rain_radius = 0.f;
 
 float ps_r2_gloss_factor = 4.0f;
 
@@ -751,10 +761,8 @@ void xrRender_initconsole()
 
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 70, 300);
     CMD4(CCC_detail_reset, "r__detail_density", &ps_current_detail_density, 0.2f, 0.9f);
-    CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 1.5f);
+    CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 2.0f);
 
-    CMD4(CCC_Float, "r2_no_details_radius", &ps_r2_no_details_radius, 0.f, 5.f);
-    CMD4(CCC_Float, "r2_no_rain_radius", &ps_r2_no_rain_radius, 0.f, 5.f);
 
     CMD4(CCC_Integer, "r__tf_aniso", &ps_r__tf_Anisotropic, 1, 16);
     CMD4(CCC_Integer, "r__tf_aniso_smap", &ps_r__tf_Anisotropic_SMAP, 1, 16);
@@ -1087,7 +1095,20 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r_occ_delay_invisible_min", &delay_invisible_min, 1, 10);
     CMD4(CCC_Integer, "r_occ_delay_invisible_max", &delay_invisible_max, 1, 10);
 
+    // 3D models in UI (r4_ui_models.cpp): a change re-renders the cached tiles
+    CMD4(CCC_Integer, "r_ui3d_ssaa", &ps_r_ui3d_ssaa, 1, 4);
+    CMD4(CCC_Integer, "r_ui3d_ssaa_small", &ps_r_ui3d_ssaa_small, 1, 4);
+    CMD4(CCC_Vector3, "r_ui3d_key_dir", &ps_r_ui3d_key_dir, (Fvector3{-1.f, -1.f, -1.f}), (Fvector3{1.f, 1.f, 1.f}));
+    CMD4(CCC_Vector3, "r_ui3d_key_color", &ps_r_ui3d_key_color, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{10.f, 10.f, 10.f}));
+    CMD4(CCC_Vector3, "r_ui3d_fill_dir", &ps_r_ui3d_fill_dir, (Fvector3{-1.f, -1.f, -1.f}), (Fvector3{1.f, 1.f, 1.f}));
+    CMD4(CCC_Vector3, "r_ui3d_fill_color", &ps_r_ui3d_fill_color, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{10.f, 10.f, 10.f}));
+    CMD4(CCC_Vector3, "r_ui3d_ambient", &ps_r_ui3d_ambient, (Fvector3{0.f, 0.f, 0.f}), (Fvector3{4.f, 4.f, 4.f}));
+    CMD4(CCC_Float, "r_ui3d_exposure", &ps_r_ui3d_exposure, 0.1f, 8.f);
+    CMD4(CCC_Float, "r_ui3d_mipbias", &ps_r_ui3d_mipbias, -3.f, 3.f);
+
 #ifdef TRACY_ENABLE
+    CMD2(CCC_Bool, "r_old_gpu_profiler_enable", &old_gpu_profiler_enable);
+
     CMD4(CCC_Integer, "r_tracy_gpu_zones", &gpu_zones::enabled, 0, 1); // GPU_ZONE / GPU_ZONE_STR zones (Debug/dxGpuZones.h)
 #endif
 }

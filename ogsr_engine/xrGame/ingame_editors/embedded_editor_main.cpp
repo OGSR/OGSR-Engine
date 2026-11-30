@@ -21,8 +21,11 @@
 #include "embedded_editor_settings.h"
 #include "embedded_editor_ui.h"
 #include "embedded_editor_prop.h"
+#include "embedded_editor_ui3d.h"
 
 #include "../Layers/xrRender/Debug/dxPixEvents.h"
+
+
 
 CImGuiEditor::CImGuiEditor()
 {
@@ -64,6 +67,7 @@ CImGuiEditor::CImGuiEditor()
     CImGuiPropEditorWnd* prop_editor_wnd = xr_new<CImGuiPropEditorWnd>();
     prop_editor_wnd->m_Name = "Properties Editor";
     m_Windows.push_back(prop_editor_wnd);
+    m_Windows.push_back(xr_new<CImGuiUI3dWnd>());
 
     auto* settings_wnd = xr_new<CImGuiSettingsWnd>();
     m_Windows.push_back(settings_wnd);

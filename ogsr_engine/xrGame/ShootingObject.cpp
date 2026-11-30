@@ -254,10 +254,13 @@ void CShootingObject::LoadShellParticles(LPCSTR section, LPCSTR prefix)
     xr_strconcat(full_name, prefix, "shell_particles");
 
     if (pSettings->line_exist(section, full_name))
-    {
         m_sShellParticles = pSettings->r_string(section, full_name);
-        vLoadedShellPoint = pSettings->r_fvector3(section, xr_strconcat(full_name, prefix, "shell_point"));
-    }
+
+    // the world shell point on its own too: the 3D cases (WeaponShells.h) need it without the particles
+    xr_strconcat(full_name, prefix, "shell_point");
+    m_bHasShellPoint = !!pSettings->line_exist(section, full_name);
+    if (m_bHasShellPoint)
+        vLoadedShellPoint = pSettings->r_fvector3(section, full_name);
 }
 
 void CShootingObject::LoadFlameParticles(LPCSTR section, LPCSTR prefix)

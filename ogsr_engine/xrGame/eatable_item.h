@@ -15,6 +15,7 @@ protected:
 
 public:
     shared_str UseText;
+    bool m_bQuickSlotAllowed{true};
 
 public:
     CEatableItem();

@@ -167,6 +167,7 @@ protected:
     size_t grassbender_id{};
     u32 grassbender_frame{};
 
+    void GrassBenderRelease();
     void GrassZoneUpdate();
 
     // массив с временами, сколько каждое состояние должно

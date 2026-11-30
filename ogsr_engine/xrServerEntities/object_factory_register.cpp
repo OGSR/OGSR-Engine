@@ -145,6 +145,7 @@
 
 #include "HangingLamp.h"
 #include "physicobject.h"
+#include "LocalProp.h"
 #include "script_object.h"
 #include "BreakableObject.h"
 #include "PhysicsSkeletonObject.h"
@@ -336,6 +337,7 @@ void CObjectFactory::register_classes()
     // entity
     ADD(CHangingLamp, CSE_ALifeObjectHangingLamp, CLSID_OBJECT_HLAMP, "hanging_lamp");
     ADD(CPhysicObject, CSE_ALifeObjectPhysic, CLSID_OBJECT_PHYSIC, "obj_physic");
+    ADD(CLocalProp, CSE_Temporary, CLSID_LOCAL_PROP, "local_prop");
     ADD(CScriptObject, CSE_ALifeDynamicObjectVisual, CLSID_SCRIPT_OBJECT, "script_object");
     ADD(CBreakableObject, CSE_ALifeObjectBreakable, CLSID_OBJECT_BREAKABLE, "obj_breakable");
     ADD(CClimableObject, CSE_ALifeObjectClimable, CLSID_OBJECT_CLIMABLE, "obj_climable");

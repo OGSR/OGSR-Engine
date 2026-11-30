@@ -27,6 +27,7 @@
 #include "UIRankingWnd.h"
 #include "UILogsWnd.h"
 #include "UIEncyclopediaWnd.h"
+#include "../Actor.h"
 
 #define PDA_XML "pda.xml"
 
@@ -135,8 +136,13 @@ void CUIPdaWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 void CUIPdaWnd::Show(bool status)
 {
     inherited::Show(status);
+    auto pActor = Actor();
     if (status)
     {
+        if (Core.Features.test(xrCore::Feature::more_hide_weapon))
+            if (pActor)
+                pActor->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
+
         InventoryUtilities::SendInfoToActor("ui_pda");
 
         if (!m_pActiveDialog)
@@ -154,6 +160,10 @@ void CUIPdaWnd::Show(bool status)
         m_pActiveDialog->Show(false);
         g_btnHint->Discard();
         g_statHint->Discard();
+
+        if (Core.Features.test(xrCore::Feature::more_hide_weapon))
+            if (pActor)
+                pActor->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
     }
 }
 

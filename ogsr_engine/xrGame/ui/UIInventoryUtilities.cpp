@@ -1,46 +1,36 @@
-
 #include "stdafx.h"
 #include "UIInventoryUtilities.h"
+
+#include "script_engine.h"
 #include "../WeaponAmmo.h"
 #include "../UIStaticItem.h"
 #include "UIStatic.h"
+#include "xrServer_Objects_ALife.h"
 #include "../eatable_item.h"
 #include "../Level.h"
 #include "date_time.h"
 #include "../string_table.h"
 #include "../Inventory.h"
 #include "../InventoryOwner.h"
+#include "../actor.h"
 
-#include "../InfoPortion.h"
-#include "game_base_space.h"
-#include "../Actor.h"
+#define EQUIPMENT_ICONS "ui\\ui_icon_equipment"
 
-#include "../ai_space.h"
-#include "../../xrServerEntities/script_engine.h"
+constexpr LPCSTR relationsLtxSection = "game_relations";
+constexpr LPCSTR ratingField = "rating_names";
+constexpr LPCSTR reputationgField = "reputation_names";
+constexpr LPCSTR goodwillField = "goodwill_names";
 
-#include "../Include/xrRender/UIShader.h"
+static xr_unordered_map<size_t, ui_shader> g_EquipmentIconsShaders;
+// the inventory lists' cell textures (ui_grid) for cells outside a list (GetCellGridShader): one entry, made on the first use
+static xr_unordered_map<size_t, ui_shader> g_CellGridShader;
 
-#define BUY_MENU_TEXTURE "ui\\ui_mp_buy_menu"
-#define CHAR_ICONS "ui\\ui_icons_npc"
-#define MAP_ICONS "ui\\ui_icons_map"
-#define MP_CHAR_ICONS "ui\\ui_models_multiplayer"
-
-const LPCSTR relationsLtxSection = "game_relations";
-const LPCSTR ratingField = "rating_names";
-const LPCSTR reputationgField = "reputation_names";
-const LPCSTR goodwillField = "goodwill_names";
-
-const LPCSTR st_months[12] = // StringTable for GetDateAsString()
+constexpr LPCSTR st_months[12] = // StringTable for GetDateAsString()
     {"month_january", "month_february", "month_march",     "month_april",   "month_may",      "month_june",
      "month_july",    "month_august",   "month_september", "month_october", "month_november", "month_december"};
 
-ui_shader* g_BuyMenuShader = nullptr;
-ui_shader* g_EquipmentIconsShader = nullptr;
-ui_shader* g_MPCharIconsShader = nullptr;
 ui_shader* g_OutfitUpgradeIconsShader = nullptr;
 ui_shader* g_WeaponUpgradeIconsShader = nullptr;
-ui_shader* g_tmpWMShader = nullptr;
-static CUIStatic* GetUIStatic();
 
 using CharInfoStringID = std::pair<CHARACTER_RANK_VALUE, shared_str>;
 using CharInfoStrings = xr_map<CHARACTER_RANK_VALUE, shared_str>;
@@ -50,61 +40,27 @@ CharInfoStrings* charInfoReputationStrings = nullptr;
 CharInfoStrings* charInfoRankStrings = nullptr;
 CharInfoStrings* charInfoGoodwillStrings = nullptr;
 
-void InventoryUtilities::CreateShaders()
-{
-    g_tmpWMShader = xr_new<ui_shader>();
-    (*g_tmpWMShader)->create("effects\\wallmark", "wm\\wm_grenade");
-    // g_tmpWMShader.create("effects\\wallmark",  "wm\\wm_grenade");
-}
+void InventoryUtilities::CreateShaders() {}
 
 void InventoryUtilities::DestroyShaders()
 {
-    xr_delete(g_BuyMenuShader);
-    g_BuyMenuShader = 0;
-
-    xr_delete(g_EquipmentIconsShader);
-    g_EquipmentIconsShader = 0;
-
-    xr_delete(g_MPCharIconsShader);
-    g_MPCharIconsShader = 0;
-
     xr_delete(g_OutfitUpgradeIconsShader);
-    g_OutfitUpgradeIconsShader = 0;
-
     xr_delete(g_WeaponUpgradeIconsShader);
-    g_WeaponUpgradeIconsShader = 0;
+    g_EquipmentIconsShaders.clear();
+    g_CellGridShader.clear();
+}
 
-    xr_delete(g_tmpWMShader);
-    g_tmpWMShader = 0;
+ui_shader& InventoryUtilities::GetCellGridShader()
+{
+    if (auto it = g_CellGridShader.find(0); it != g_CellGridShader.end())
+        return it->second;
+    ui_shader& sh = g_CellGridShader[0];
+    sh->create("hud\\fog_of_war", "ui\\ui_grid");
+    return sh;
 }
 
 bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
 {
-    /*
-    Ivector2 r1, r2;
-    r1 = item1->GetInvGridRect().rb;
-    r2 = item2->GetInvGridRect().rb;
-
-    if (r1.x > r2.x)
-        return true;
-
-    if (r1.x == r2.x)
-    {
-        if (r1.y > r2.y)
-            return true;
-
-        if (r1.y == r2.y)
-        {
-            if (item1->object().cNameSect() == item2->object().cNameSect())
-                return (item1->object().ID() > item2->object().ID());
-            else
-                return (item2->object().cNameSect() < item1->object().cNameSect());
-        }
-
-        return false;
-    }
-    return false;
-    */
     Ivector2 r1, r2;
     r1 = item1->GetInvGridRect().rb;
     r2 = item2->GetInvGridRect().rb;
@@ -184,7 +140,13 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
             ruck_room[i * width + j] = false;
 
     item_list.push_back(_item);
-    std::sort(item_list.begin(), item_list.end(), GreaterRoomInRuck);
+    std::stable_sort(item_list.begin(), item_list.end(), [](const auto& a, const auto& b) {
+        if (a->GetGridWidth() > b->GetGridWidth())
+            return true;
+        if (a->GetGridWidth() == b->GetGridWidth())
+            return a->GetGridHeight() > b->GetGridHeight();
+        return false;
+    });
 
     found_place = true;
 
@@ -243,37 +205,22 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
     return true;
 }
 
-const ui_shader& InventoryUtilities::GetBuyMenuShader()
+ui_shader& InventoryUtilities::GetEquipmentIconsShader(size_t icon_group)
 {
-    if (!g_BuyMenuShader)
+    if (auto it = g_EquipmentIconsShaders.find(icon_group); it == g_EquipmentIconsShaders.end())
     {
-        g_BuyMenuShader = xr_new<ui_shader>();
-        (*g_BuyMenuShader)->create("hud\\default", BUY_MENU_TEXTURE);
+        string_path file;
+        strcpy_s(file, EQUIPMENT_ICONS);
+        if (icon_group > 0)
+        {
+            strcat_s(file, "_");
+            _itoa(icon_group, file + strlen(file), 10);
+        }
+
+        g_EquipmentIconsShaders[icon_group]->create("hud\\default", file);
     }
 
-    return *g_BuyMenuShader;
-}
-
-const ui_shader& InventoryUtilities::GetEquipmentIconsShader()
-{
-    if (!g_EquipmentIconsShader)
-    {
-        g_EquipmentIconsShader = xr_new<ui_shader>();
-        (*g_EquipmentIconsShader)->create("hud\\default", "ui\\ui_icon_equipment");
-    }
-
-    return *g_EquipmentIconsShader;
-}
-
-const ui_shader& InventoryUtilities::GetMPCharIconsShader()
-{
-    if (!g_MPCharIconsShader)
-    {
-        g_MPCharIconsShader = xr_new<ui_shader>();
-        (*g_MPCharIconsShader)->create("hud\\default", MP_CHAR_ICONS);
-    }
-
-    return *g_MPCharIconsShader;
+    return g_EquipmentIconsShaders.at(icon_group);
 }
 
 const ui_shader& InventoryUtilities::GetOutfitUpgradeIconsShader()

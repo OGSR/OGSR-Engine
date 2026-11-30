@@ -62,11 +62,10 @@ protected:
     };
     SCachedValues m_cached;
 
-private:
-    CMapLocation(const CMapLocation&) { R_ASSERT(0); } // disable copy ctor
+//private:
+//    CMapLocation(const CMapLocation&) { R_ASSERT(0); } // disable copy ctor
 
 protected:
-    void LoadSpot(LPCSTR type, bool bReload);
     void UpdateSpot(CUICustomMap* map, CMapSpot* sp);
     void UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp);
     void CalcLevelName();
@@ -76,7 +75,10 @@ protected:
 public:
     CMapLocation(LPCSTR type, u16 object_id);
     virtual ~CMapLocation();
+    CMapLocation(const CMapLocation&) = delete;
     virtual void destroy();
+
+    void LoadSpot(LPCSTR type);
 
     IC bool HintEnabled() { return !!m_flags.test(eHintEnabled); }
     LPCSTR GetHint();

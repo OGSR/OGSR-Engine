@@ -8,6 +8,7 @@
 class CUIXml;
 class CUIWindow;
 class CUIStatic;
+class CUIMultiElement;
 class CUITextWnd;
 class CUIProgressBar;
 class CUIProgressShape;
@@ -23,6 +24,7 @@ class CUIScrollView;
 class CUIListWnd;
 class CUIAnimatedStatic;
 class CUITabControl;
+class UI_Arrow;
 
 class UIHelper
 {
@@ -31,6 +33,7 @@ public:
     ~UIHelper() {};
 
     static CUIStatic* CreateStatic(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
+    static CUIMultiElement* CreateMultiElement(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true, bool pos_by_parent = true);
     static CUITextWnd* CreateTextWnd(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
     static CUIProgressBar* CreateProgressBar(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
     static CUIProgressShape* CreateProgressShape(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
@@ -47,5 +50,6 @@ public:
     static CUIListWnd* CreateListWnd(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
     static CUIAnimatedStatic* CreateAnimatedStatic(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
     static CUITabControl* CreateTabControl(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
+    static UI_Arrow* CreateArrow(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
 
 }; // class UIHelper

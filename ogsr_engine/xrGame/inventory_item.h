@@ -13,6 +13,7 @@
 #include "attachable_item.h"
 #include "xrserver_objects_alife.h"
 #include "xrserver_objects_alife_items.h"
+#include "ui/UIIconParams.h"
 
 enum EHandDependence
 {
@@ -64,7 +65,7 @@ class CInventoryItem : public CAttachableItem,
 private:
     typedef CAttachableItem inherited;
 
-protected:
+public:
     enum EIIFlags
     {
         FdropManual = (1 << 0),
@@ -83,6 +84,7 @@ protected:
     };
 
     Flags16 m_flags;
+    CIconParams m_icon_params;
     BOOL m_can_trade;
 
 public:
@@ -163,11 +165,18 @@ public:
 
     Irect GetInvGridRect() const;
     Irect GetUpgrIconRect() const;
+    int GetGridWidth() const;
+    int GetGridHeight() const;
     const shared_str& GetIconName() const { return m_icon_name; };
-    Frect GetKillMsgRect() const;
-    //---------------------------------------------------------------------
+    int GetIconIndex() const;
+    int GetXPos() const;
+    int GetYPos() const;
+
+    bool GetInvShowCondition() const;
+
     IC float GetCondition() const { return m_fCondition; }
     virtual float GetConditionToShow() const { return GetCondition(); }
+
     IC void SetCondition(float val) { m_fCondition = val; }
     void ChangeCondition(float fDeltaCondition);
 
@@ -301,6 +310,7 @@ public:
     bool verify_upgrade(LPCSTR section);
     bool install_upgrade(LPCSTR section);
     void pre_install_upgrade();
+    void post_install_upgrade();
 
 #ifdef DEBUG
     void log_upgrades();

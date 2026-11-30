@@ -31,10 +31,12 @@ CSoundCollectionStorage::~CSoundCollectionStorage() { delete_data(m_objects); }
 
 const CSoundCollectionStorage::SOUND_COLLECTION_PAIR& CSoundCollectionStorage::object(const CSoundCollectionParams& params)
 {
-    OBJECTS::const_iterator I = std::find_if(m_objects.begin(), m_objects.end(), collection_predicate(params));
-    if (I != m_objects.end())
-        return (*I);
+    const CSoundCollectionParams& key = params;
+    const auto I = m_index.find(key);
+    if (I != m_index.end())
+        return m_objects[I->second];
 
-    m_objects.push_back(std::make_pair(params, xr_new<CSoundCollection>(params)));
+    m_objects.push_back(std::make_pair(key, xr_new<CSoundCollection>(params)));
+    m_index.emplace(key, u32(m_objects.size() - 1));
     return (m_objects.back());
 }

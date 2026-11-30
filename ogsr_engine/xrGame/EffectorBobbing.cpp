@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "EffectorBobbing.h"
+#include <algorithm>
 
 #include "Actor.h"
 #include "actor_defs.h"
@@ -105,5 +106,68 @@ BOOL CEffectorBobbing::ProcessCam(SCamEffectorInfo& info)
     //	else{
     //		fTime		= 0;
     //	}
+    return TRUE;
+}
+
+CFPCamEffector::CFPCamEffector() : CEffectorCam(eCEUser, static_cast<float>(INT_MAX))
+{
+    m_Camera.identity();
+    m_Camera.setHPB(0, 0, 0);
+    m_HPB.set(0, 0, 0);
+    m_Position.set(0, 0, 0);
+    m_customSmoothing = 0;
+    hudEnabled = false;
+}
+
+static const unsigned int firstPersonDeathPositionSmoothing = 6;
+static const unsigned int firstPersonDeathDirectionSmoothing = 12;
+
+void CFPCamEffector::ema(Fvector& current, Fvector& target, unsigned int steps)
+{
+    const float smoothing_alpha = 2.0f / (steps + 1.0f);
+    const float delta = static_cast<float>(Device.dwTimeDelta);
+
+    if (fis_zero(current.x) && fis_zero(current.y) && fis_zero(current.z))
+    {
+        current.set(target);
+        return;
+    }
+
+    const float factor = std::min(1.0f, smoothing_alpha * (delta / steps));
+    current.x += factor * (target.x - current.x);
+    current.y += factor * (target.y - current.y);
+    current.z += factor * (target.z - current.z);
+}
+
+BOOL CFPCamEffector::ProcessCam(SCamEffectorInfo& info)
+{
+    Fmatrix target;
+    target.identity().setHPB(m_HPB.x, m_HPB.y, m_HPB.z).translate_over(m_Position);
+
+    if (m_customSmoothing)
+    {
+        if (m_customSmoothing > 1)
+        {
+            ema(m_Camera.j, target.j, m_customSmoothing);
+            ema(m_Camera.k, target.k, m_customSmoothing);
+            ema(m_Camera.c, target.c, m_customSmoothing);
+        }
+        else
+        {
+            m_Camera.j = target.j;
+            m_Camera.k = target.k;
+            m_Camera.c = target.c;
+        }
+    }
+    else
+    {
+        ema(m_Camera.j, target.j, firstPersonDeathDirectionSmoothing);
+        ema(m_Camera.k, target.k, firstPersonDeathDirectionSmoothing);
+        ema(m_Camera.c, target.c, firstPersonDeathPositionSmoothing);
+    }
+
+    info.n.set(m_Camera.j);
+    info.d.set(m_Camera.k);
+    info.p.set(m_Camera.c);
     return TRUE;
 }

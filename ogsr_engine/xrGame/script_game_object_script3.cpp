@@ -34,6 +34,10 @@
 #include "Artefact.h"
 #include "sight_manager_space.h"
 #include "InventoryOwner.h"
+#include "InventoryBox.h"
+#include "inventory_item.h"
+#include "UIGameSP.h"
+#include "Actor.h"
 
 using namespace luabind;
 
@@ -132,6 +136,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 
         .def("give_talk_message", (void (CScriptGameObject::*)(LPCSTR, LPCSTR, LPCSTR))(&CScriptGameObject::AddIconedTalkMessage_old)) // old version, must remove!
         .def("give_talk_message2", (void (CScriptGameObject::*)(LPCSTR, LPCSTR, LPCSTR, LPCSTR))(&CScriptGameObject::AddIconedTalkMessage))
+        .def("give_talk_item_message", &CScriptGameObject::AddItemTalkMessage)
 
         .def("has_info", &CScriptGameObject::HasInfo)
         .def("dont_has_info", &CScriptGameObject::DontHasInfo)
@@ -165,6 +170,9 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         .def("give_money", &CScriptGameObject::GiveMoney)
         .def("money", &CScriptGameObject::Money)
         .def("make_item_active", &CScriptGameObject::MakeItemActive)
+        .def("move_to_ruck", &CScriptGameObject::MoveToRuck)
+        .def("move_to_belt", &CScriptGameObject::MoveToBelt)
+        .def("move_to_slot", &CScriptGameObject::MoveToSlot)
 
         .def("switch_to_trade", &CScriptGameObject::SwitchToTrade)
         .def("switch_to_upgrade", &CScriptGameObject::SwitchToUpgrade)
@@ -206,6 +214,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         //////////////////////////////////////////////////////////////////////////
         .def("profile_name", &CScriptGameObject::ProfileName)
         .def("character_name", &CScriptGameObject::CharacterName)
+        .def("set_character_name", &CScriptGameObject::SetCharacterName)
         .def("character_icon", &CScriptGameObject::CharacterIcon)
         .def("character_rank", &CScriptGameObject::CharacterRank)
         .def("set_character_rank", &CScriptGameObject::SetCharacterRank)
@@ -243,10 +252,25 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         .def("get_physics_shell", &CScriptGameObject::get_physics_shell)
         .def("get_holder_class", &CScriptGameObject::get_custom_holder)
         .def("get_current_holder", &CScriptGameObject::get_current_holder)
+        .def("get_current_car", &CScriptGameObject::get_current_car)
         // usable object
         .def("set_tip_text", &CScriptGameObject::SetTipText)
         .def("set_tip_text_default", &CScriptGameObject::SetTipTextDefault)
         .def("set_nonscript_usable", &CScriptGameObject::SetNonscriptUsable)
+        // запретить/разрешить подбор предмета (влияет и на сбор предметов NPC через CInventoryItem::Useful); сбрасывается при выходе в онлайн
+        .def("set_can_take",
+             [](CScriptGameObject* self, bool value) {
+                 if (CInventoryItem* item = smart_cast<CInventoryItem*>(&self->object()))
+                     item->m_flags.set(CInventoryItem::FCanTake, value);
+             })
+        // открыть окно обыска ящика из скрипта (нужно, когда нативный USE отключён через set_nonscript_usable(false))
+        .def("open_inventory_box",
+             [](CScriptGameObject* self) {
+                 IInventoryBox* box = smart_cast<IInventoryBox*>(&self->object()); // a stash or a car trunk
+                 CUIGameSP* game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
+                 if (box && game_sp && Actor() && !box->closed())
+                     game_sp->StartCarBody(Actor(), box);
+             })
 
         // Script Zone
         .def("active_zone_contact", &CScriptGameObject::active_zone_contact)
@@ -290,7 +314,8 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         .def("iterate_inventory_box", &CScriptGameObject::IterateInventoryBox)
         .def("mark_item_dropped", &CScriptGameObject::MarkItemDropped)
         .def("marked_dropped", &CScriptGameObject::MarkedDropped)
-        .def("unload_magazine", &CScriptGameObject::UnloadMagazine)
+        .def("unload_magazine", (void (CScriptGameObject::*)())&CScriptGameObject::UnloadMagazine)
+        .def("unload_magazine", (void (CScriptGameObject::*)(bool))&CScriptGameObject::UnloadMagazine)
 
         .def("sight_params", &CScriptGameObject::sight_params)
 
@@ -317,6 +342,8 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
         .def("aim_bone_id", (LPCSTR (CScriptGameObject::*)() const) & CScriptGameObject::aim_bone_id)
 
         .def("actor_look_at_point", &CScriptGameObject::ActorLookAtPoint)
+        .def("actor_stop_look_at_point", &CScriptGameObject::ActorStopLookAtPoint)
+
         .def("enable_level_changer", &CScriptGameObject::enable_level_changer)
         .def("is_level_changer_enabled", &CScriptGameObject::is_level_changer_enabled)
 

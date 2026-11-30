@@ -7,6 +7,7 @@
 #include "ActorEffector.h"
 #include "EffectorShot.h"
 #include "Weapon.h"
+#include "../Include/xrRender/Kinematics.h"
 
 const Fvector& CWeaponStatMgun::get_CurrentFirePoint() { return m_fire_pos; }
 
@@ -64,7 +65,14 @@ void CWeaponStatMgun::OnShot()
 
     StartFlameParticles();
     StartSmokeParticles(m_fire_pos, {});
-    OnShellDrop(m_fire_pos, {});
+
+    // a 3D case from the barrel pivot (WeaponShells.h), else the particles
+    Fmatrix pivot = smart_cast<IKinematics*>(Visual())->LL_GetTransform(m_rotate_x_bone);
+    pivot.mulA_43(XFORM());
+    Fvector owner_vel;
+    PHGetLinearVell(owner_vel);
+    if (!m_shell3d.launch(!!OwnerActor(), *m_Ammo, m_fire_bone_xform, pivot.c, owner_vel))
+        OnShellDrop(m_fire_pos, {});
 
     bool b_hud_mode = (Level().CurrentEntity() == smart_cast<CObject*>(Owner()));
     m_sounds.PlaySound("sndShot", m_fire_pos, Owner(), b_hud_mode);

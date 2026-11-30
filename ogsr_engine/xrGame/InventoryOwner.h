@@ -26,6 +26,7 @@ class CTradeParameters;
 class CPurchaseList;
 class CWeapon;
 class CCustomOutfit;
+class CHelmet;
 
 class CInventoryOwner : public CAttachmentOwner
 {
@@ -96,6 +97,7 @@ public:
 
     // игровое имя
     virtual LPCSTR Name();
+    void SetName(LPCSTR name);
     LPCSTR IconName() const;
 
     u32 get_money() const { return m_money; }
@@ -156,6 +158,7 @@ public:
     virtual float MaxCarryWeight() const;
 
     CCustomOutfit* GetOutfit() const;
+    CHelmet* GetHelmet() const;
 
     bool CanPlayShHdRldSounds() const { return m_play_show_hide_reload_sounds; };
     void SetPlayShHdRldSounds(bool play) { m_play_show_hide_reload_sounds = play; };

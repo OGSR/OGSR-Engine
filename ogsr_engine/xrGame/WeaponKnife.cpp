@@ -251,9 +251,9 @@ void CWeaponKnife::switch2_Attacking(u32 state)
         return;
 
     if (state == eFire)
-        PlayHUDMotion("anm_attack", FALSE, this, state);
+        PlayHUDMotion({"anm_attack"}, false, state);
     else // eFire2
-        PlayHUDMotion("anm_attack2", FALSE, this, state);
+        PlayHUDMotion({"anm_attack2"}, false, state);
 
     SetPending(TRUE);
 }
@@ -270,7 +270,7 @@ void CWeaponKnife::switch2_Hiding()
 {
     FireEnd();
     VERIFY(GetState() == eHiding);
-    PlayHUDMotion("anm_hide", TRUE, this, GetState());
+    PlayHUDMotion({"anm_hide"}, true, GetState());
 }
 
 void CWeaponKnife::switch2_Hidden()
@@ -282,7 +282,7 @@ void CWeaponKnife::switch2_Hidden()
 void CWeaponKnife::switch2_Showing()
 {
     VERIFY(GetState() == eShowing);
-    PlayHUDMotion("anm_show", FALSE, this, GetState());
+    PlayHUDMotion({"anm_show"}, false, GetState());
 }
 
 void CWeaponKnife::FireStart()
@@ -291,7 +291,11 @@ void CWeaponKnife::FireStart()
     SwitchState(eFire);
 }
 
-void CWeaponKnife::Fire2Start() { SwitchState(eFire2); }
+void CWeaponKnife::Fire2Start()
+{
+    if (GetState() != eFire)
+        SwitchState(eFire2);
+}
 
 bool CWeaponKnife::Action(u16 cmd, u32 flags)
 {

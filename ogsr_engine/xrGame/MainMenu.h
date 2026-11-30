@@ -11,7 +11,7 @@ class CUIMessageBoxEx;
 #include "ui/UIWndCallback.h"
 #include "ui_base.h"
 
-class CMainMenu : public IMainMenu, public IInputReceiver, public pureRender, public CDialogHolder, public CUIWndCallback, public CDeviceResetNotifier
+class CMainMenu : public IMainMenu, public IInputReceiver, public pureRender, public CDialogHolder, public CUIWndCallback, public CDeviceResetNotifier, public CUIResetNotifier
 
 {
     CUIDialogWnd* m_startDialog;
@@ -26,14 +26,13 @@ class CMainMenu : public IMainMenu, public IInputReceiver, public pureRender, pu
         flRestoreCursor = (1 << 5),
         flGameSaveScreenshot = (1 << 6),
         flNeedVidRestart = (1 << 7),
+        flNeedUIRestart = (1 << 8),
     };
     Flags16 m_Flags;
     string_path m_screenshot_name;
     u32 m_screenshotFrame;
-    void ReadTextureInfo();
 
     xr_vector<CUIWindow*> m_pp_draw_wnds;
-    bool languageChanged{};
 
 protected:
     u32 m_start_time;
@@ -42,7 +41,6 @@ protected:
 
 public:
     u32 m_deactivated_frame;
-    bool m_activatedScreenRatio;
     virtual void DestroyInternal(bool bForce);
     CMainMenu();
     virtual ~CMainMenu();
@@ -52,9 +50,6 @@ public:
     virtual bool CanSkipSceneRendering();
 
     virtual bool IgnorePause() { return true; }
-
-    bool IsLanguageChanged() const;
-    void SetLanguageChanged(bool status);
 
     virtual void IR_OnMousePress(int btn);
     virtual void IR_OnMouseRelease(int btn);
@@ -89,6 +84,8 @@ public:
 
     pcstr GetDebugType() override { return "CMainMenu"; }
     bool FillDebugTree(const CUIDebugState& debugState) override;
+
+    void OnUIReset() override;
 };
 
 extern CMainMenu* MainMenu();

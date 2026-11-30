@@ -10,6 +10,7 @@ class CEntityCondition;
 class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
+class IKinematics;
 class CVisualMemoryManager;
 class CBlend;
 class CEntityAlive : public CEntity
@@ -194,13 +195,17 @@ public:
     virtual void OnChangeVisual();
 
 private:
-    void fill_hit_bone_surface_areas() const;
+    void fill_hit_bone_surface_areas(IKinematics* kinematics) const;
 
 private:
     typedef xr_vector<std::pair<u16, float>> hit_bone_surface_areas_type;
 
 private:
+    // get_new_local_point_on_mesh() is called from the vision tasks (TTAPI) of every monster that sees this object
+    // at the same time, and OnChangeVisual() comes from the main thread, so the cache is guarded by this lock
+    mutable std::shared_mutex m_hit_bone_surface_areas_lock;
     mutable hit_bone_surface_areas_type m_hit_bone_surface_areas;
+    mutable IKinematics* m_hit_bone_surface_areas_kinematics{}; // the visual the cache was built for
     mutable bool m_hit_bone_surface_areas_actual;
 };
 

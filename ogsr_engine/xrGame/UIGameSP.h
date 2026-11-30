@@ -10,7 +10,7 @@ class CInventory;
 class game_cl_Single;
 class CChangeLevelWnd;
 class CUIMessageBox;
-class CInventoryBox;
+class IInventoryBox;
 class CInventoryOwner;
 
 class CUIGameSP final : public CUIGameCustom
@@ -26,16 +26,19 @@ public:
     virtual void SetClGame(game_cl_GameState* g);
     virtual bool IR_UIOnKeyboardPress(int dik);
     virtual void OnFrame();
+    void OnUIReset() override;
 
     void StartTalk(bool disable_break);
     void StartTrade(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOwner);
     void StartUpgrade(CInventoryOwner* pActorInv, CInventoryOwner* pMech);
     void StartCarBody(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOwner);
-    void StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox);
+    void StartCarBody(CInventoryOwner* pActorInv, IInventoryBox* pBox);
     void ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, Fvector pos, Fvector ang, Fvector pos2, Fvector ang2, bool b, const shared_str& message,
                      bool b_allow_change_level);
 
-    virtual void HideShownDialogs();
+    void HideShownDialogs() override;
+    void ReinitDialogs() override;
+
 #ifdef DEBUG
     virtual void Render();
 #endif

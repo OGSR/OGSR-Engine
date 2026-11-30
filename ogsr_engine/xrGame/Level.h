@@ -40,6 +40,7 @@ const int maxTeams = 32;
 class CFogOfWarMngr;
 class CBulletManager;
 class CMapManager;
+class CLocalPropManager;
 
 class CLevel : public IGame_Level, public IPureClient
 {
@@ -317,9 +318,12 @@ protected:
 protected:
     CMapManager* m_map_manager;
     CGameTaskManager* m_game_task_manager;
+    // client-only spawn-and-drop props (LocalProp.h): 3D cases
+    CLocalPropManager* m_local_props{};
 
 public:
     CMapManager& MapManager() const { return *m_map_manager; }
+    CLocalPropManager& local_props() const { return *m_local_props; }
     CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
     void OnAlifeSimulatorLoaded();
     void OnAlifeSimulatorUnLoaded();

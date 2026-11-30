@@ -168,6 +168,7 @@ namespace text_editor
 	void line_edit_control::init(u32 str_buffer_size, init_mode mode)
 	{
 		m_buffer_size = str_buffer_size;
+		m_mode = mode;
 		clamp(m_buffer_size, (int)MIN_BUF_SIZE, (int)MAX_BUF_SIZE);
 
 		xr_free(m_edit_str);
@@ -292,16 +293,6 @@ namespace text_editor
 			create_char_pair(DIK_8, '8', '*', true);
 			create_char_pair(DIK_9, '9', '(', true);
 
-			create_char_pair(DIK_BACKSLASH, '\\', '|', true);
-			create_char_pair(DIK_LBRACKET, '[', '{', true);
-			create_char_pair(DIK_RBRACKET, ']', '}', true);
-			create_char_pair(DIK_APOSTROPHE, '\'', '\"', true);
-			create_char_pair(DIK_COMMA, ',', '<', true);
-			create_char_pair(DIK_PERIOD, '.', '>', true);
-			create_char_pair(DIK_EQUALS, '=', '+', true);
-			create_char_pair(DIK_SEMICOLON, ';', ':', true);
-			create_char_pair(DIK_SLASH, '/', '?', true);
-
 			create_char_pair(DIK_NUMPADSTAR, '*', '*');
 			create_char_pair(DIK_NUMPADSLASH, '/', '/');
 		}
@@ -318,6 +309,18 @@ namespace text_editor
 			create_char_pair(DIK_8, '8', '8');
 			create_char_pair(DIK_9, '9', '9');
 		}
+
+		// На этих клавишах в русской раскладке буквы (Б Ю Ж Э Х Ъ), поэтому они нужны и в режиме имени файла.
+		// Недопустимые для имени файла символы отсекаются в insert_character.
+		create_char_pair(DIK_BACKSLASH, '\\', '|', true);
+		create_char_pair(DIK_LBRACKET, '[', '{', true);
+		create_char_pair(DIK_RBRACKET, ']', '}', true);
+		create_char_pair(DIK_APOSTROPHE, '\'', '\"', true);
+		create_char_pair(DIK_COMMA, ',', '<', true);
+		create_char_pair(DIK_PERIOD, '.', '>', true);
+		create_char_pair(DIK_EQUALS, '=', '+', true);
+		create_char_pair(DIK_SEMICOLON, ';', ':', true);
+		create_char_pair(DIK_SLASH, '/', '?', true);
 
 		create_char_pair(DIK_NUMPADMINUS, '-', '-');
 		create_char_pair(DIK_NUMPADPLUS, '+', '+');
@@ -385,6 +388,10 @@ namespace text_editor
 
 void line_edit_control::insert_character(char c)
     {
+        if (!c)
+            return;
+        if (m_mode == im_file_name_mode && strchr("/\\:*?\"<>|^()[]%", c))
+            return;
         VERIFY(m_inserted_pos < (m_buffer_size - 1 /*trailing zero*/));
         m_inserted[m_inserted_pos] = c;
         m_inserted[m_inserted_pos + 1] = 0;

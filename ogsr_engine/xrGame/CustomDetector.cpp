@@ -10,11 +10,12 @@
 #include "ui/UIWindow.h"
 #include "player_hud.h"
 #include "Weapon.h"
+#include "WeaponBinoculars.h"
 
 ITEM_INFO::ITEM_INFO()
 {
-    pParticle = NULL;
-    curr_ref = NULL;
+    pParticle = nullptr;
+    curr_ref = nullptr;
 }
 
 ITEM_INFO::~ITEM_INFO()
@@ -25,7 +26,7 @@ ITEM_INFO::~ITEM_INFO()
 
 bool CCustomDetector::CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate)
 {
-    if (itm == NULL)
+    if (itm == nullptr)
         return true;
 
     CInventoryItem& iitm = itm->item();
@@ -34,29 +35,27 @@ bool CCustomDetector::CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate
     if (!bres && slot_to_activate)
     {
         *slot_to_activate = NO_ACTIVE_SLOT;
+
         if (m_pInventory->ItemFromSlot(BOLT_SLOT))
             *slot_to_activate = BOLT_SLOT;
-
-        if (m_pInventory->ItemFromSlot(KNIFE_SLOT))
-            *slot_to_activate = KNIFE_SLOT;
-
-        if (m_pInventory->ItemFromSlot(INV_SLOT_3) && m_pInventory->ItemFromSlot(INV_SLOT_3)->BaseSlot() != INV_SLOT_3)
+        else if (m_pInventory->ItemFromSlot(INV_SLOT_3) && m_pInventory->ItemFromSlot(INV_SLOT_3)->BaseSlot() != INV_SLOT_3)
             *slot_to_activate = INV_SLOT_3;
-
-        if (m_pInventory->ItemFromSlot(INV_SLOT_2) && m_pInventory->ItemFromSlot(INV_SLOT_2)->BaseSlot() != INV_SLOT_3)
+        else if (m_pInventory->ItemFromSlot(INV_SLOT_2) && m_pInventory->ItemFromSlot(INV_SLOT_2)->BaseSlot() != INV_SLOT_3)
             *slot_to_activate = INV_SLOT_2;
+        else if (m_pInventory->ItemFromSlot(KNIFE_SLOT))
+            *slot_to_activate = KNIFE_SLOT;
 
         if (*slot_to_activate != NO_ACTIVE_SLOT)
             bres = true;
     }
 
-    if (itm->GetState() != CHUDState::eShowing)
+    if (!bres && itm->GetState() != CHUDState::eShowing)
         bres = bres && !itm->IsPending();
 
     if (bres)
     {
         CWeapon* W = smart_cast<CWeapon*>(itm);
-        if (W)
+        if (W && !smart_cast<CWeaponBinoculars*>(W))
             bres = bres && (W->GetState() != CHUDState::eBore) && (W->GetState() != CWeapon::eReload) && (W->GetState() != CWeapon::eSwitch) && !W->IsZoomed();
     }
     return bres;
@@ -67,7 +66,7 @@ bool CCustomDetector::CheckCompatibility(CHudItem* itm)
     if (!inherited::CheckCompatibility(itm))
         return false;
 
-    if (!CheckCompatibilityInt(itm, NULL))
+    if (!CheckCompatibilityInt(itm, nullptr))
     {
         HideDetector(true);
         return false;
@@ -83,19 +82,21 @@ void CCustomDetector::HideDetector(bool bFastMode)
 
 void CCustomDetector::ShowDetector(bool bFastMode)
 {
-    if (GetState() == eHidden)
+    if (GetState() == eHidden || GetState() == eHiding)
         ToggleDetector(bFastMode);
 }
+
+void CCustomDetector::ForceHide() { g_player_hud->detach_item(this); }
 
 void CCustomDetector::ToggleDetector(bool bFastMode)
 {
     m_bNeedActivation = false;
     m_bFastAnimMode = bFastMode;
 
-    if (GetState() == eHidden)
+    if (GetState() == eHidden || GetState() == eHiding)
     {
         PIItem iitem = m_pInventory->ActiveItem();
-        CHudItem* itm = (iitem) ? iitem->cast_hud_item() : NULL;
+        CHudItem* itm = (iitem) ? iitem->cast_hud_item() : nullptr;
         u16 slot_to_activate = NO_ACTIVE_SLOT;
 
         if (CheckCompatibilityInt(itm, &slot_to_activate))
@@ -124,16 +125,16 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
     {
     case eShowing: {
         g_player_hud->attach_item(this);
-        m_sounds.PlaySound("sndShow", Fvector().set(0, 0, 0), this, true, false);
-        PlayHUDMotion(m_bFastAnimMode ? "anm_show_fast" : "anm_show", FALSE /*TRUE*/, this, GetState());
+        m_sounds.PlaySound("sndShow", Fvector{}, this, true, false);
+        PlayHUDMotion({m_bFastAnimMode ? "anm_show_fast" : "anm_show"}, oldState == eHidden ? false : true, GetState());
         SetPending(TRUE);
     }
     break;
     case eHiding: {
         if (oldState != eHiding)
         {
-            m_sounds.PlaySound("sndHide", Fvector().set(0, 0, 0), this, true, false);
-            PlayHUDMotion(m_bFastAnimMode ? "anm_hide_fast" : "anm_hide", FALSE /*TRUE*/, this, GetState());
+            m_sounds.PlaySound("sndHide", Fvector{}, this, true, false);
+            PlayHUDMotion({m_bFastAnimMode ? "anm_hide_fast" : "anm_hide"}, true, GetState());
             SetPending(TRUE);
         }
     }
@@ -148,7 +149,6 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
 
 void CCustomDetector::OnAnimationEnd(u32 state)
 {
-    inherited::OnAnimationEnd(state);
     switch (state)
     {
     case eShowing: {
@@ -161,18 +161,20 @@ void CCustomDetector::OnAnimationEnd(u32 state)
         g_player_hud->detach_item(this);
     }
     break;
+    case eIdle: SwitchState(eIdle); break;
+    default: inherited::OnAnimationEnd(state);
     }
 }
 
 void CCustomDetector::UpdateXForm() { CInventoryItem::UpdateXForm(); }
 
-void CCustomDetector::OnActiveItem() { return; }
+void CCustomDetector::OnActiveItem() {}
 
 void CCustomDetector::OnHiddenItem() {}
 
 CCustomDetector::CCustomDetector()
 {
-    m_ui = NULL;
+    m_ui = nullptr;
     m_bFastAnimMode = false;
     m_bNeedActivation = false;
 }
@@ -194,8 +196,8 @@ void CCustomDetector::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    m_fAfDetectRadius = pSettings->r_float(section, "af_radius");
-    m_fAfVisRadius = pSettings->r_float(section, "af_vis_radius");
+    m_fAfDetectRadius = READ_IF_EXISTS(pSettings, r_float, section, "af_radius", 30.0f);
+    m_fAfVisRadius = READ_IF_EXISTS(pSettings, r_float, section, "af_vis_radius", 2.0f);
     m_artefacts.load(section, "af");
 
     m_sounds.LoadSound(section, "snd_draw", "sndShow");
@@ -216,7 +218,7 @@ void CCustomDetector::shedule_Update(u32 dt)
     m_artefacts.feel_touch_update(P, m_fAfDetectRadius);
 }
 
-bool CCustomDetector::IsWorking() { return m_bWorking && H_Parent() && H_Parent() == Level().CurrentViewEntity(); }
+bool CCustomDetector::IsWorking() const { return m_bWorking && H_Parent() && H_Parent() == Level().CurrentViewEntity(); }
 
 void CCustomDetector::UpfateWork()
 {
@@ -227,6 +229,8 @@ void CCustomDetector::UpfateWork()
 void CCustomDetector::UpdateVisibility()
 {
     // check visibility
+    if (!m_pInventory)
+        return;
     attachable_hud_item* i0 = g_player_hud->attached_item(0);
     if (i0 && HudItemData())
     {
@@ -238,11 +242,11 @@ void CCustomDetector::UpdateVisibility()
         }
         else
         {
-            CWeapon* wpn = smart_cast<CWeapon*>(i0->m_parent_hud_item);
+            auto wpn = smart_cast<CWeapon*>(i0->m_parent_hud_item);
             if (wpn)
             {
                 u32 state = wpn->GetState();
-                if (wpn->IsZoomed() || state == CWeapon::eReload || state == CWeapon::eSwitch)
+                if (wpn->IsZoomed() || state == CWeapon::eReload || state == CWeapon::eSwitch || state == CWeapon::eFireMode)
                 {
                     HideDetector(true);
                     m_bNeedActivation = true;
@@ -256,7 +260,7 @@ void CCustomDetector::UpdateVisibility()
         bool bClimb = ((Actor()->MovingState() & mcClimb) != 0);
         if (!bClimb)
         {
-            CHudItem* huditem = (i0) ? i0->m_parent_hud_item : NULL;
+            CHudItem* huditem = (i0) ? i0->m_parent_hud_item : nullptr;
             bool bChecked = !huditem || CheckCompatibilityInt(huditem, 0);
 
             if (bChecked)
@@ -311,20 +315,13 @@ void CCustomDetector::OnMoveToSlot(const SInvItemPlace& prev) { inherited::OnMov
 void CCustomDetector::TurnDetectorInternal(bool b)
 {
     m_bWorking = b;
-    if (b && m_ui == NULL)
-    {
+    if (b && !m_ui)
         CreateUI();
-    }
-    else
-    {
-        //.		xr_delete			(m_ui);
-    }
-
-    UpdateNightVisionMode(b);
+    ///UpdateNightVisionMode(b);
 }
 
 #include "game_base_space.h"
-void CCustomDetector::UpdateNightVisionMode(bool b_on) {}
+//void CCustomDetector::UpdateNightVisionMode(bool b_on) {}
 
 Fvector CCustomDetector::GetPositionForCollision()
 {

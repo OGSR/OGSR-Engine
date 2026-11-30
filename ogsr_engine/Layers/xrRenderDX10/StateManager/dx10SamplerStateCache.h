@@ -32,6 +32,10 @@ public:
 
     void SetParams(u32 uiMaxAniso, float uiMipLODBias);
 
+    // 3D models in UI (r4_ui_models.cpp): while on, the immediate context gets the "ui3d" set: the main states with the r_ui3d_mipbias bias (the
+    // main view's bias, or the UI set's -3, made small tiles sample too detailed mips: noise)
+    void SetUI3DMode(bool on) { m_bUI3DMode = on; }
+
 private:
     typedef ID3DSamplerState IDeviceState;
     typedef D3D_SAMPLER_DESC StateDecs;
@@ -47,7 +51,7 @@ private:
 
     SHandle FindStateHandler(const StateDecs& desc, u32 StateXXH) const;
 
-    void PrepareSamplerStates(const HArray& samplers, ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT], bool smap) const;
+    void PrepareSamplerStates(u32 context_id, const HArray& samplers, ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT], bool smap) const;
 
 private:
 
@@ -62,8 +66,13 @@ private:
     // ui state
     xr_vector<StateRecord> m_StateArrayUI;
 
+    // 3D model tiles of the UI: the main states with their own mip LOD bias (SetUI3DMode)
+    xr_vector<StateRecord> m_StateArrayUI3D;
+    bool m_bUI3DMode{};
+
     u32 m_uiMaxAnisotropy;
     float m_uiMipLODBias;
+    float m_uiUI3DMipLODBias{}; // the ui3d set's bias (r_ui3d_mipbias)
 };
 
 extern dx10SamplerStateCache SSManager;

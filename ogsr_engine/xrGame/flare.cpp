@@ -46,13 +46,16 @@ void CFlare::OnStateSwitch(u32 S, u32 oldState)
     {
     case eFlareShowing: {
         g_player_hud->attach_item(this);
-        PlayHUDMotion("anm_show", TRUE, this, GetState());
+        PlayHUDMotion({"anm_show"}, true, GetState());
         SetPending(TRUE);
     }
     break;
     case eFlareHiding: {
-        PlayHUDMotion("anm_hide", TRUE, this, GetState());
-        SetPending(TRUE);
+        if (oldState != eFlareHiding)
+        {
+            PlayHUDMotion({"anm_hide"}, true, GetState());
+            SetPending(TRUE);
+        }
     }
     break;
     case eFlareIdle: {
@@ -65,7 +68,7 @@ void CFlare::OnStateSwitch(u32 S, u32 oldState)
     }
     break;
     case eFlareDropping: {
-        PlayHUDMotion("anm_drop", TRUE, this, GetState());
+        PlayHUDMotion({"anm_drop"}, true, GetState());
         SetPending(TRUE);
     }
     break;

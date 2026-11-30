@@ -377,17 +377,22 @@ void CGamePersistent::WeathersUpdate()
     }
 }
 
-static bool allow_intro() { return false; /*return !!strstr(Core.Params, "-intro");*/ } //Временно отключено
+static bool allow_intro() { return !!strstr(Core.Params, "-intro"); }
 
-static bool allow_game_intro() { return !strstr(Core.Params, "-nogameintro"); }
+bool allow_game_intro() { return !strstr(Core.Params, "-nogameintro"); }
 
 void CGamePersistent::start_logo_intro()
 {
     if (!allow_intro())
     {
         m_intro_event = nullptr;
-        Console->Show();
-        Console->Execute("main_menu on");
+
+        // При запуске с -start уровень уже грузится: меню поверх загрузки не открываем
+        if (!g_pGameLevel && !Engine.Event.Peek("KERNEL:start"))
+        {
+            Console->Show();
+            Console->Execute("main_menu on");
+        }
         return;
     }
 
@@ -423,6 +428,8 @@ void CGamePersistent::game_loaded()
             m_game_params.m_e_game_type == eGameIDSingle)
         {
             pApp->LoadForceFinish(); // hack
+            // Survivor: этап загрузки убирается, его место занимает «Нажмите любую клавишу»
+            pApp->SetLoadStageTitle("");
             VERIFY(nullptr == m_intro);
             m_intro = xr_new<CUISequencer>();
             m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_loaded);

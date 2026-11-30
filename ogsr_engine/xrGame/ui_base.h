@@ -6,15 +6,7 @@ class CUIGameCustom;
 #include "ui_defs.h"
 #include "ingame_editors/embedded_editor_ui.h"
 
-class CDeviceResetNotifier : public pureDeviceReset
-{
-public:
-    CDeviceResetNotifier() { Device.seqDeviceReset.Add(this, REG_PRIORITY_NORMAL); };
-    virtual ~CDeviceResetNotifier() { Device.seqDeviceReset.Remove(this); };
-    virtual void OnDeviceReset() {};
-};
-
-struct CFontManager : public pureDeviceReset
+struct CFontManager : public CUIResetNotifier
 {
     CFontManager();
     ~CFontManager();
@@ -41,10 +33,10 @@ struct CFontManager : public pureDeviceReset
     CGameFont* InitializeCustomFont(const char* section, const u32 flags = 0);
     LPCSTR GetFontTexName(LPCSTR section);
 
-    virtual void OnDeviceReset();
+    void OnUIReset() override;
 };
 
-class ui_core : public CDeviceResetNotifier
+class ui_core : public CDeviceResetNotifier, public CUIResetNotifier
 {
     C2DFrustum m_2DFrustum;
     C2DFrustum m_2DFrustumPP;
@@ -65,6 +57,7 @@ public:
 
     ui_core();
     ~ui_core();
+    void ReadTextureInfo();
     CFontManager& Font() { return *m_pFontManager; }
     CUICursor& GetUICursor() { return *m_pUICursor; }
     CUIDebugger& Debugger() { return m_pUIDebugger; }
@@ -87,8 +80,12 @@ public:
     void RenderFont();
 
     virtual void OnDeviceReset();
+    void OnUIReset() override;
     static bool is_widescreen();
     static float get_current_kx();
+    static float inv_grid_kx();
+    static constexpr float inv_grid_40_kx() { return 40.0f; }
+    static constexpr float inv_grid_50_kx() { return 50.0f; }
     shared_str get_xml_name(LPCSTR fn);
 
     IUIRender::ePointType m_currentPointType;

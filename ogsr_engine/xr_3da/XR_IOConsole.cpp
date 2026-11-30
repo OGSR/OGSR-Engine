@@ -156,7 +156,6 @@ CConsole::CConsole()
 	m_cmd_history_max = cmd_history_max;
 	m_disable_tips = false;
 	Register_callbacks();
-	Device.seqResolutionChanged.Add(this);
     lineDistance = LDIST;
 }
 
@@ -202,8 +201,6 @@ CConsole::~CConsole()
 
     if (g_console_show_always)
         Device.seqRender.Remove(this);
-
-	Device.seqResolutionChanged.Remove(this);
 }
 
 //void CConsole::Destroy()
@@ -265,7 +262,7 @@ void CConsole::OutFont(LPCSTR text, float& pos_y)
 	}
 }
 
-void CConsole::OnScreenResolutionChanged()
+void CConsole::OnUIReset()	// !!!
 {
 	xr_delete(pFont);
 	xr_delete(pFont2);

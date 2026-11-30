@@ -153,7 +153,10 @@ void CUIActorMenu::Construct()
     m_pTradePartnerList = UIHelper::CreateDragDropListEx(uiXml, "dragdrop_partner_trade", this);
     m_pDeadBodyBagList = UIHelper::CreateDragDropListEx(uiXml, "dragdrop_deadbody_bag", this);
     if (m_pQuickSlot = UIHelper::CreateDragDropReferenceList(uiXml, "dragdrop_quick_slots", this, false))
-        m_pQuickSlot->Initialize();
+    {
+        b_quick_vert = uiXml.ReadAttribInt("dragdrop_quick_slots", 0, "vertical", 0) == 1;
+        m_pQuickSlot->Initialize(!b_quick_vert);
+    }
 
     if (m_pTrashList = UIHelper::CreateDragDropListEx(uiXml, "dragdrop_trash", this, false))
     {

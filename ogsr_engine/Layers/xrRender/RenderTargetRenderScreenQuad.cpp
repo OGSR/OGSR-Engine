@@ -1,5 +1,11 @@
 #include "stdafx.h"
 
+void CRenderTarget::DrawScreenTriangle(CBackend& cmd_list)
+{
+    cmd_list.set_Geometry(TriangleGeom);
+    cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1);
+}
+
 void CRenderTarget::RenderScreenTriangle(CBackend& cmd_list, const ref_rt& rt, ref_selement& sh, const std::function<void()>& lambda)
 {
     u_setrt(cmd_list, rt->dwWidth, rt->dwHeight, rt->pRT, nullptr, nullptr, nullptr);

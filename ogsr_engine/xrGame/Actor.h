@@ -33,6 +33,7 @@ class CActorCameraManager;
 class ENGINE_API CCameraBase;
 class ENGINE_API CBoneInstance;
 class ENGINE_API CBlend;
+class CFPCamEffector;
 class CWeaponList;
 class CEffectorBobbing;
 class CHolderCustom;
@@ -41,7 +42,8 @@ class CUsableScriptObject;
 struct SShootingEffector;
 struct SSleepEffector;
 class CSleepEffectorPP;
-class CInventoryBox;
+class IInventoryBox;
+class CCar;
 
 class CHudItem;
 class CArtefact;
@@ -84,6 +86,10 @@ private:
 public:
     CActor();
     virtual ~CActor();
+
+    CFPCamEffector* m_FPCam = nullptr;
+    void initFPCam();
+    void removeFPCam();
 
 public:
     void PickupModeOn();
@@ -277,6 +283,19 @@ protected:
     bool use_Vehicle(CHolderCustom* object);
     bool use_MountedWeapon(CHolderCustom* object);
     void ActorUse();
+    // cars, DayZ style: a tap of the use key opens / closes doors and the trunk, holding it gets in / out
+    u16 m_car_use_id{u16(-1)}; // the car the pressed use key goes to, -1: none
+    u32 m_car_use_time{};
+    void UpdateCarUse();
+    void CarUseTap();
+public:
+    // the hold indicator (CUIMainIngameWnd): 0..1 while holding use does something, < 0 otherwise
+    float CarUseProgress();
+    // the head bone hidden in first person in a car (the body is shown: hands on the wheel)
+    void SetHeadHidden(bool hidden);
+    bool m_head_hidden{};
+    void SetVehiclePose();
+    CCar* CarUseTarget(); // the car a held use key would get in to or out of
 
 protected:
     BOOL m_bAnimTorsoPlayed;
@@ -295,7 +314,7 @@ protected:
 
 public:
     SActorMotions* m_anims;
-    //.	SActorVehicleAnims*		m_vehicle_anims;
+    SActorVehicleAnims* m_vehicle_anims;
 
     CBlend* m_current_legs_blend;
     CBlend* m_current_torso_blend;
@@ -379,7 +398,7 @@ protected:
     CInventoryOwner* m_pPersonWeLookingAt;
     CHolderCustom* m_pVehicleWeLookingAt;
     CGameObject* m_pObjectWeLookingAt;
-    CInventoryBox* m_pInvBoxWeLookingAt;
+    IInventoryBox* m_pInvBoxWeLookingAt;
 
     // Tip for action for object we're looking at
     shared_str m_sDefaultObjAction;
@@ -422,6 +441,7 @@ public:
     bool AnyMove() { return (mstate_real & mcAnyMove) != 0; };
 
     bool is_jump();
+    bool is_crouch();
     u32 MovingState() const { return mstate_real; }
 
 protected:
@@ -693,6 +713,19 @@ public:
     void SwitchNightVision();
     void SwitchTorch();
 
+    // ДОФ при прицеливании и перезарядке. Всё состояние живёт в акторе, оружие только отдаёт параметры из своей секции,
+    // поэтому эффект плавно гаснет, если оружие убрали, выкинули, удалили, сменили или актор умер.
+    void UpdateDof();
+    void ResetDof();
+
+private:
+    float m_dof_zoom_effect{}; // 0..1
+    float m_dof_reload_effect{}; // 0..1
+    Fvector4 m_dof_zoom_params{}; // последние параметры от оружия - с ними эффект догасает без оружия
+    Fvector4 m_dof_reload_params{};
+    float m_dof_transition_time{0.6f};
+    bool m_dof_active{}; // мы выставили параметры в shader_exports и должны их потом обнулить
+
 #ifdef DEBUG
     void NoClipFly(int cmd);
 #endif // DEBUG
@@ -749,9 +782,31 @@ private:
 
 public:
     virtual bool register_schedule() const { return false; }
+    IC u32 get_state() const { return this->mstate_real; }
+
+    IC void set_state(u32 state) { mstate_real = state; }
+
+    IC u32 get_state_wishful() const { return this->mstate_wishful; }
+
+    IC void set_state_wishful(u32 state) { mstate_wishful = state; }
+
+    bool is_actor_normal();
+    bool is_actor_crouch();
+    bool is_actor_creep();
+    bool is_actor_climb();
+    bool is_actor_walking();
+    bool is_actor_running();
+    bool is_actor_sprinting();
+    bool is_actor_crouching();
+    bool is_actor_creeping();
+    bool is_actor_climbing();
+    bool is_actor_moving();
+	
     virtual bool is_ai_obstacle() const;
 
     float GetRestoreSpeed(ALife::EConditionRestoreType const& type);
+	
+    void RepackAmmo();
 
 public:
     virtual void On_SetEntity();

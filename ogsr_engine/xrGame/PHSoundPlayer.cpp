@@ -10,7 +10,7 @@ CPHSoundPlayer::~CPHSoundPlayer()
     m_object = nullptr;
 }
 
-void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos)
+void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos, const float* volume)
 {
     if (!m_sound._feedback())
     {
@@ -20,6 +20,8 @@ void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos)
         {
             CLONE_MTL_SOUND(m_sound, mtl_pair, CollideSounds);
             m_sound.play_at_pos(smart_cast<CPhysicsShellHolder*>(m_object), pos);
+            if (volume)
+                m_sound.set_volume(*volume);
         }
     }
 }

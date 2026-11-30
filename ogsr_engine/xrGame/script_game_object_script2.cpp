@@ -210,6 +210,22 @@ class_<CScriptGameObject> script_register_game_object1(class_<CScriptGameObject>
         // searchlight
         .def("get_current_direction", &CScriptGameObject::GetCurrentDirection)
 
+        .def("get_body_state", &CScriptGameObject::get_body_state)
+        .def("is_actor_normal", &CScriptGameObject::is_actor_normal)
+        .def("is_actor_crouch", &CScriptGameObject::is_actor_crouch)
+        .def("is_actor_creep", &CScriptGameObject::is_actor_creep)
+        .def("is_actor_climb", &CScriptGameObject::is_actor_climb)
+        .def("is_actor_walking", &CScriptGameObject::is_actor_walking)
+        .def("is_actor_running", &CScriptGameObject::is_actor_running)
+        .def("is_actor_sprinting", &CScriptGameObject::is_actor_sprinting)
+        .def("is_actor_crouching", &CScriptGameObject::is_actor_crouching)
+        .def("is_actor_creeping", &CScriptGameObject::is_actor_creeping)
+        .def("press_action", &CScriptGameObject::press_action)
+        .def("hold_action", &CScriptGameObject::hold_action)
+        .def("release_action", &CScriptGameObject::release_action)
+        .def("is_actor_climbing", &CScriptGameObject::is_actor_climbing)
+        .def("is_actor_moving", &CScriptGameObject::is_actor_moving)
+
         // movement manager
         .def("set_body_state", &CScriptGameObject::set_body_state)
         .def("set_movement_type", &CScriptGameObject::set_movement_type)
@@ -272,9 +288,13 @@ class_<CScriptGameObject> script_register_game_object1(class_<CScriptGameObject>
         .def("vertex_in_direction", &CScriptGameObject::vertex_in_direction)
 
         .def("item_in_slot", &CScriptGameObject::item_in_slot)
-        .def("active_detector", &CScriptGameObject::active_detector)
+        .def("active_detector", &CScriptGameObject::active_device)
+        .def("hide_detector", &CScriptGameObject::hide_device)
+        .def("force_hide_detector", &CScriptGameObject::force_hide_device)
+        .def("show_detector", &CScriptGameObject::show_device)
         .def("active_slot", &CScriptGameObject::active_slot)
         .def("activate_slot", &CScriptGameObject::activate_slot)
+        .def("force_activate_slot", &CScriptGameObject::force_activate_slot)
 
 #ifdef DEBUG
         .def("debug_planner", &CScriptGameObject::debug_planner)

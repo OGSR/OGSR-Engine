@@ -26,18 +26,14 @@ public:
 
     virtual bool Attach(PIItem pIItem, bool b_send_event);
     virtual bool Detach(const char* item_section_name, bool b_spawn_item);
-    virtual bool CanAttach(PIItem pIItem);
-    virtual bool CanDetach(const char* item_section_name);
     virtual void InitAddons();
     virtual bool UseScopeTexture();
     virtual float CurrentZoomFactor();
-    u8 GetCurrentHudOffsetIdx() const override;
     virtual void FireEnd();
     void LaunchGrenade();
 
     virtual void OnStateSwitch(u32 S, u32 oldState);
 
-    virtual void switch2_Reload();
     virtual void state_Fire(float dt);
     virtual void OnShot();
     virtual void OnEvent(NET_Packet& P, u16 type);
@@ -58,13 +54,7 @@ public:
     virtual bool IsNecessaryItem(const shared_str& item_sect);
 
     // виртуальные функции для проигрывания анимации HUD
-    virtual void PlayAnimShow();
-    virtual void PlayAnimHide();
-    virtual void PlayAnimReload();
-    virtual void PlayAnimIdle();
-    virtual void PlayAnimShoot();
     virtual void PlayAnimModeSwitch();
-    virtual void PlayAnimBore();
 
     bool IsGrenadeMode() const override { return m_bGrenadeMode; }
 
@@ -88,7 +78,8 @@ public:
     bool m_bGrenadeMode;
 
     CCartridge m_DefaultCartridge2;
-    u8 iAmmoElapsed2;
+    u8 iAmmoElapsed2{};
 
     virtual void UpdateGrenadeVisibility(bool visibility);
+    int GetAmmoElapsed2() const override { return iAmmoElapsed2; }
 };

@@ -30,7 +30,7 @@ enum HUD_Flags : u32
 
 class CUI;
 
-class ENGINE_API CCustomHUD : public DLL_Pure, public IEventReceiver, public pureScreenResolutionChanged
+class ENGINE_API CCustomHUD : public DLL_Pure, public IEventReceiver, public CUIResetNotifier
 {
 public:
     CCustomHUD();
@@ -45,9 +45,6 @@ public:
     virtual void OnEvent(EVENT E, u64 P1, u64 P2) { ; }
 
     virtual CUI* GetUI() { return nullptr; }
-
-    virtual void OnScreenRatioChanged() {}
-    virtual void OnScreenResolutionChanged() {}
 
     virtual void OnDisconnected() = 0;
     virtual void OnConnected() = 0;

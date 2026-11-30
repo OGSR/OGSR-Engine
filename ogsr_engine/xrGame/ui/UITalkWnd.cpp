@@ -19,6 +19,7 @@
 #include "../../xr_3da/CameraBase.h"
 #include "UIXmlInit.h"
 #include "UI3tButton.h"
+#include "UIActorMenu.h"
 
 CUITalkWnd::CUITalkWnd()
 {
@@ -224,7 +225,14 @@ void CUITalkWnd::Update()
     }
 }
 
-void CUITalkWnd::Draw() { inherited::Draw(); }
+void CUITalkWnd::Draw()
+{
+    // Survivor: торговля и мастерская открываются поверх разговора, под ними его не рисуем
+    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
+    if (pGameSP && pGameSP->ActorMenu().IsShown())
+        return;
+    inherited::Draw();
+}
 
 void CUITalkWnd::Show(bool status)
 {
@@ -413,6 +421,11 @@ void CUITalkWnd::StopSnd()
 void CUITalkWnd::AddIconedMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
 {
     UITalkDialogWnd->AddIconedAnswer(caption, text, texture_name, templ_name);
+}
+
+void CUITalkWnd::AddItemMessage(LPCSTR caption, LPCSTR text, LPCSTR item_section, LPCSTR templ_name)
+{
+    UITalkDialogWnd->AddItemAnswer(caption, text, item_section, templ_name);
 }
 
 void CUITalkWnd::StopTalk() { HideDialog(); }

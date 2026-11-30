@@ -36,7 +36,7 @@ void CUIAchievements::Update()
         return;
 
     luabind::functor<bool> f;
-    R_ASSERT(ai().script_engine().functor(m_functor_str, f));
+    ASSERT_FMT(ai().script_engine().functor(m_functor_str, f), "Can't find function [%s]", m_functor_str);
     if (f())
     {
         if (!ParentHasMe())

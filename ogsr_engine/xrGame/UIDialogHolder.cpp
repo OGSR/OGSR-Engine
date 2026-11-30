@@ -82,7 +82,7 @@ void CDialogHolder::StopMenu(CUIDialogWnd* pDialog)
 
     if (TopInputReceiver() == pDialog)
     {
-        if (UseIndicators())
+        if (UseIndicators() && !m_input_receivers.empty()) //Alundaio
         {
             bool b = !!m_input_receivers.back().m_flags.test(recvItem::eCrosshair);
             psHUD_Flags.set(HUD_CROSSHAIR_RT, b);
@@ -204,7 +204,7 @@ void CDialogHolder::StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
     if (pDialog && pDialog->NeedCenterCursor())
     {
-        GetUICursor().SetUICursorPosition(Fvector2().set(512.0f, 384.0f));
+        GetUICursor().SetUICursorPosition({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f });
     }
     StartMenu(pDialog, bDoHideIndicators);
 }

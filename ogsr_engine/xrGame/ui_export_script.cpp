@@ -13,6 +13,7 @@
 #include "ui/UITabControl.h"
 #include "ui/UIComboBox.h"
 #include "ui/UIOptionsManagerScript.h"
+#include "ui/UICellItem.h"
 #include "ScriptXMLInit.h"
 
 using namespace luabind;
@@ -24,6 +25,7 @@ void UIRegistrator::script_register(lua_State* L)
 {
     CUIWindow::script_register(L);
     CUIStatic::script_register(L);
+    CUICellItem::script_register(L);
     CUIButton::script_register(L);
     CUIProgressBar::script_register(L);
     CUIComboBox::script_register(L);
@@ -40,7 +42,12 @@ void UIRegistrator::script_register(lua_State* L)
     module(L)[
 
         class_<CGameFont>("CGameFont")
-            .enum_("EAligment")[value("alLeft", int(CGameFont::alLeft)), value("alRight", int(CGameFont::alRight)), value("alCenter", int(CGameFont::alCenter))],
+            .enum_("EAligment")[value("alLeft", int(CGameFont::alLeft)), value("alRight", int(CGameFont::alRight)), value("alCenter", int(CGameFont::alCenter)),
+                                value("alJustified", int(CGameFont::alJustified))]
+            .enum_("EVAlignment")[value("valTop", int(EVTextAlignment::valTop)), value("valCenter", int(EVTextAlignment::valCenter)),
+                                  value("valBotton", int(EVTextAlignment::valBotton))]
+            .def("SizeOf", (float (CGameFont::*)(LPCSTR))&CGameFont::SizeOf_)
+            .def("CurrentHeight", &CGameFont::CurrentHeight_),
 
         class_<CMainMenu>("CMainMenu")
             .def("GetEngineVersion", &CMainMenu::GetEngineVersion)];

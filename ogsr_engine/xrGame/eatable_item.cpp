@@ -37,6 +37,7 @@ void CEatableItem::Load(LPCSTR section)
     VERIFY(m_iPortionsNum < 10000);
 
     UseText = READ_IF_EXISTS(pSettings, r_string, section, "use_text", "st_use");
+    m_bQuickSlotAllowed = READ_IF_EXISTS(pSettings, r_bool, section, "quick_slot_allowed", true);
 }
 
 BOOL CEatableItem::net_Spawn(CSE_Abstract* DC)

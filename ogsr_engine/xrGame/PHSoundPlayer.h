@@ -9,7 +9,8 @@ class CPHSoundPlayer
     CPhysicsShellHolder* m_object;
 
 public:
-    void Play(SGameMtlPair* mtl_pair, const Fvector& pos);
+    // volume: set on the started sound (collide_snd_vol of a local prop), else the sound's own
+    void Play(SGameMtlPair* mtl_pair, const Fvector& pos, const float* volume = nullptr);
     CPHSoundPlayer(CPhysicsShellHolder* m_object);
     virtual ~CPHSoundPlayer();
 

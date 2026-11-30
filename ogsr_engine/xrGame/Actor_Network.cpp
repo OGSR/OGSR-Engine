@@ -640,6 +640,11 @@ BOOL CActor::net_Spawn(CSE_Abstract* DC)
 
 void CActor::net_Destroy()
 {
+    // the visual goes back to the model pool: another object may get it
+    SetHeadHidden(false);
+
+    ResetDof();
+
     inherited::net_Destroy();
 
     if (m_holder_id != ALife::_OBJECT_ID(-1))
@@ -760,7 +765,10 @@ void CActor::OnChangeVisual()
         CStepManager::reload(cNameSect().c_str());
         SetCallbacks();
         m_anims->Create(V);
-        //.		m_vehicle_anims->Create			(V);
+        m_vehicle_anims->Create(V);
+        // the new visual may come from the model pool with the head still hidden: show it (UpdateCL hides it again in a car)
+        m_head_hidden = true;
+        SetHeadHidden(false);
         CDamageManager::reload(*cNameSect(), "damage", pSettings);
         //-------------------------------------------------------------------------------
         m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head");
@@ -789,6 +797,11 @@ void CActor::OnChangeVisual()
         m_current_legs_blend = nullptr;
         m_current_torso_blend = nullptr;
         m_current_jump_blend = nullptr;
+
+        // in a car (the outfit is put on after a load in one): the driver pose on the new visual. Last: the SetCallbacks above put back the
+        // spine callbacks, which turned the torso by the stale walking yaw of the save (it faced left until the camera turned right)
+        if (m_holder)
+            SetVehiclePose();
     }
 };
 

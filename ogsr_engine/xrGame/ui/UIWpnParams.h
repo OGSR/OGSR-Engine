@@ -21,6 +21,9 @@ public:
     bool Check(const shared_str& wpn_section);
 
 protected:
+    // the ammo type's icon: the section's cell (3D model or 2D icon), inv_grid_x / inv_grid_y optional; empty section: no icon
+    void SetAmmoIcon(CUIStatic& st, const shared_str& section);
+
     CUIDoubleProgressBar m_progressAccuracy; // red or green
     CUIDoubleProgressBar m_progressHandling;
     CUIDoubleProgressBar m_progressDamage;
@@ -43,6 +46,29 @@ protected:
     CUIStatic m_stAmmoType1;
     CUIStatic m_stAmmoType2;
     CUIStatic m_Prop_line;
+};
+
+// -------------------------------------------------------------------------------------------------
+
+// the addons that can be attached to the weapon (scopes, silencer, grenade launcher): a grid of their icons under a caption
+class CUIWpnAddons : public CUIWindow
+{
+public:
+    CUIWpnAddons();
+    virtual ~CUIWpnAddons();
+
+    void InitFromXml(CUIXml& xml_doc);
+    // false: nothing to show (the weapon has no attachable addons, or the xml has no wpn_addons node)
+    bool SetInfo(CInventoryItem& cur_wpn);
+
+protected:
+    CUIStatic m_Prop_line;
+    CUITextWnd m_caption;
+    CUIWindow m_grid;
+
+    bool m_enabled{};
+    Fvector2 m_cell_size{};
+    xr_vector<shared_str> m_sections; // the addons in the grid: their icons stay while the list is the same
 };
 
 // -------------------------------------------------------------------------------------------------

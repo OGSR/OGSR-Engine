@@ -326,6 +326,8 @@ public:
 
     void AddIconedTalkMessage_old(LPCSTR text, LPCSTR texture_name, LPCSTR templ_name) {};
     void AddIconedTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name);
+    // a talk window row with an item's inventory icon (its cell: the 3D model or the 2D icon) instead of a texture
+    void AddItemTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR item_section, LPCSTR templ_name);
     // предикаты наличия/отсутствия порции информации у персонажа
     bool HasInfo(LPCSTR info_id);
     bool DontHasInfo(LPCSTR info_id);
@@ -351,12 +353,14 @@ public:
     void DisableInvUpgrade();
     bool IsInvUpgradeEnabled();
 
-    void ActorLookAtPoint(Fvector point);
+    void ActorLookAtPoint(const Fvector& point);
+    void ActorStopLookAtPoint();
     void IterateInventory(luabind::functor<void> functor, luabind::object object);
     void IterateInventoryBox(luabind::functor<void> functor, luabind::object object);
     void MarkItemDropped(CScriptGameObject* item);
     bool MarkedDropped(CScriptGameObject* item);
     void UnloadMagazine();
+    void UnloadMagazine(bool spawn_ammo);
 
     void DropItem(CScriptGameObject* pItem);
     void DropItemAndTeleport(CScriptGameObject* pItem, Fvector position);
@@ -406,6 +410,7 @@ public:
 
     LPCSTR ProfileName();
     LPCSTR CharacterName();
+    void SetCharacterName(LPCSTR name);
     LPCSTR CharacterIcon();
     LPCSTR CharacterCommunity();
     int CharacterRank();
@@ -495,6 +500,24 @@ public:
     void set_mental_state(MonsterSpace::EMentalState mental_state);
     void set_path_type(MovementManager::EPathType path_type);
     void set_detail_path_type(DetailPathManager::EDetailPathType detail_path_type);
+
+    u32 get_body_state() const;
+    bool is_actor_normal() const;
+    bool is_actor_crouch() const;
+    bool is_actor_creep() const;
+    bool is_actor_climb() const;
+    bool is_actor_walking() const;
+    bool is_actor_running() const;
+    bool is_actor_sprinting() const;
+    bool is_actor_crouching() const;
+    bool is_actor_creeping() const;
+    bool is_actor_climbing() const;
+
+    // Anomaly-style input simulation for the actor (action = key_bindings.k*)
+    void press_action(u32 action);
+    void hold_action(u32 action);
+    void release_action(u32 action);
+    bool is_actor_moving() const;
 
     MonsterSpace::EBodyState body_state() const;
     MonsterSpace::EBodyState target_body_state() const;
@@ -608,6 +631,7 @@ public:
     CHangingLamp* get_hanging_lamp();
     CHolderCustom* get_custom_holder();
     CHolderCustom* get_current_holder(); // actor only
+    CCar* get_current_car(); // actor only: car the actor is driving, nullptr if none
 
     void start_particles(LPCSTR pname, LPCSTR bone);
     void stop_particles(LPCSTR pname, LPCSTR bone);
@@ -641,9 +665,16 @@ public:
     void make_object_visible_somewhen(CScriptGameObject* object);
 
     CScriptGameObject* item_in_slot(u32 slot_id) const;
-    CScriptGameObject* active_detector() const;
+    CScriptGameObject* active_device() const;
+    void show_device(bool bFast);
+    void hide_device(bool bFast);
+    void force_hide_device();
+    bool MoveToRuck(CScriptGameObject* obj);
+    bool MoveToBelt(CScriptGameObject* obj);
+    bool MoveToSlot(CScriptGameObject* obj, bool bNotActivate = true);
     u32 active_slot();
     void activate_slot(u32 slot_id);
+    void force_activate_slot(u32 slot_id);
     void enable_level_changer(bool b);
     bool is_level_changer_enabled();
     void set_level_changer_invitation(LPCSTR str);

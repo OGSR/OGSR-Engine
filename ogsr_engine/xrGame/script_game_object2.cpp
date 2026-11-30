@@ -401,6 +401,12 @@ Fvector CScriptGameObject::GetMovementSpeed() const
     return actor->GetMovementSpeed();
 }
 
+CCar* CScriptGameObject::get_current_car()
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor ? smart_cast<CCar*>(actor->Holder()) : nullptr;
+}
+
 CHolderCustom* CScriptGameObject::get_current_holder()
 {
     CActor* actor = smart_cast<CActor*>(&object());

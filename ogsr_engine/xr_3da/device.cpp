@@ -24,7 +24,6 @@ ENGINE_API BOOL g_bRendering = FALSE;
 extern ENGINE_API float psHUD_FOV;
 
 u32 g_dwFPSlimit{};
-u32 g_dwMMenuFPSlimit{60};
 
 BOOL g_bLoaded = FALSE;
 

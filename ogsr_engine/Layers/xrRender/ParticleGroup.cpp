@@ -183,6 +183,7 @@ void CParticleGroup::SItem::StartRelatedChild(CParticleEffect* emitter, LPCSTR e
     CParticleEffect* C = smart_cast<CParticleEffect*>(RImplementation.Models->CreateParticleEffect(eff_name));
 
     C->SetHudMode(emitter->GetHudMode());
+    C->SetWorldCollision(emitter->GetWorldCollision());
 
     Fmatrix M;
     M.identity();
@@ -217,6 +218,7 @@ void CParticleGroup::SItem::StartFreeChild(CParticleEffect* emitter, LPCSTR nm, 
     CParticleEffect* C = smart_cast<CParticleEffect*>(RImplementation.Models->CreateParticleEffect(nm));
 
     C->SetHudMode(emitter->GetHudMode());
+    C->SetWorldCollision(emitter->GetWorldCollision());
 
     if (!C->IsLooped())
     {
@@ -592,6 +594,30 @@ void CParticleGroup::OnDeviceDestroy()
         item.OnDeviceDestroy();
 }
 
+bool CParticleGroup::GetVisibleBox(Fbox& box, const float min_visibility)
+{
+    bool any = false;
+    xr_vector<dxRender_Visual*> visuals;
+    for (auto& item : items)
+    {
+        visuals.clear();
+        item.GetVisuals(visuals);
+        for (dxRender_Visual* v : visuals)
+        {
+            auto* e = smart_cast<CParticleEffect*>(v);
+            Fbox b;
+            if (!e || !e->GetVisibleBox(b, min_visibility))
+                continue;
+            if (any)
+                box.merge(b);
+            else
+                box.set(b);
+            any = true;
+        }
+    }
+    return any;
+}
+
 u32 CParticleGroup::ParticlesCount()
 {
     int p_count = 0;
@@ -619,6 +645,14 @@ void CParticleGroup::SetHudMode(BOOL b)
         CParticleEffect* E = smart_cast<CParticleEffect*>(item._effect);
         E->SetHudMode(b);
     }
+}
+
+void CParticleGroup::SetWorldCollision(const bool on)
+{
+    // the effects; their child effects take it from them when started
+    for (const auto& item : items)
+        if (CParticleEffect* E = smart_cast<CParticleEffect*>(item._effect))
+            E->SetWorldCollision(on);
 }
 
 BOOL CParticleGroup::GetHudMode()

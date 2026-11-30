@@ -8,6 +8,7 @@ class CUIScrollView;
 class CUIProgressBar;
 class CUIConditionParams;
 class CUIWpnParams;
+class CUIWpnAddons;
 class CUIArtefactParams;
 class CUIFrameWindow;
 class UIInvUpgPropertiesWnd;
@@ -60,6 +61,7 @@ public:
 
     //	CUIConditionParams*		UIConditionWnd;
     CUIWpnParams* UIWpnParams;
+    CUIWpnAddons* UIWpnAddons;
     CUIArtefactParams* UIArtefactParams;
     UIInvUpgPropertiesWnd* UIProperties;
     CUIOutfitInfo* UIOutfitInfo;

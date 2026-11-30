@@ -50,7 +50,7 @@ void CScriptGameObject::script_register(lua_State* L)
                     value("level_border_enter", int(GameObject::eEnterLevelBorder)), value("death", int(GameObject::eDeath)),
                     value("patrol_path_in_point", int(GameObject::ePatrolPathInPoint)), value("inventory_pda", int(GameObject::eInventoryPda)),
                     value("inventory_info", int(GameObject::eInventoryInfo)), value("article_info", int(GameObject::eArticleInfo)),
-                    value("use_object", int(GameObject::eUseObject)), value("hit", int(GameObject::eHit)), value("sound", int(GameObject::eSound)),
+                    value("use_object", int(GameObject::eUseObject)), value("before_use_object", int(GameObject::eBeforeUseObject)), value("hit", int(GameObject::eHit)), value("sound", int(GameObject::eSound)),
                     value("action_removed", int(GameObject::eActionTypeRemoved)), value("action_movement", int(GameObject::eActionTypeMovement)),
                     value("action_watch", int(GameObject::eActionTypeWatch)), value("action_animation", int(GameObject::eActionTypeAnimation)),
                     value("action_sound", int(GameObject::eActionTypeSound)), value("action_particle", int(GameObject::eActionTypeParticle)),
@@ -59,9 +59,12 @@ void CScriptGameObject::script_register(lua_State* L)
                     value("on_item_take", int(GameObject::eOnItemTake)), value("on_item_drop", int(GameObject::eOnItemDrop)),
                     value("script_animation", int(GameObject::eScriptAnimation)), value("task_state", int(GameObject::eTaskStateChange)),
                     value("take_item_from_box", int(GameObject::eInvBoxItemTake)), value("weapon_no_ammo", int(GameObject::eWeaponNoAmmoAvailable)),
+                    value("on_key_press", int(GameObject::eOnKeyPress)), value("on_key_release", int(GameObject::eOnKeyRelease)), value("on_key_hold", int(GameObject::eOnKeyHold)),
 
                     value("map_location_added", int(GameObject::eMapLocationAdded)), value("on_belt", int(GameObject::eOnItemToBelt)),
-                    value("on_ruck", int(GameObject::eOnItemToRuck)), value("on_slot", int(GameObject::eOnItemToSlot)), value("on_footstep", int(GameObject::eOnFootstep))],
+                    value("on_ruck", int(GameObject::eOnItemToRuck)), value("on_slot", int(GameObject::eOnItemToSlot)), value("on_footstep", int(GameObject::eOnFootstep)),
+                    value("on_cell_item_focus", int(GameObject::eCellItemFocus)), value("on_cell_item_select", int(GameObject::eCellItemSelect)),
+                    value("on_cell_item_focus_lost", int(GameObject::eCellItemFocusLost)), value("on_cell_item_mouse", int(GameObject::eOnCellItemMouse))],
 
            def("buy_condition", (void (*)(CInifile*, LPCSTR))(&::buy_condition)), def("buy_condition", (void (*)(float, float))(&::buy_condition)),
            def("sell_condition", (void (*)(CInifile*, LPCSTR))(&::sell_condition)), def("sell_condition", (void (*)(float, float))(&::sell_condition)),

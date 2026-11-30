@@ -36,9 +36,6 @@ CMainMenu::CMainMenu()
     if (Device.b_is_Ready)
         OnDeviceCreate();
 
-    ReadTextureInfo();
-    CUIXmlInit::InitColorDefs();
-
     g_btnHint = nullptr;
     g_statHint = nullptr;
     m_deactivated_frame = 0;
@@ -57,22 +54,6 @@ CMainMenu::~CMainMenu()
     xr_delete(g_statHint);
     xr_delete(m_startDialog);
     g_pGamePersistent->m_pMainMenu = nullptr;
-}
-
-void CMainMenu::ReadTextureInfo()
-{
-    FS_FileSet fset;
-    FS.file_list(fset, "$game_config$", FS_ListFiles, "ui\\textures_descr\\*.xml");
-    FS_FileSetIt fit = fset.begin();
-    FS_FileSetIt fit_e = fset.end();
-
-    for (; fit != fit_e; ++fit)
-    {
-        string_path fn1, fn2, fn3;
-        _splitpath((*fit).name.c_str(), fn1, fn2, fn3, 0);
-        xr_strcat(fn3, ".xml");
-        CUITextureMaster::ParseShTexInfo(fn3);
-    }
 }
 
 extern ENGINE_API BOOL bShowPauseString;
@@ -144,7 +125,7 @@ void CMainMenu::Activate(bool bActivate)
         if (b)
             Console->Show();
 
-        if (m_startDialog->IsShown())
+        if (m_startDialog && m_startDialog->IsShown())
             m_startDialog->HideDialog();
 
         CleanInternals();
@@ -199,15 +180,11 @@ bool CMainMenu::ReloadUI()
     m_startDialog->m_bWorkInPause = true;
     m_startDialog->ShowDialog(true);
 
-    m_activatedScreenRatio = (float)Device.dwWidth / (float)Device.dwHeight > (UI_BASE_WIDTH / UI_BASE_HEIGHT + 0.01f);
     return true;
 }
 
 bool CMainMenu::IsActive() { return !!m_Flags.test(flActive); }
 bool CMainMenu::CanSkipSceneRendering() { return IsActive() && !m_Flags.test(flGameSaveScreenshot); }
-
-bool CMainMenu::IsLanguageChanged() const { return languageChanged; }
-void CMainMenu::SetLanguageChanged(bool status) { languageChanged = status; }
 
 constexpr int mouse_button_2_key[]{MOUSE_1, MOUSE_2, MOUSE_3, MOUSE_4, MOUSE_5, MOUSE_6, MOUSE_7, MOUSE_8};
 
@@ -376,16 +353,13 @@ void CMainMenu::OnFrame()
 
     if (IsActive())
     {
-        bool b_is_16_9 = (float)Device.dwWidth / (float)Device.dwHeight > (UI_BASE_WIDTH / UI_BASE_HEIGHT + 0.01f);
-        if (b_is_16_9 != m_activatedScreenRatio)
+        if (m_Flags.test(flNeedUIRestart))
         {
+            m_Flags.set(flNeedUIRestart, false);
             ReloadUI();
             m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, nullptr);
         }
     }
-
-    if (languageChanged)
-        languageChanged = false;
 }
 
 void CMainMenu::OnDeviceCreate() {}
@@ -464,4 +438,11 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
     ImGui::PopID();
 
     return open;
+}
+
+void CMainMenu::OnUIReset()
+{
+    // At this point, we may still be executing Lua script.
+    // It is not safe to recreate the menu here.
+    m_Flags.set(flNeedUIRestart, true);
 }

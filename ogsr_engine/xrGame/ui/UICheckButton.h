@@ -33,6 +33,7 @@ public:
     // состояние кнопки
     IC bool GetCheck() const { return GetButtonState() == BUTTON_PUSHED; }
     IC void SetCheck(bool ch) { SetButtonState(ch ? BUTTON_PUSHED : BUTTON_NORMAL); }
+    IC void SetCheckTextOnOff(bool show) { m_opt_show_text_on_off = show; }
 
     void SetDependControl(CUIWindow* pWnd);
 
@@ -40,6 +41,7 @@ public:
 
 private:
     bool m_opt_backup_value;
+    bool m_opt_show_text_on_off = false;
     void InitTexture2(LPCSTR texture_name);
     CUIWindow* m_pDependControl;
 };

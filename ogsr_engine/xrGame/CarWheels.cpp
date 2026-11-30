@@ -21,9 +21,33 @@ IC void CCar::SWheel::applywheelCollisionParams(const dxGeomUserData* ud, bool& 
     if (ud && ud->object_callbacks && ud->object_callbacks->HasCallback(WheellCollisionCallback))
     {
         SWheelCollisionParams& cp = *((SWheelCollisionParams*)(ud->callback_data));
+        if (!cp.part_collide)
+        {
+            do_colide = false;
+            return;
+        }
         dSurfaceParameters& sp = c.surface;
-        sp.mu *= cp.mu_factor;
-        MulSprDmp(sp.soft_cfm, sp.soft_cfm, cp.spring_factor, cp.damping_factor);
+        sp.mu *= cp.mu_factor * cp.part_mu;
+        MulSprDmp(sp.soft_cfm, sp.soft_cfm, cp.spring_factor, cp.damping_factor); // model tuning, kept as is
+
+        // car parts: soften the contact directly (higher cfm = softer, lower erp = slower penetration push-out)
+        float cfm_k = 1.f / _max(cp.part_spring, 0.01f);
+        float erp_k = 1.f;
+        if (cp.blend_start)
+        {
+            const float t = cp.blend_time_ms ? float(Device.dwTimeGlobal - cp.blend_start) / float(cp.blend_time_ms) : 1.f;
+            if (t >= 1.f)
+                cp.blend_start = 0;
+            else
+            {
+                const float k = t * t;
+                cfm_k *= 200.f - 199.f * k;
+                erp_k *= 0.01f + 0.99f * k;
+                sp.mu *= k;
+            }
+        }
+        sp.soft_cfm *= cfm_k;
+        sp.soft_erp *= erp_k;
     }
 }
 
@@ -38,10 +62,14 @@ void CCar::SWheel::WheellCollisionCallback(bool& do_colide, bool bo1, dContact& 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::WheelHit(float P, s16 element, ALife::EHitType hit_type)
 {
-    xr_map<u16, SWheel>::iterator i = m_wheels_map.find(element);
+    if (element < 0) // no bone (-1 would become BI_NONE in the u16 map)
+        return false;
+    xr_map<u16, SWheel>::iterator i = m_wheels_map.find(u16(element));
     if (i != m_wheels_map.end())
     {
-        i->second.Hit(P);
+        // wheel controlled by a car part: damage goes to the part (removable/replaceable), not to the joint
+        if (!(m_parts_enabled && i->second.part_slot < cpCount))
+            i->second.Hit(P);
         return true;
     }
     else
@@ -68,6 +96,9 @@ void CCar::SWheel::Init()
     e->add_ObjectContactCallback(WheellCollisionCallback);
     e->set_CallbackData((void*)&collision_params);
     e->SetAirResistance(0, 0);
+    joint->GetJointSDfactors(spring_base, damping_base);
+    spring_last = spring_base;
+    damping_last = damping_base;
     inited = true;
 }
 void CCar::SWheel::Load(LPCSTR section)
@@ -87,6 +118,54 @@ void CCar::SWheel::Load(LPCSTR section)
         collision_params.spring_factor = ini->r_float("wheels_params", "spring_factor");
         collision_params.mu_factor = ini->r_float("wheels_params", "friction_factor");
     }
+    // the progressive suspension: [wheels_params] for every wheel, the wheel's own section overrides
+    for (LPCSTR sect : {"wheels_params", section})
+    {
+        if (!ini->section_exist(sect))
+            continue;
+        susp_distance = READ_IF_EXISTS(ini, r_float, sect, "suspension_distance", susp_distance);
+        susp_force_inc = READ_IF_EXISTS(ini, r_float, sect, "suspension_force_inc", susp_force_inc);
+        susp_spring_factor = READ_IF_EXISTS(ini, r_float, sect, "suspension_spring_factor", susp_spring_factor);
+        susp_damping_factor = READ_IF_EXISTS(ini, r_float, sect, "suspension_damping_factor", susp_damping_factor);
+        susp_inertia = READ_IF_EXISTS(ini, r_float, sect, "suspension_inertia", susp_inertia);
+    }
+    clamp(susp_inertia, 0.f, 1.f);
+}
+
+// physics step: progressive spring. The travel comes from the hinge2 anchors, not from the visual's bones: those are calculated
+// only for a car that is drawn
+void CCar::SWheel::UpdateSuspension()
+{
+    if (!joint || !joint->bActive)
+        return;
+    steer_angle = joint->GetAxisAngle(0);
+    if (susp_force_inc <= 0.f)
+        return;
+
+    float spring = spring_base;
+    float damping = damping_base;
+    const float over = joint->GetWheelSuspensionTravel() - susp_distance;
+    if (over > 0.f)
+    {
+        const float median = (spring_base + damping_base) * 0.5f;
+        const float spring_req = spring_base + over * (spring_base / median) * susp_spring_factor * susp_force_inc;
+        const float damping_req = damping_base + over * (damping_base / median) * susp_damping_factor * susp_force_inc;
+        if (spring_last < spring_req)
+        {
+            spring = susp_inertia * spring_last + (1.f - susp_inertia) * spring_req;
+            damping = susp_inertia * damping_last + (1.f - susp_inertia) * damping_req;
+        }
+        else
+        {
+            spring = spring_req;
+            damping = damping_req;
+        }
+    }
+    if (spring == spring_last && damping == damping_last)
+        return;
+    spring_last = spring;
+    damping_last = damping;
+    joint->SetJointSDfactors(spring, damping);
 }
 void CCar::SWheel::ApplyDriveAxisTorque(float torque)
 {
@@ -162,9 +241,11 @@ void CCar::SWheel::ApplyDamage(u16 level)
     switch (level)
     {
     case 1:
-        joint->GetJointSDfactors(sf, df);
-        sf /= 20.f;
-        df *= 4.f;
+        // from the base factors: the joint's current ones may hold the progressive suspension's increase
+        sf = spring_base / 20.f;
+        df = damping_base * 4.f;
+        spring_base = spring_last = sf;
+        damping_base = damping_last = df;
         joint->SetJointSDfactors(sf, df);
         car->m_damage_particles.PlayWheel1(car, bone_id);
         break;
@@ -185,9 +266,10 @@ void CCar::SWheel::ApplyDamage(u16 level)
 
         // dJointSetHinge2Axis2(dj,v[0],v[1],v[2]);
         joint->SetAxisDir(v, 1);
-        joint->GetJointSDfactors(sf, df);
-        sf /= 30.f;
-        df *= 8.f;
+        sf = spring_base / 30.f;
+        df = damping_base * 8.f;
+        spring_base = spring_last = sf;
+        damping_base = damping_last = df;
         joint->SetJointSDfactors(sf, df);
         car->m_damage_particles.PlayWheel2(car, bone_id);
         break;
@@ -202,6 +284,8 @@ void CCar::SWheel::SaveNetState(NET_Packet& P)
     ws.write(P);
 }
 
+void CCar::SWheel::SaveNetState(CSE_ALifeCar::SWheelState& ws) { ws.health = Health(); }
+
 void CCar::SWheel::RestoreNetState(const CSE_ALifeCar::SWheelState& a_state)
 {
     SetHealth(a_state.health);
@@ -212,10 +296,16 @@ void CCar::SWheelDrive::Init()
 {
     pwheel->Init();
     gear_factor = pwheel->radius / pwheel->car->m_ref_radius;
-    CBoneData& bone_data = smart_cast<IKinematics*>(pwheel->car->Visual())->LL_GetData(u16(pwheel->bone_id));
+    IKinematics* pKinematics = smart_cast<IKinematics*>(pwheel->car->Visual());
+    CBoneData& bone_data = pKinematics->LL_GetData(u16(pwheel->bone_id));
     switch (bone_data.IK_data.type)
     {
-    case jtWheel: pos_fvd = bone_map.find(pwheel->bone_id)->second.element->mXFORM.k.x; break;
+    // the wheel's axle in the model's space (left or right side of the car): the element's mXFORM is in world space when the car is
+    // loaded from a save with its shell active, its k.x then depended on the car's heading and W / S drove the car the other way
+    case jtWheel:
+        pKinematics->CalculateBones(TRUE);
+        pos_fvd = pKinematics->LL_GetTransform(u16(pwheel->bone_id)).k.x;
+        break;
 
     default: NODEFAULT;
     }
@@ -224,7 +314,7 @@ void CCar::SWheelDrive::Init()
 }
 void CCar::SWheelDrive::Drive()
 {
-    float cur_speed = pwheel->car->RefWheelMaxSpeed() / gear_factor;
+    float cur_speed = pwheel->car->RefWheelTargetSpeed() / gear_factor;
     pwheel->ApplyDriveAxisVel(pos_fvd * cur_speed);
 }
 void CCar::SWheelDrive::UpdatePower() { pwheel->ApplyDriveAxisTorque(pwheel->car->RefWheelCurTorque() / gear_factor); }
@@ -347,7 +437,9 @@ void CCar::SWheelSteer::Limit()
 float CCar::SWheelSteer::GetSteerAngle()
 {
     VERIFY(pwheel);
-    VERIFY(pwheel->joint);
+    // the joint pointer is nulled by its back ref when the joint is deleted (break, shell split)
+    if (!pwheel->joint)
+        return 0.f;
     return -pos_right * pwheel->joint->GetAxisAngle(0); // dJointGetHinge2Angle1 (pwheel->joint->GetDJoint());
 }
 

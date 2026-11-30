@@ -83,7 +83,7 @@ static float IReceived = 0;
 static float ICoincidenced = 0;
 extern float cammera_into_collision_shift;
 
-string32 ACTOR_DEFS::g_quick_use_slots[4] = {NULL, NULL, NULL, NULL};
+string32 ACTOR_DEFS::g_quick_use_slots[4]{};
 // skeleton
 
 static Fbox bbStandBox;
@@ -91,7 +91,7 @@ static Fbox bbCrouchBox;
 static Fvector vFootCenter;
 static Fvector vFootExt;
 
-Flags32 psActorFlags = {AF_GODMODE_RT | AF_AUTOPICKUP | AF_RUN_BACKWARD | AF_IMPORTANT_SAVE | AF_DOF_RELOAD};
+Flags32 psActorFlags = {AF_GODMODE_RT | AF_AUTOPICKUP | AF_RUN_BACKWARD | AF_IMPORTANT_SAVE | AF_DOF_ZOOM | AF_DOF_RELOAD};
 int psActorSleepTime = 1;
 
 CActor::CActor() : CEntityAlive()
@@ -179,7 +179,7 @@ CActor::CActor() : CEntityAlive()
     m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
-    //.	m_vehicle_anims			= xr_new<SActorVehicleAnims>();
+    m_vehicle_anims = xr_new<SActorVehicleAnims>();
     m_entity_condition = nullptr;
     m_iLastHitterID = u16(-1);
     m_iLastHittingWeaponID = u16(-1);
@@ -201,6 +201,7 @@ CActor::CActor() : CEntityAlive()
 
 CActor::~CActor()
 {
+    removeFPCam();
     xr_delete(m_location_manager);
     xr_delete(m_memory);
     xr_delete(encyclopedia_registry);
@@ -221,7 +222,7 @@ CActor::~CActor()
     xr_delete(m_pPhysics_support);
 
     xr_delete(m_anims);
-
+    xr_delete(m_vehicle_anims);
     xr_delete(pPickup);
 }
 
@@ -748,13 +749,15 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     }
 }
 
-float g_fov = 55.0f;
+float g_fov = 75.0f;
+
+#pragma todo("Добавить огсе систему зума? вроде б нужна для того чтоб кратность прицелов не зависила то ли от фова то ли от худфова, но надо под нее перенастраивать все прицелы. Пока наверное не надо  https://github.com/search?q=repo%3AOGSR%2FOGSR_Engine_private+ogse_wpn_zoom_system&type=code")
 
 float CActor::currentFOV()
 {
-    auto* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+    const auto pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 
-    if (eacFreeLook != cam_active && pWeapon && pWeapon->IsZoomed() && (!pWeapon->ZoomTexture() || (!pWeapon->IsRotatingToZoom() && pWeapon->ZoomTexture())))
+    if (eacFreeLook != cam_active && pWeapon && pWeapon->IsZoomed() && (!pWeapon->UseScopeTexture() || (!pWeapon->IsRotatingToZoom() && pWeapon->UseScopeTexture())))
     {
         return pWeapon->GetZoomFactor() * (0.75f);
     }
@@ -764,9 +767,12 @@ float CActor::currentFOV()
     }
 }
 
+bool Is3dssZoomed{};
+
 void CActor::UpdateCL()
 {
     UpdateInventoryOwner(Device.dwTimeDelta);
+    UpdateCarUse();
 
     if (m_feel_touch_characters > 0)
     {
@@ -803,6 +809,8 @@ void CActor::UpdateCL()
 
     SetZoomAimingMode(false);
 
+    Is3dssZoomed = false;
+
     if (CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem()))
     {
         if (pWeapon->IsZoomed())
@@ -814,6 +822,8 @@ void CActor::UpdateCL()
                 S->SetParams(full_fire_disp);
 
             SetZoomAimingMode(true);
+
+            Is3dssZoomed = !pWeapon->IsRotatingToZoom() && pWeapon->Is3dssEnabled();
         }
 
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
@@ -833,7 +843,7 @@ void CActor::UpdateCL()
             psHUD_Flags.set(HUD_DRAW_RT, pWeapon->show_indicators());
 
             // Обновляем информацию об оружии в шейдерах
-#pragma todo("SIMP: подумать над тем что передавать в y и w. Это надо для 3DSS в будущем.")
+#pragma todo("SIMP: Если будет странно работать, заменить 4 параметр на дедов вариант")
             shader_exports.set_hud_params(Fvector4{pWeapon->GetZRotatingFactor(), pWeapon->CurrentZoomFactor(), pWeapon->GetLastHudFov(), pWeapon->CurrentZoomFactor()});
         }
     }
@@ -848,6 +858,8 @@ void CActor::UpdateCL()
             shader_exports.set_hud_params({});
         }
     }
+
+    UpdateDof();
 
     UpdateDefferedMessages();
 
@@ -896,6 +908,58 @@ void CActor::UpdateCL()
     g_pGamePersistent->GrassBendersSetActor(ps_ssfx_grass_interactive.x > 0.f ? &Position() : nullptr);
 }
 
+void CActor::UpdateDof()
+{
+    bool want_zoom{}, want_reload{};
+
+    const bool is_view_entity = this == Level().CurrentViewEntity();
+    if (is_view_entity && g_Alive() && !Holder() && active_cam() == eacFirstEye)
+    {
+        // Берём только активное оружие в руках актора. Как только оно пропало из рук (выкинули, удалили, убрали в слот,
+        // взяли другое) - желания пропадают и эффект гаснет с последними запомненными параметрами.
+        if (auto* wpn = smart_cast<CWeapon*>(inventory().ActiveItem()); wpn && wpn->H_Parent() == this)
+        {
+            m_dof_zoom_params = wpn->GetDofZoomParams();
+            m_dof_reload_params = wpn->GetDofReloadParams();
+            m_dof_transition_time = std::max(wpn->GetDofTransitionTime(), EPS_L);
+
+            want_zoom = psActorFlags.test(AF_DOF_ZOOM) && wpn->IsZoomed() && !wpn->UseScopeTexture();
+            want_reload = psActorFlags.test(AF_DOF_RELOAD) && wpn->GetState() == CWeapon::eReload;
+        }
+    }
+
+    if (!m_dof_active && !want_zoom && !want_reload)
+        return; // ничего не включено - не трогаем shader_exports (их могут выставлять скрипты через level.set_dof_params)
+
+    const float step = Device.fTimeDelta / m_dof_transition_time;
+    m_dof_zoom_effect = std::clamp(m_dof_zoom_effect + (want_zoom ? step : -step), 0.f, 1.f);
+    m_dof_reload_effect = std::clamp(m_dof_reload_effect + (want_reload ? step : -step), 0.f, 1.f);
+
+    if (fis_zero(m_dof_zoom_effect) && fis_zero(m_dof_reload_effect) && !want_zoom && !want_reload)
+    {
+        ResetDof();
+        return;
+    }
+
+    Fvector4 zoom, reload;
+    zoom.mul(m_dof_zoom_params, m_dof_zoom_effect);
+    reload.mul(m_dof_reload_params, m_dof_reload_effect);
+    shader_exports.set_dof_params(std::max(zoom.x, reload.x), std::max(zoom.y, reload.y), std::max(zoom.z, reload.z), std::max(zoom.w, reload.w));
+    m_dof_active = true;
+}
+
+void CActor::ResetDof()
+{
+    m_dof_zoom_effect = 0.f;
+    m_dof_reload_effect = 0.f;
+
+    if (m_dof_active)
+    {
+        shader_exports.set_dof_params(0.f, 0.f, 0.f, 0.f);
+        m_dof_active = false;
+    }
+}
+
 float NET_Jump = 0;
 void CActor::set_state_box(u32 mstate)
 {
@@ -909,6 +973,7 @@ void CActor::set_state_box(u32 mstate)
     else
         character_physics_support()->movement()->ActivateBox(0, true);
 }
+
 void CActor::shedule_Update(u32 DT)
 {
     setSVU(true);
@@ -1106,8 +1171,12 @@ void CActor::shedule_Update(u32 DT)
     }
 
     // если в режиме HUD, то сама модель актера не рисуется
-    const bool hud_view = m_holder ? m_holder->HUDView() : cam_active == eacFirstEye;
+    // in a car with a driver seat the body stays visible in first person too (the hands on the wheel), only the head is hidden: the camera is in it
+    CCar* car = smart_cast<CCar*>(m_holder);
+    const bool body_in_car = car && car->HasDriverPlace() && psActorFlags.test(AF_CAR_DRIVER_HANDS);
+    const bool hud_view = body_in_car ? false : (m_holder ? m_holder->HUDView() : cam_active == eacFirstEye);
     setVisible(!character_physics_support()->IsRemoved() && !hud_view);
+    SetHeadHidden(body_in_car && car->HUDView());
 
     // что актер видит перед собой
     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
@@ -1120,7 +1189,7 @@ void CActor::shedule_Update(u32 DT)
 
         CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
         m_pUsableObject = smart_cast<CUsableScriptObject*>(game_object);
-        m_pInvBoxWeLookingAt = smart_cast<CInventoryBox*>(game_object);
+        m_pInvBoxWeLookingAt = smart_cast<CInventoryBox*>(game_object); // stashes only: a car opens its trunk in CCar::Use
         m_pPersonWeLookingAt = smart_cast<CInventoryOwner*>(game_object);
         m_pVehicleWeLookingAt = smart_cast<CHolderCustom*>(game_object);
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
@@ -1157,7 +1226,9 @@ void CActor::shedule_Update(u32 DT)
                 }
                 else if (m_pVehicleWeLookingAt)
                 {
-                    m_sDefaultObjAction = m_sCarCharacterUseAction;
+                    // a car: the door, hood or trunk looked at (a tap of use), getting in (holding it)
+                    CCar* car = smart_cast<CCar*>(m_pVehicleWeLookingAt);
+                    m_sDefaultObjAction = car ? car->UseTip(car->RayBone(Device.vCameraPosition, Device.vCameraDirection, 3.f), Position()) : *m_sCarCharacterUseAction;
                 }
                 else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() && m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
                 {
@@ -1190,6 +1261,11 @@ void CActor::shedule_Update(u32 DT)
 
 void CActor::renderable_Render(u32 context_id, IRenderable* root)
 {
+    // in a car in first person the body is drawn with the near projection, as the car (CCar::renderable_Render): with the normal one the
+    // cabin's compressed depth hid it all (only its shadow showed) and the normal near plane cut the shoulders when the head turned
+    CCar* car = smart_cast<CCar*>(m_holder);
+    root->renderable_ForceNearProjection(car && car->HasDriverPlace() && psActorFlags.test(AF_CAR_DRIVER_HANDS) && car->HUDView());
+
     inherited::renderable_Render(context_id, root);
 
     if (!m_holder && !character_physics_support()->IsRemoved())
@@ -1231,6 +1307,27 @@ bool CActor::use_default_throw_force()
 
 float CActor::missile_throw_force() { return 0.f; }
 
+void CActor::initFPCam()
+{
+    if (!m_FPCam)
+    {
+        m_FPCam = xr_new<CFPCamEffector>();
+        Cameras().AddCamEffector(m_FPCam);
+    }
+}
+
+void CActor::removeFPCam()
+{
+    if (m_FPCam)
+    {
+        if (m_pActorEffector)
+            Cameras().RemoveCamEffector(m_FPCam);
+        else
+            xr_delete(m_FPCam);
+        m_FPCam = nullptr;
+    }
+}
+
 #ifdef DEBUG
 extern BOOL g_ShowAnimationInfo;
 #endif // DEBUG
@@ -1239,7 +1336,8 @@ extern BOOL g_ShowAnimationInfo;
 void CActor::OnHUDDraw(CCustomHUD* hud, u32 context_id, IRenderable* root)
 {
     // R_ASSERT(IsFocused());
-    g_player_hud->render_hud(context_id, root);
+    if (!m_FPCam || m_FPCam->hudEnabled)
+        g_player_hud->render_hud(context_id, root);
 
 #if 0 // ndef NDEBUG
 	if (Level().CurrentControlEntity() == this && g_ShowAnimationInfo)
@@ -1810,6 +1908,112 @@ void CActor::unblock_action(EGameActions cmd)
     if (iter != m_blocked_actions.end())
     {
         m_blocked_actions.erase(iter);
+    }
+}
+
+bool CActor::is_actor_normal() { return mstate_real & (mcAnyAction | mcLookout | mcCrouch | mcClimb | mcSprint) ? false : true; }
+
+bool CActor::is_actor_crouch() { return mstate_real & (mcAnyAction | mcAccel | mcClimb | mcSprint) ? false : mstate_real & mcCrouch ? true : false; }
+
+bool CActor::is_actor_creep() { return mstate_real & (mcAnyAction | mcClimb | mcSprint) ? false : (mstate_real & mcCrouch && mstate_real & mcAccel) ? true : false; }
+
+bool CActor::is_actor_climb() { return mstate_real & (mcAnyAction | mcCrouch | mcSprint) ? false : mstate_real & mcClimb ? true : false; }
+
+bool CActor::is_actor_walking()
+{
+    bool run = false;
+    if (mstate_real & mcAccel)
+        run = /* psActorFlags.test(AF_ALWAYSRUN) ? false : */ true;
+    else
+        run = /* psActorFlags.test(AF_ALWAYSRUN) ? true : */ false;
+    return ((mstate_real & (mcJump | mcFall | mcLanding | mcLanding2 | mcCrouch | mcClimb | mcSprint)) || run) ? false : mstate_real & mcAnyMove ? true : false;
+}
+
+bool CActor::is_actor_running()
+{
+    bool run = false;
+    if (mstate_real & mcAccel)
+        run = /* psActorFlags.test(AF_ALWAYSRUN) ? false : */ true;
+    else
+        run = /* psActorFlags.test(AF_ALWAYSRUN) ? true : */ false;
+    return mstate_real & (mcJump | mcFall | mcLanding | mcLanding2 | mcLookout | mcCrouch | mcClimb | mcSprint) ? false : (mstate_real & mcAnyMove && run) ? true : false;
+}
+
+bool CActor::is_actor_sprinting()
+{
+    return mstate_real & (mcJump | mcFall | mcLanding | mcLanding2 | mcLookout | mcCrouch | mcAccel | mcClimb) ? false :
+        (mstate_real & (mcFwd | mcLStrafe | mcRStrafe) && mstate_real & mcSprint)                              ? true :
+                                                                                                                 false;
+}
+
+bool CActor::is_actor_crouching()
+{
+    return mstate_real & (mcJump | mcFall | mcLanding | mcLanding2 | mcAccel | mcClimb) ? false : (mstate_real & mcAnyMove && mstate_real & mcCrouch) ? true : false;
+}
+
+bool CActor::is_actor_creeping()
+{
+    return mstate_real & (mcJump | mcFall | mcLanding | mcLanding2 | mcClimb) ? false : (mstate_real & mcAnyMove && mstate_real & mcCrouch && mstate_real & mcAccel) ? true : false;
+}
+
+bool CActor::is_actor_climbing() { return mstate_real & (mcJump | mcFall | mcLanding | mcLanding2) ? false : (mstate_real & mcAnyMove && mstate_real & mcClimb) ? true : false; }
+
+bool CActor::is_actor_moving() { return mstate_real & mcAnyAction ? true : false; }
+
+void CActor::RepackAmmo()
+{
+    xr_vector<CWeaponAmmo*> _ammo;
+    // заполняем массив неполными пачками
+    for (PIItem& _pIItem : inventory().m_ruck)
+    {
+        CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(_pIItem);
+        if (pAmmo && pAmmo->m_boxCurr < pAmmo->m_boxSize)
+            _ammo.push_back(pAmmo);
+    }
+    while (!_ammo.empty())
+    {
+        shared_str asect = _ammo[0]->cNameSect(); // текущая секция
+        u16 box_size = _ammo[0]->m_boxSize; // размер пачки
+        u32 cnt = 0;
+        u16 cart_cnt = 0;
+        // считаем кол=во патронов текущей секции
+        for (CWeaponAmmo* ammo : _ammo)
+        {
+            if (asect == ammo->cNameSect())
+            {
+                cnt = cnt + ammo->m_boxCurr;
+                cart_cnt++;
+            }
+        }
+        // если больше одной неполной пачки, то перепаковываем
+        if (cart_cnt > 1)
+        {
+            for (CWeaponAmmo* ammo : _ammo)
+            {
+                if (asect == ammo->cNameSect())
+                {
+                    if (cnt > 0)
+                    {
+                        if (cnt > box_size)
+                        {
+                            ammo->m_boxCurr = box_size;
+                            cnt = cnt - box_size;
+                        }
+                        else
+                        {
+                            ammo->m_boxCurr = (u16)cnt;
+                            cnt = 0;
+                        }
+                    }
+                    else
+                    {
+                        ammo->DestroyObject();
+                    }
+                }
+            }
+        }
+        //чистим массив от обработанных пачек
+        _ammo.erase(std::remove_if(_ammo.begin(), _ammo.end(), [asect](CWeaponAmmo* a) { return a->cNameSect() == asect; }), _ammo.end());
     }
 }
 

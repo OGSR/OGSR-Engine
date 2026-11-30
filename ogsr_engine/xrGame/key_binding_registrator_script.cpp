@@ -18,8 +18,7 @@ void key_binding_registrator::script_register(lua_State* L)
 
     for (const auto& action : actions)
     {
-        if (action.id != kLASTACTION)
-            game_actions = std::move(game_actions).enum_("commands")[value(action.export_name, action.id)];
+        game_actions = std::move(game_actions).enum_("commands")[value(action.export_name, action.id)];
     }
 
     module(

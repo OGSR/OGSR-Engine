@@ -5,11 +5,18 @@
 #include "actor.h"
 #include "ActorEffector.h"
 #include "HudItem.h"
+#include "CustomDetector.h"
 #include "ui_base.h"
 #include "level.h"
 #include "weapon.h"
 
 player_hud* g_player_hud{};
+
+#pragma todo("SIMP: Проверить не будет ли с этим проблем когда будут леворукие анимации подбирания например, и в правой руке будет детектор")
+static bool is_detector_hidden(const attachable_hud_item* item, u8 anim_part)
+{
+    return item && anim_part != u8(-1) && item->m_parent_hud_item && smart_cast<CCustomDetector*>(item->m_parent_hud_item) != nullptr;
+}
 
 // Рассчитать стартовую секунду анимации --#SM+#--
 float CalculateMotionStartSeconds(float fStartFromTime, float fMotionLength)
@@ -17,7 +24,7 @@ float CalculateMotionStartSeconds(float fStartFromTime, float fMotionLength)
     R_ASSERT(fStartFromTime >= -1.0f);
 
     // if (fStartFromTime >= 0.0f)
-    //{
+    // {
     //     // Выставляем время в точных значениях
     //     clamp(fStartFromTime, 0.0f, fMotionLength);
     //     return abs(fStartFromTime);
@@ -48,20 +55,27 @@ void player_hud_motion_container::load(bool has_separated_hands, IKinematicsAnim
 
             if (has_separated_hands)
             {
-                if (_GetItemCount(anm.c_str()) == 1)
+                const int cnt = _GetItemCount(anm.c_str());
+                if (cnt == 1)
                 {
                     pm.m_base_name = anm;
                     pm.m_additional_name = anm;
                 }
                 else
                 {
-                    R_ASSERT2(_GetItemCount(anm.c_str()) == 2, anm.c_str());
+                    R_ASSERT2(cnt <= 3, anm.c_str());
                     string512 str_item;
                     _GetItem(anm.c_str(), 0, str_item);
                     pm.m_base_name = str_item;
 
                     _GetItem(anm.c_str(), 1, str_item);
                     pm.m_additional_name = str_item;
+
+                    if (cnt == 3)
+                    {
+                        _GetItem(anm.c_str(), 2, str_item);
+                        pm.params.speed_k = atof(str_item);
+                    }
                 }
             }
             else
@@ -236,6 +250,9 @@ void attachable_hud_item::update(bool bForce)
     m_attach_offset.translate_over(m_measures.m_item_attach[0]);
 
     m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
+
+    m_parent_hud_item->UpdateAddonsTransform(true);
+
     m_upd_firedeps_frame = Device.dwFrame;
 
     IKinematicsAnimated* ka = m_model->dcast_PKinematicsAnimated();
@@ -276,7 +293,7 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
         //if (m_measures.useCopFirePoint)
             m_parent_hud_item->CorrectDirFromWorldToHud(fd.vLastFD);
         VERIFY(_valid(fd.vLastFD));
-        VERIFY(_valid(fd.vLastFD));
+        //VERIFY(_valid(fd.vLastFD));
 
         fd.m_FireParticlesXForm.identity();
         fd.m_FireParticlesXForm.k.set(fd.vLastFD);
@@ -291,7 +308,7 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
         m_item_transform.transform_tiny(fd.vLastFP2);
         fd.vLastFP2.add(Device.vCameraPosition);
         VERIFY(_valid(fd.vLastFP2));
-        VERIFY(_valid(fd.vLastFP2));
+        //VERIFY(_valid(fd.vLastFP2));
     }
 
     if (m_measures.m_prop_flags.test(hud_item_measures::e_shell_point))
@@ -301,7 +318,7 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
         m_item_transform.transform_tiny(fd.vLastSP);
         fd.vLastSP.add(Device.vCameraPosition);
         VERIFY(_valid(fd.vLastSP));
-        VERIFY(_valid(fd.vLastSP));
+        //VERIFY(_valid(fd.vLastSP));
     }
 }
 
@@ -344,6 +361,9 @@ void hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
         m_item_attach[1] = pSettings->r_fvector3(sect_name, "orientation");
     else
         m_item_attach[1] = pSettings->r_fvector3(sect_name, "item_orientation");
+
+    m_custom_addon_offset[0].set(0, 0, 0);
+    m_custom_addon_offset[1].set(0, 0, 0);
 
     /*if (pSettings->line_exist(sect_name, "use_cop_fire_point"))
         useCopFirePoint = !!pSettings->r_bool(sect_name, "use_cop_fire_point");
@@ -430,22 +450,7 @@ void hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
             m_shell_point_offset.set(0.f, 0.f, 0.f);
     }
 
-    strconcat(sizeof(val_name), val_name, "aim_hud_offset_pos", _prefix);
-    if (is_16x9 && !pSettings->line_exist(sect_name, val_name))
-        xr_strcpy(val_name, "aim_hud_offset_pos");
-    if (!pSettings->line_exist(sect_name, val_name) && pSettings->line_exist(sect_name, "zoom_offset"))
-        m_hands_offset[m_hands_offset_pos][m_hands_offset_type_aim] = pSettings->r_fvector3(sect_name, "zoom_offset");
-    else
-        m_hands_offset[m_hands_offset_pos][m_hands_offset_type_aim] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name, Fvector{});
-
-    strconcat(sizeof(val_name), val_name, "aim_hud_offset_rot", _prefix);
-    if (is_16x9 && !pSettings->line_exist(sect_name, val_name))
-        xr_strcpy(val_name, "aim_hud_offset_rot");
-    if (!pSettings->line_exist(sect_name, val_name) && pSettings->line_exist(sect_name, "zoom_rotate_x") && pSettings->line_exist(sect_name, "zoom_rotate_y"))
-        m_hands_offset[m_hands_offset_rot][m_hands_offset_type_aim] =
-            Fvector().set(pSettings->r_float(sect_name, "zoom_rotate_x"), pSettings->r_float(sect_name, "zoom_rotate_y"), 0.f);
-    else
-        m_hands_offset[m_hands_offset_rot][m_hands_offset_type_aim] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name, Fvector{});
+    load_aim_offsets(sect_name);
 
     strconcat(sizeof(val_name), val_name, "gl_hud_offset_pos", _prefix);
     if (is_16x9 && !pSettings->line_exist(sect_name, val_name))
@@ -544,6 +549,46 @@ void hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
     m_prop_flags.set(e_16x9_mode_now, is_16x9);
 }
 
+void hud_item_measures::load_aim_offsets(const shared_str& sect_name)
+{
+    string128 val_name, val_name2;
+    bool is_16x9 = UI().is_widescreen();
+    string64 _prefix;
+    xr_sprintf(_prefix, "%s", is_16x9 ? "_16x9" : "");
+    xr_strconcat(val_name, "aim_hud_offset_pos", _prefix);
+    if (is_16x9 && !pSettings->line_exist(sect_name, val_name))
+        xr_strcpy(val_name, "aim_hud_offset_pos");
+    xr_strconcat(val_name2, "aim_hud_offset_rot", _prefix);
+    if (is_16x9 && !pSettings->line_exist(sect_name, val_name2))
+        xr_strcpy(val_name2, "aim_hud_offset_rot");
+
+    m_hands_offset[m_hands_offset_pos][m_hands_offset_type_aim] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name, Fvector{});
+    m_hands_offset[m_hands_offset_rot][m_hands_offset_type_aim] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name2, Fvector{});
+
+    // alt aim
+
+    /*if (!scope_name.empty())
+    {
+        sprintf_s(val_name, "aim_hud_offset_alt_pos_%s", scope_name.c_str());
+        sprintf_s(val_name2, "aim_hud_offset_alt_rot_%s", scope_name.c_str());
+
+        if (!pSettings->line_exist(sect_name, val_name))
+            xr_strcpy(val_name, "aim_hud_offset_alt_pos_scope");
+
+        if (!pSettings->line_exist(sect_name, val_name2))
+            xr_strcpy(val_name2, "aim_hud_offset_alt_rot_scope");
+    }
+    else
+    {
+        xr_strcpy(val_name, "aim_hud_offset_alt_pos");
+        xr_strcpy(val_name2, "aim_hud_offset_alt_rot");
+    }
+
+    m_hands_offset[m_hands_offset_pos][m_hands_offset_type_aim_alt] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name, m_hands_offset[m_hands_offset_pos][m_hands_offset_type_aim]);
+    m_hands_offset[m_hands_offset_rot][m_hands_offset_type_aim_alt] = READ_IF_EXISTS(pSettings, r_fvector3, sect_name, val_name2, m_hands_offset[m_hands_offset_rot][m_hands_offset_type_aim]);
+    // alt aim end*/
+}
+
 attachable_hud_item::~attachable_hud_item()
 {
     IRenderVisual* v = m_model->dcast_RenderVisual();
@@ -584,9 +629,13 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
     R_ASSERT(strstr(anm_name_b.c_str(), "anm_") == anm_name_b.c_str() || strstr(anm_name_b.c_str(), "anim_") == anm_name_b.c_str());
     string256 anim_name_r;
     bool is_16x9 = UI().is_widescreen();
+    player_hud_motion* anm_no_16x9 = m_hand_motions.find_motion(anm_name_b);
     xr_sprintf(anim_name_r, "%s%s", anm_name_b.c_str(), ((m_attach_place_idx == 1) && is_16x9) ? "_16x9" : "");
 
     player_hud_motion* anm = m_hand_motions.find_motion(anim_name_r);
+    if (!anm)
+        anm = anm_no_16x9;
+		
     ASSERT_FMT(anm, "model [%s] has no motion alias defined [%s]", m_visual_name.c_str(), anim_name_r);
     ASSERT_FMT(anm->m_animations.size(), "model [%s] has no motion defined in motion_alias [%s]", m_visual_name.c_str(), anim_name_r);
 
@@ -668,7 +717,10 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         xr_strconcat(anm_name, "camera_effects\\weapon\\", M.eff_name ? M.eff_name : M.name.c_str(), ".anm");
         if (FS.exist(ce_path, "$game_anims$", anm_name))
         {
-            current_actor->Cameras().RemoveCamEffector(eCEWeaponAction);
+            CEffectorCam* ec = current_actor->Cameras().GetCamEffector(eCEWeaponAction);
+
+            if (ec)
+                current_actor->Cameras().RemoveCamEffector(eCEWeaponAction);
 
             CAnimatorCamEffector* e = xr_new<CAnimatorCamEffector>();
             e->SetType(eCEWeaponAction);
@@ -836,10 +888,10 @@ void player_hud::load(const shared_str& player_hud_sect, bool force)
 bool player_hud::render_item_ui_query()
 {
     bool res = false;
-    if (m_attached_items[0])
+    if (m_attached_items[0] && !is_detector_hidden(m_attached_items[0], script_anim_part))
         res |= m_attached_items[0]->render_item_ui_query();
 
-    if (m_attached_items[1])
+    if (m_attached_items[1] && !is_detector_hidden(m_attached_items[1], script_anim_part))
         res |= m_attached_items[1]->render_item_ui_query();
 
     return res;
@@ -851,10 +903,10 @@ void player_hud::render_item_ui()
     UI().m_currentPointType = IUIRender::pttLIT;
     UIRender->CacheSetCullMode(IUIRender::cmNONE);
 
-    if (m_attached_items[0])
+    if (m_attached_items[0] && !is_detector_hidden(m_attached_items[0], script_anim_part))
         m_attached_items[0]->render_item_ui();
 
-    if (m_attached_items[1])
+    if (m_attached_items[1] && !is_detector_hidden(m_attached_items[1], script_anim_part))
         m_attached_items[1]->render_item_ui();
 
     UIRender->CacheSetCullMode(IUIRender::cmCCW);
@@ -884,10 +936,10 @@ void player_hud::render_hud(u32 context_id, IRenderable* root)
 
     if (!script_override_item) // можно скрывать предметы в руках во время скриптовой анимаии, но выглядит кривовато
     {
-        if (m_attached_items[0])
+        if (m_attached_items[0] && !is_detector_hidden(m_attached_items[0], script_anim_part))
             m_attached_items[0]->render(context_id, root);
 
-        if (m_attached_items[1])
+        if (m_attached_items[1] && !is_detector_hidden(m_attached_items[1], script_anim_part))
             m_attached_items[1]->render(context_id, root);
     }
 
@@ -906,7 +958,7 @@ u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud
 {
     attachable_hud_item* pi = create_hud_item(hud_name);
     player_hud_motion* pm = pi->find_motion(anim_name);
-    if (!pm)
+    if (!pm || !pm->m_animations.size())
         return 100; // ms TEMPORARY
     ASSERT_FMT(pm, "hudItem model [%s] has no motion with alias [%s]", hud_name.c_str(), anim_name.c_str());
     return motion_length(pm->params, pm->m_animations[0], md, pi->m_has_separated_hands ? m_model : smart_cast<IKinematicsAnimated*>(pi->m_model),
@@ -974,7 +1026,20 @@ void player_hud::update(const Fmatrix& cam_trans)
     Fmatrix trans_2 = trans;
 
     if (m_attached_items[0])
+    {
         m_attached_items[0]->m_parent_hud_item->UpdateHudAdditional(trans, need_update_collision_local);
+        if (CWeapon* wpn = smart_cast<CWeapon*>(m_attached_items[0]->m_parent_hud_item); wpn && wpn->m_scopeHUDVisual)
+        {
+            static Fvector difference{};
+            static Fvector empty{};
+            m1rot = wpn->IsZoomed() ? empty : m1rot;
+            const float factor = (Device.fTimeDelta / wpn->GetZRotateTime()) * 2.f;
+            difference.lerp(difference, m1rot, factor);
+            m1rot.set(difference);
+            if (!m_attached_items[1])
+                m2rot.set(difference);
+        }
+    }
 
     if (m_attached_items[1])
     {
@@ -1629,11 +1694,11 @@ u32 player_hud::script_anim_play(u8 hand, LPCSTR hud_section, LPCSTR anm_name, b
     xr_string pos = "hands_position";
     xr_string rot = "hands_orientation";
 
-    if (UI().is_widescreen())
-    {
+    if (UI().is_widescreen() && pSettings->line_exist(hud_section, "hands_position_16x9"))
         pos.append("_16x9");
+
+    if (UI().is_widescreen() && pSettings->line_exist(hud_section, "hands_orientation_16x9"))
         rot.append("_16x9");
-    }
 
     Fvector def = {0.f, 0.f, 0.f};
     Fvector offs = READ_IF_EXISTS(pSettings, r_fvector3, hud_section, pos.c_str(), def);

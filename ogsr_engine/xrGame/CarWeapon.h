@@ -1,6 +1,7 @@
 #pragma once
 #include "ShootingObject.h"
 #include "HudSound.h"
+#include "WeaponShells.h"
 
 class CPhysicsShellHolder;
 class CBoneInstance;
@@ -11,7 +12,6 @@ protected:
     typedef CShootingObject inheritedShooting;
 
     void SetBoneCallbacks();
-    void ResetBoneCallbacks();
     virtual void FireStart();
     virtual void FireEnd();
     virtual void UpdateFire();
@@ -27,6 +27,8 @@ protected:
     virtual bool IsHudModeNow() override { return false; };
 
 public:
+    // the bone callbacks hold this weapon: reset before it is deleted (CCar::net_Destroy)
+    void ResetBoneCallbacks();
     enum
     {
         eWpnDesiredDir = 1,
@@ -55,7 +57,29 @@ public:
 
     void Render_internal();
 
+    // the weapons of the turret ([mounted_weapon_definition] wpn_section / fire_bone, wpn_section_1 / fire_bone_1, ...): the active one fires
+    u32 ChannelsCount() const { return m_channels.size(); }
+    u32 Channel() const { return m_channel; }
+    void SwitchChannel();
+    // the host gives one round of one of the ammo sections (the ammo_class list) into the cartridge: a car takes it from its trunk
+    std::function<bool(LPCSTR, CCartridge&)> m_take_round;
+    LPCSTR AmmoSections() const { return m_ammo_sections.c_str(); }
+    // fires without taking ammo: g_unlimitedammo, unlimited_ammo in the model data or a host without ammo (no trunk)
+    bool UnlimitedAmmo() const;
+
 private:
+    struct SChannel
+    {
+        shared_str section;
+        u16 fire_bone;
+        bool unlimited_ammo; // unlimited_ammo[_N]: no ammo needed
+    };
+    xr_vector<SChannel> m_channels;
+    u32 m_channel{};
+    shared_str m_ammo_sections;
+    void LoadChannel(u32 i);
+    bool TakeRound();
+
     u16 m_rotate_x_bone, m_rotate_y_bone, m_fire_bone, m_camera_bone;
     float m_tgt_x_rot, m_tgt_y_rot, m_cur_x_rot, m_cur_y_rot, m_bind_x_rot, m_bind_y_rot;
     Fvector m_bind_x, m_bind_y;
@@ -65,8 +89,10 @@ private:
     Fvector2 m_lim_x_rot, m_lim_y_rot; // in bone space
     float m_min_gun_speed, m_max_gun_speed;
     CCartridge* m_Ammo;
+    shell3d::turret m_shell3d; // 3D cases (WeaponShells.h)
     float m_barrel_speed;
     Fvector m_destEnemyDir;
     bool m_allow_fire;
     HUD_SOUND_ITEM m_sndShot;
+    ref_sound m_sndEmpty; // snd_empty of the weapon section: a click per trigger press without ammo
 };

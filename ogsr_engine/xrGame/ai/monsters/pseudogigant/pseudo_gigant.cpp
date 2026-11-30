@@ -255,7 +255,7 @@ void CPseudoGigant::on_threaten_execute()
     if (!pA)
         return;
 
-    if ((pA->MovingState() & ACTOR_DEFS::mcJump) != 0)
+    if ((pA->MovingState() & ACTOR_DEFS::mcJump) != 0 || (pA->MovingState() & ACTOR_DEFS::mcFall) != 0)
         return;
 
     float dist_to_enemy = pA->Position().distance_to(Position());

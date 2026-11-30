@@ -9,8 +9,7 @@ private:
 
 public:
     CWeaponCustomPistol();
-    virtual ~CWeaponCustomPistol();
-    virtual int GetCurrentFireMode() { return 1; };
+    virtual ~CWeaponCustomPistol() = default;
 
 protected:
     virtual void FireEnd();

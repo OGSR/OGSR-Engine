@@ -62,7 +62,7 @@ void draw_rect(Frect& r, u32 color)
 }
 void draw_wnds_rects()
 {
-    if (0 == g_wnds_rects.size())
+    if (g_wnds_rects.empty())
         return;
 
     xr_vector<Frect>::iterator it = g_wnds_rects.begin();
@@ -115,9 +115,8 @@ CUIWindow::~CUIWindow()
     VERIFY(!(GetParent() && IsAutoDelete()));
 
     CUIWindow* parent = GetParent();
-    bool ad = IsAutoDelete();
-    if (parent && !ad)
-        parent->CUIWindow::DetachChild(this);
+    if (parent)
+        parent->DetachChild(this, true);
 
     DetachAll();
 
@@ -149,13 +148,17 @@ CUIWindow::~CUIWindow()
 
 void CUIWindow::Draw()
 {
-    for (CUIWindow* Wnd : m_ChildWndList)
+    for (const auto& it : m_ChildWndList)
     {
-        if (!Wnd->IsShown() || Wnd->GetCustomDraw())
+        if (!it->IsShown())
             continue;
 
-        Wnd->Draw();
+        if (it->GetCustomDraw())
+            continue;
+
+        it->Draw();
     }
+
 #ifdef DEBUG
     if (g_show_wnd_rect2)
     {
@@ -200,43 +203,62 @@ void CUIWindow::Update()
     }
 }
 
-void CUIWindow::AttachChild(CUIWindow* pChild)
+void CUIWindow::AttachChild(CUIWindow* pChild, bool bottom)
 {
-    R_ASSERT(pChild);
     if (!pChild)
         return;
 
-    R_ASSERT(!IsChild(pChild));
+    VERIFY(!IsChild(pChild));
     pChild->SetParent(this);
-    m_ChildWndList.push_back(pChild);
+    if (bottom)
+        m_ChildWndList.push_front(pChild);
+    else
+        m_ChildWndList.push_back(pChild);
 }
 
-void CUIWindow::DetachChild(CUIWindow* pChild)
+void CUIWindow::DoDetachChild(CUIWindow* pChild, bool from_destructor)
 {
-    R_ASSERT(pChild);
-    if (nullptr == pChild)
+    if (!pChild)
         return;
 
-    if (m_pMouseCapturer == pChild)
+    if (GetMouseCapturer() == pChild)
         SetCapture(pChild, false);
-
-    //.	SafeRemoveChild			(pChild);
-    WINDOW_LIST_it it = std::find(m_ChildWndList.begin(), m_ChildWndList.end(), pChild);
-    R_ASSERT(it != m_ChildWndList.end());
-    m_ChildWndList.erase(it);
 
     pChild->SetParent(nullptr);
 
-    if (pChild->IsAutoDelete())
+    if (from_destructor && pChild->IsAutoDelete())
+    {
+        Msg("!![" __FUNCTION__ "] detaching autodelete window from destructor : [%s]", pChild->WindowName_script());
+        // LogStackTrace("");
+    }
+
+    if (pChild->IsAutoDelete() && !from_destructor)
         xr_delete(pChild);
+}
+
+void CUIWindow::DetachChild(CUIWindow* pChild, bool from_destructor)
+{
+    if (!pChild)
+        return;
+
+    __try
+    {
+        m_ChildWndList.remove(pChild);
+    }
+    __except (ExceptStackTrace("Exception catched in m_ChildWndList.remove(pChild)"))
+    {
+        FATAL("Exception catched in m_ChildWndList.remove(pChild)! Please send logs and minidumps to the engine developers!");
+    }
+
+    DoDetachChild(pChild, from_destructor);
 }
 
 void CUIWindow::DetachAll()
 {
-    while (!m_ChildWndList.empty())
-    {
-        DetachChild(m_ChildWndList.back());
-    }
+    const auto tmp_m_ChildWndList = m_ChildWndList; //-V826
+    m_ChildWndList.clear();
+    for (CUIWindow* pChild : tmp_m_ChildWndList)
+        DoDetachChild(pChild);
 }
 
 void CUIWindow::GetAbsoluteRect(Frect& r)
@@ -264,7 +286,7 @@ void CUIWindow::GetAbsoluteRect(Frect& r)
 
 bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
-    Frect wndRect = GetWndRect();
+    const Frect wndRect = GetWndRect();
 
     cursor_pos.x = x;
     cursor_pos.y = y;
@@ -426,55 +448,79 @@ void CUIWindow::SetCapture(CUIWindow* pChildWindow, bool capture_status)
 // реакция на клавиатуру
 bool CUIWindow::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    bool result;
-
-    // если есть дочернее окно,захватившее клавиатуру, то
-    // сообщение направляем ему сразу
-    if (nullptr != m_pKeyboardCapturer)
+    // если есть дочернее окно,захватившее клавиатуру, то сообщение направляем ему сразу
+    if (m_pKeyboardCapturer)
     {
-        result = m_pKeyboardCapturer->OnKeyboardAction(dik, keyboard_action);
-
-        if (result)
-            return true;
-    }
-
-    WINDOW_LIST::reverse_iterator it = m_ChildWndList.rbegin();
-
-    for (; it != m_ChildWndList.rend(); ++it)
-    {
-        if ((*it)->IsEnabled())
+        if (m_pKeyboardCapturer->OnKeyboardAction(dik, keyboard_action))
         {
-            result = (*it)->OnKeyboardAction(dik, keyboard_action);
-
-            if (result)
-                return true;
+            return true;
         }
     }
+
+    size_t processed = 0;
+    auto iter = m_ChildWndList.rbegin();
+    while (iter != m_ChildWndList.rend())
+    {
+        const auto size = m_ChildWndList.size();
+
+        auto* Wnd = *(iter++);
+
+        ASSERT_FMT_DBG(Wnd, "!![%s][%s] Child wnd is nullptr! Something strange!", __FUNCTION__, this->WindowName_script());
+
+        if (Wnd && Wnd->IsEnabled())
+        {
+            if (Wnd->OnKeyboardAction(dik, keyboard_action))
+            {
+                return true;
+            }
+        }
+
+        if (size != m_ChildWndList.size())
+        {
+            iter = m_ChildWndList.rbegin();
+            std::advance(iter, processed);
+        }
+        else
+        {
+            processed++;
+        }
+    }
+
     return false;
 }
 
 bool CUIWindow::OnKeyboardHold(int dik)
 {
-    bool result;
-
-    if (nullptr != m_pKeyboardCapturer)
-    {
-        result = m_pKeyboardCapturer->OnKeyboardHold(dik);
-
-        if (result)
+    if (m_pKeyboardCapturer)
+        if (m_pKeyboardCapturer->OnKeyboardHold(dik))
             return true;
-    }
 
-    WINDOW_LIST::reverse_iterator it = m_ChildWndList.rbegin();
-
-    for (; it != m_ChildWndList.rend(); ++it)
+    size_t processed = 0;
+    auto iter = m_ChildWndList.rbegin();
+    while (iter != m_ChildWndList.rend())
     {
-        if ((*it)->IsEnabled())
-        {
-            result = (*it)->OnKeyboardHold(dik);
+        const auto size = m_ChildWndList.size();
 
-            if (result)
+        auto* Wnd = *(iter++);
+
+        ASSERT_FMT_DBG(Wnd, "!![%s][%s] Child wnd is nullptr! Something strange!", __FUNCTION__, this->WindowName_script());
+
+        if (Wnd && Wnd->IsEnabled())
+        {
+            if (Wnd->OnKeyboardHold(dik))
+            {
                 return true;
+            }
+        }
+
+        if (size != m_ChildWndList.size())
+        {
+            iter = m_ChildWndList.rbegin();
+            std::advance(iter, processed);
+        }
+        else
+        {
+            processed++;
         }
     }
 
@@ -501,11 +547,11 @@ void CUIWindow::SetKeyboardCapture(CUIWindow* pChildWindow, bool capture_status)
 // обработка сообщений
 void CUIWindow::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
-    // оповестить дочерние окна
-    for (int i = 0; i < m_ChildWndList.size(); ++i)
+    //оповестить дочерние окна
+    for (auto& it : m_ChildWndList)
     {
-        if (m_ChildWndList[i]->IsEnabled())
-            m_ChildWndList[i]->SendMessage(pWnd, msg, pData);
+        if (it->IsEnabled())
+            it->SendMessage(pWnd, msg, pData);
     }
 }
 
@@ -542,9 +588,9 @@ void CUIWindow::Reset() { m_pMouseCapturer = nullptr; }
 
 void CUIWindow::ResetAll()
 {
-    for (WINDOW_LIST_it it = m_ChildWndList.begin(); m_ChildWndList.end() != it; ++it)
+    for (auto& it : m_ChildWndList)
     {
-        (*it)->Reset();
+        it->Reset();
     }
 }
 
@@ -552,7 +598,7 @@ CUIWindow* CUIWindow::GetMessageTarget() { return m_pMessageTarget ? m_pMessageT
 
 bool CUIWindow::IsChild(CUIWindow* pPossibleChild) const
 {
-    WINDOW_LIST::const_iterator it = std::find(m_ChildWndList.begin(), m_ChildWndList.end(), pPossibleChild);
+    const WINDOW_LIST::const_iterator it = std::find(m_ChildWndList.begin(), m_ChildWndList.end(), pPossibleChild);
     return it != m_ChildWndList.end();
 }
 
@@ -562,7 +608,7 @@ CUIWindow* CUIWindow::FindChild(const shared_str name)
         return this;
 
     WINDOW_LIST::const_iterator it = m_ChildWndList.begin();
-    WINDOW_LIST::const_iterator it_e = m_ChildWndList.end();
+    const WINDOW_LIST::const_iterator it_e = m_ChildWndList.end();
     for (; it != it_e; ++it)
     {
         CUIWindow* pRes = (*it)->FindChild(name);
@@ -574,15 +620,15 @@ CUIWindow* CUIWindow::FindChild(const shared_str name)
 
 void CUIWindow::SetParent(CUIWindow* pNewParent)
 {
-    R_ASSERT(!(m_pParentWnd && m_pParentWnd->IsChild(this)));
+    VERIFY(!(m_pParentWnd && m_pParentWnd->IsChild(this)));
 
     m_pParentWnd = pNewParent;
 }
 
 void CUIWindow::ShowChildren(bool show)
 {
-    for (WINDOW_LIST_it it = m_ChildWndList.begin(); m_ChildWndList.end() != it; ++it)
-        (*it)->Show(show);
+    for (auto& it : m_ChildWndList)
+        it->Show(show);
 }
 
 static bool is_in(Frect const& a, Frect const& b) // b in a
@@ -662,17 +708,23 @@ bool CUIWindow::FillDebugTree(const CUIDebugState& debugState)
         UI().ClientToScreenScaled(rect.lt, rect.lt.x, rect.lt.y);
         UI().ClientToScreenScaled(rect.rb, rect.rb.x, rect.rb.y);
 
-        // This is pseudo RNG, so when we are seeding it with 'this' pointer
-        // we can expect predictable and stable values (no *blinking* at all)
-        u32 color = color_rgba(255, 0, 0, 255);
+        // ImGui colours are IM_COL32 (ABGR), color_rgba() is D3DCOLOR (ARGB) and would swap red and blue.
+        // The colour is a hash of 'this', so it stays the same from frame to frame (no *blinking*)
+        u32 color = IM_COL32(255, 0, 0, 255);
 
         if (hovered)
-            color = color_rgba(255, 255, 0, 255);
+            color = IM_COL32(255, 255, 0, 255);
         else if (debugState.coloredRects)
-            color = color_rgba(Random.randI(255), Random.randI(255), Random.randI(255), 255);
+        {
+            u64 h = reinterpret_cast<uintptr_t>(this);
+            h ^= h >> 33;
+            h *= 0xff51afd7ed558ccdull;
+            h ^= h >> 33;
+            color = IM_COL32(64 + (h & 0xBF), 64 + ((h >> 8) & 0xBF), 64 + ((h >> 16) & 0xBF), 255);
+        }
 
-        const auto draw_list = hovered ? ImGui::GetForegroundDrawList() : ImGui::GetBackgroundDrawList();
-        draw_list->AddRect((const ImVec2&)rect.lt, (const ImVec2&)rect.rb, color);
+        // rect is in game screen pixels; the "Game" editor window maps it onto its image of the frame
+        UI().Debugger().AddRect(rect.lt, rect.rb, color, hovered);
     }
 
     if (open)

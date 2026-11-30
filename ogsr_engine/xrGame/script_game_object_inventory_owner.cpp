@@ -48,6 +48,72 @@
 #include "Torch.h"
 #include "PhysicObject.h"
 
+bool CScriptGameObject::MoveToRuck(CScriptGameObject* obj)
+{
+    if (!obj)
+        return false;
+
+    CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
+    if (!inventory_item)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryItem : cannot access class member move_to_ruck!");
+        return false;
+    }
+
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member move_to_ruck!");
+        return false;
+    }
+
+    return inventory_owner->inventory().Ruck(inventory_item);
+}
+
+bool CScriptGameObject::MoveToBelt(CScriptGameObject* obj)
+{
+    if (!obj)
+        return false;
+
+    CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
+    if (!inventory_item)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryItem : cannot access class member move_to_belt!");
+        return false;
+    }
+
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member move_to_belt!");
+        return false;
+    }
+
+    return inventory_owner->inventory().Belt(inventory_item);
+}
+
+bool CScriptGameObject::MoveToSlot(CScriptGameObject* obj, bool bNotActivate)
+{
+    if (!obj)
+        return false;
+
+    CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&(obj->object()));
+    if (!inventory_item)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryItem : cannot access class member move_to_slot!");
+        return false;
+    }
+
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member move_to_slot!");
+        return false;
+    }
+
+    return inventory_owner->inventory().Slot(inventory_item->BaseSlot(), inventory_item, bNotActivate);
+}
+
 bool CScriptGameObject::GiveInfoPortion(LPCSTR info_id)
 {
     CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
@@ -83,6 +149,16 @@ void _AddIconedTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPC
     {
         pGameSP->TalkMenu->AddIconedMessage(caption, text, texture_name, templ_name ? templ_name : "iconed_answer_item");
     }
+}
+
+void CScriptGameObject::AddItemTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR item_section, LPCSTR templ_name)
+{
+    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
+    if (!pGameSP)
+        return;
+
+    if (pGameSP->TalkMenu->IsShown())
+        pGameSP->TalkMenu->AddItemMessage(caption, text, item_section, templ_name ? templ_name : "iconed_answer_item");
 }
 
 void _give_news(LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time, int type);
@@ -256,7 +332,7 @@ void CScriptGameObject::IterateInventory(luabind::functor<void> functor, luabind
 #include "InventoryBox.h"
 void CScriptGameObject::IterateInventoryBox(luabind::functor<void> functor, luabind::object object)
 {
-    CInventoryBox* inventory_box = smart_cast<CInventoryBox*>(&this->object());
+    IInventoryBox* inventory_box = smart_cast<IInventoryBox*>(&this->object()); // a stash or a car trunk
     if (!inventory_box)
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CScriptGameObject::IterateInventoryBox non-CInventoryBox object !!!");
@@ -311,7 +387,9 @@ bool CScriptGameObject::MarkedDropped(CScriptGameObject* item)
     return (!!inventory_item->GetDropManual());
 }
 
-void CScriptGameObject::UnloadMagazine()
+void CScriptGameObject::UnloadMagazine() { UnloadMagazine(false); }
+
+void CScriptGameObject::UnloadMagazine(bool spawn_ammo)
 {
     CWeaponMagazined* weapon_magazined = smart_cast<CWeaponMagazined*>(&object());
     if (!weapon_magazined)
@@ -324,7 +402,7 @@ void CScriptGameObject::UnloadMagazine()
     if (stalker && stalker->hammer_is_clutched())
         return;
 
-    weapon_magazined->UnloadMagazine(false);
+    weapon_magazined->UnloadMagazine(spawn_ammo);
 }
 //
 
@@ -611,6 +689,18 @@ LPCSTR CScriptGameObject::CharacterName()
     return pInventoryOwner->Name();
 }
 
+void CScriptGameObject::SetCharacterName(LPCSTR name)
+{
+    CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
+
+    if (!pInventoryOwner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "SetCharacterName available only for InventoryOwner");
+        return;
+    }
+    pInventoryOwner->SetName(name);
+}
+
 LPCSTR CScriptGameObject::CharacterIcon()
 {
     CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
@@ -809,11 +899,18 @@ void CScriptGameObject::RunTalkDialog(CScriptGameObject* pToWho, bool disable_br
     pActor->RunTalkDialog(pPartner, disable_break);
 }
 
-void CScriptGameObject::ActorLookAtPoint(Fvector point)
+void CScriptGameObject::ActorLookAtPoint(const Fvector& point)
 {
     CCameraBase* c = Actor()->cam_FirstEye();
     CCameraFirstEye* cf = smart_cast<CCameraFirstEye*>(c);
     cf->LookAtPoint(point);
+}
+
+void CScriptGameObject::ActorStopLookAtPoint()
+{
+    CCameraBase* c = Actor()->cam_FirstEye();
+    CCameraFirstEye* cf = smart_cast<CCameraFirstEye*>(c);
+    cf->StopLookAtPoint();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1137,7 +1234,7 @@ int CScriptGameObject::animation_slot() const
     return (hud_item->animation_slot());
 }
 
-CScriptGameObject* CScriptGameObject::active_detector() const
+CScriptGameObject* CScriptGameObject::active_device() const
 {
     CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
     if (!inventory_owner)
@@ -1149,11 +1246,68 @@ CScriptGameObject* CScriptGameObject::active_detector() const
     CInventoryItem* result = inventory_owner->inventory().ItemFromSlot(DETECTOR_SLOT);
     if (result)
     {
-        CCustomDetector* detector = smart_cast<CCustomDetector*>(result);
-        VERIFY(detector);
-        return (detector->IsWorking() ? result->object().lua_game_object() : 0);
+        CCustomDetector* device = smart_cast<CCustomDetector*>(result);
+
+        if (device && device->GetState() != CHUDState::eHidden)
+            return result->object().lua_game_object();
+		else
+			return (0);
     }
     return (0);
+}
+
+void CScriptGameObject::show_device(bool bFast)
+{
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member show_device!");
+        return;
+    }
+
+    CInventoryItem* result = inventory_owner->inventory().ItemFromSlot(DETECTOR_SLOT);
+    if (result)
+    {
+        CCustomDetector* device = smart_cast<CCustomDetector*>(result);
+        if (device && device->GetState() == CHUDState::eHidden)
+            device->ShowDetector(bFast);
+    }
+}
+
+void CScriptGameObject::hide_device(bool bFast)
+{
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member hide_device!");
+        return;
+    }
+
+    CInventoryItem* result = inventory_owner->inventory().ItemFromSlot(DETECTOR_SLOT);
+    if (result)
+    {
+        CCustomDetector* device = smart_cast<CCustomDetector*>(result);
+        if (device && device->GetState() != CHUDState::eHidden)
+            device->HideDetector(bFast);
+    }
+}
+
+void CScriptGameObject::force_hide_device()
+{
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member force_hide_device!");
+        return;
+    }
+
+    CInventoryItem* result = inventory_owner->inventory().ItemFromSlot(DETECTOR_SLOT);
+    if (result)
+    {
+        CCustomDetector* device = smart_cast<CCustomDetector*>(result);
+        if (device)
+            device->ForceHide();
+    }
 }
 
 CScriptGameObject* CScriptGameObject::item_in_slot(u32 slot_id) const
@@ -1205,6 +1359,20 @@ void CScriptGameObject::activate_slot(u32 slot_id)
         return;
     }
     inventory_owner->inventory().Activate((u16)slot_id);
+}
+
+// Activate(slot, bForce = true): не ждёт анимации убирания текущего предмета и не выходит раньше,
+// если такой слот уже запрошен как следующий. Для скриптов, мгновенно убирающих оружие:
+// move_to_ruck + force_activate_slot(0) + move_to_slot в одном вызове, без лишнего предмета в рюкзаке
+void CScriptGameObject::force_activate_slot(u32 slot_id)
+{
+    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
+    if (!inventory_owner)
+    {
+        ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CInventoryOwner : cannot access class member force_activate_slot!");
+        return;
+    }
+    inventory_owner->inventory().Activate((u16)slot_id, true);
 }
 
 void CScriptGameObject::enable_movement(bool enable)

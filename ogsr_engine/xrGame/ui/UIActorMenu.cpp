@@ -2,6 +2,9 @@
 #include "UIActorMenu.h"
 #include "UIActorStateInfo.h"
 #include "../Actor.h"
+#include "../script_game_object.h"
+#include "../game_object_space.h"
+#include "../script_callback_ex.h"
 #include "../UIGameSP.h"
 #include "../Inventory.h"
 #include "../inventory_item.h"
@@ -78,7 +81,7 @@ void CUIActorMenu::SetPartner(CInventoryOwner* io)
         m_PartnerCharacterInfo->ClearInfo();
 }
 
-void CUIActorMenu::SetInvBox(CInventoryBox* box)
+void CUIActorMenu::SetInvBox(IInventoryBox* box)
 {
     R_ASSERT(!IsShown());
     m_pInvBox = box;
@@ -141,16 +144,29 @@ void CUIActorMenu::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCa
 void CUIActorMenu::Show(bool status)
 {
     inherited::Show(status);
+    auto pActor = Actor();
     if (status)
     {
+        if (Core.Features.test(xrCore::Feature::more_hide_weapon))
+            if (pActor)
+                pActor->SetWeaponHideState(INV_STATE_INV_WND, true);
+
         SetMenuMode(m_currMenuMode);
         PlaySnd(eSndOpen);
         m_ActorStateInfo->UpdateActorInfo(m_pActorInvOwner);
+
+        if (Core.Features.test(xrCore::Feature::engine_ammo_repacker))
+            if (pActor)
+                pActor->RepackAmmo();
     }
     else
     {
         PlaySnd(eSndClose);
         SetMenuMode(mmUndefined);
+
+        if (Core.Features.test(xrCore::Feature::more_hide_weapon))
+            if (pActor)
+                pActor->SetWeaponHideState(INV_STATE_INV_WND, false);
     }
     m_ActorStateInfo->Show(status);
 }
@@ -221,7 +237,7 @@ void CUIActorMenu::CheckDistance()
 {
     CGameObject* pActorGO = smart_cast<CGameObject*>(m_pActorInvOwner);
     CGameObject* pPartnerGO = smart_cast<CGameObject*>(m_pPartnerInvOwner);
-    CGameObject* pBoxGO = smart_cast<CGameObject*>(m_pInvBox);
+    CGameObject* pBoxGO = m_pInvBox ? &m_pInvBox->object() : nullptr;
     VERIFY(pActorGO && (pPartnerGO || pBoxGO));
 
     if (pPartnerGO)
@@ -235,7 +251,7 @@ void CUIActorMenu::CheckDistance()
     else // pBoxGO
     {
         VERIFY(pBoxGO);
-        if (pActorGO->Position().distance_to(pBoxGO->Position()) > 3.0f)
+        if (pActorGO->Position().distance_to(pBoxGO->Position()) > m_pInvBox->UseDistance())
         {
             g_btnHint->Discard();
             HideDialog();
@@ -317,7 +333,18 @@ PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pC
 void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
 {
     m_repair_mode = false;
+    const bool selection_changed = (m_pCurrentCellItem != itm);
     m_pCurrentCellItem = itm;
+
+    if (selection_changed && itm && g_actor)
+    {
+        if (PIItem item = CurrentIItem())
+        {
+            if (item->object().spawned())
+                g_actor->callback(GameObject::eCellItemSelect)(item->object().lua_game_object());
+        }
+    }
+
     if (!itm)
     {
         InfoCurItem(nullptr);
@@ -500,7 +527,7 @@ void CUIActorMenu::highlight_item_slot(CUICellItem* cell_item)
         return;
     }
 
-    if (eatable && m_QuickSlotsHighlight[0])
+    if (eatable && eatable->m_bQuickSlotAllowed && m_QuickSlotsHighlight[0])
     {
         if (cell_item->OwnerList() && GetListType(cell_item->OwnerList()) == iQuickSlot)
             return;
@@ -750,6 +777,36 @@ void CUIActorMenu::highlight_weapons_for_addon(PIItem addon_item, CUIDragDropLis
         }
 
     } // for i
+}
+
+void CUIActorMenu::UpdateConditionCell()
+{
+    if (!IsShown() || !m_pActorInvOwner)
+        return;
+
+    CUIDragDropListEx* lists[] = {
+        m_pInventoryBeltList, m_pInventoryPistolList, m_pInventoryAutomaticList,
+        m_pInventoryOutfitList, m_pInventoryHelmetList, m_pInventoryDetectorList,
+        m_pInventoryBagList, m_pTradeActorBagList, m_pTradeActorList,
+        m_pTradePartnerBagList, m_pTradePartnerList, m_pDeadBodyBagList
+    };
+
+    for (CUIDragDropListEx* lst : lists)
+    {
+        if (!lst)
+            continue;
+
+        const u32 cnt = lst->ItemsCount();
+        for (u32 i = 0; i < cnt; ++i)
+        {
+            CUICellItem* ci = lst->GetItemIdx(i);
+            ci->UpdateConditionProgressBar();
+            for (u32 j = 0; j < ci->ChildsCount(); ++j)
+                ci->Child(j)->UpdateConditionProgressBar();
+        }
+    }
+
+    UpdateConditionProgressBars();
 }
 
 // -------------------------------------------------------------------

@@ -52,6 +52,7 @@
 #include "static_cast_checked.hpp"
 #include "UIHudStatesWnd.h"
 #include "UIActorMenu.h"
+#include "UIMultiElement.h"
 
 #include "../Include/xrRender/Kinematics.h"
 
@@ -78,6 +79,11 @@ CUIMainIngameWnd::CUIMainIngameWnd() : /*m_pGrenade(nullptr),m_pItem(nullptr),*/
 }
 
 #include "UIProgressShape.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
+
+// the window in a HUD quick slot holding the item's cell (under the counter)
+constexpr LPCSTR quick_slot_icon_holder_name = "item_icon_holder";
 extern CUIProgressShape* g_MissileForceShape;
 
 CUIMainIngameWnd::~CUIMainIngameWnd()
@@ -137,37 +143,54 @@ void CUIMainIngameWnd::Init()
     xml_init.InitScrollView(uiXml, "icons_scroll_view", 0, m_UIIcons);
     AttachChild(m_UIIcons);
 
-    m_ind_bleeding = UIHelper::CreateStatic(uiXml, "indicator_bleeding", this);
-    m_ind_radiation = UIHelper::CreateStatic(uiXml, "indicator_radiation", this);
-    m_ind_starvation = UIHelper::CreateStatic(uiXml, "indicator_starvation", this);
-    m_ind_thirst = UIHelper::CreateStatic(uiXml, "indicator_thirst", this, false);
-    m_ind_weapon_broken = UIHelper::CreateStatic(uiXml, "indicator_weapon_broken", this);
-    m_ind_helmet_broken = UIHelper::CreateStatic(uiXml, "indicator_helmet_broken", this);
-    m_ind_outfit_broken = UIHelper::CreateStatic(uiXml, "indicator_outfit_broken", this);
-    m_ind_overweight = UIHelper::CreateStatic(uiXml, "indicator_overweight", this);
+    m_ind_position_set = UIHelper::CreateStatic(uiXml, "indicator_line", this, false);
+    if (m_ind_block_icon = UIHelper::CreateStatic(uiXml, "indicator_block_icon", this, false))
+        m_ind_block_icon->Show(false);
+    i_ind_max_icons = uiXml.ReadAttribInt("indicator_line", 0, "max_icons", 50);
+    b_ind_is_vertical_attrib = uiXml.ReadAttribInt("indicator_line", 0, "vertical", 1) == 1;
+    b_ind_show_text = uiXml.ReadAttribInt("indicator_line", 0, "show_text", 0) == 1;
+    f_ind_pos_shift_add = uiXml.ReadAttribInt("indicator_line", 0, "pos_shift_add", 0.f);
+    b_ind_dir_left = uiXml.ReadAttribInt("indicator_line", 0, "dir_left", 0) == 1;
+    b_ind_dir_bottom = uiXml.ReadAttribInt("indicator_line", 0, "dir_bottom", 0) == 1;
+    b_ind_cop_textures = uiXml.ReadAttribInt("indicator_line", 0, "use_cop_textures", 1) == 1;
+    m_ind_health = UIHelper::CreateMultiElement(uiXml, "indicator_health", this, false);
+    m_ind_power = UIHelper::CreateMultiElement(uiXml, "indicator_power", this, false);
+    m_ind_bleeding = UIHelper::CreateMultiElement(uiXml, "indicator_bleeding", this, false);
+    m_ind_radiation = UIHelper::CreateMultiElement(uiXml, "indicator_radiation", this, false);
+    m_ind_starvation = UIHelper::CreateMultiElement(uiXml, "indicator_starvation", this, false);
+    m_ind_thirst = UIHelper::CreateMultiElement(uiXml, "indicator_thirst", this, false);
+    m_ind_weapon_broken = UIHelper::CreateMultiElement(uiXml, "indicator_weapon_broken", this, false);
+    m_ind_helmet_broken = UIHelper::CreateMultiElement(uiXml, "indicator_helmet_broken", this, false);
+    m_ind_outfit_broken = UIHelper::CreateMultiElement(uiXml, "indicator_outfit_broken", this, false);
+    m_ind_overweight = UIHelper::CreateMultiElement(uiXml, "indicator_overweight", this, false);
 
-    m_ind_boost_psy = UIHelper::CreateStatic(uiXml, "indicator_booster_psy", this);
-    m_ind_boost_radia = UIHelper::CreateStatic(uiXml, "indicator_booster_radia", this);
-    m_ind_boost_chem = UIHelper::CreateStatic(uiXml, "indicator_booster_chem", this);
-    m_ind_boost_wound = UIHelper::CreateStatic(uiXml, "indicator_booster_wound", this);
-    m_ind_boost_weight = UIHelper::CreateStatic(uiXml, "indicator_booster_weight", this);
-    m_ind_boost_health = UIHelper::CreateStatic(uiXml, "indicator_booster_health", this);
-    m_ind_boost_power = UIHelper::CreateStatic(uiXml, "indicator_booster_power", this);
-    m_ind_boost_rad = UIHelper::CreateStatic(uiXml, "indicator_booster_rad", this);
 
-    if (m_ind_boost_satiety = UIHelper::CreateStatic(uiXml, "indicator_booster_satiety", this, false))
+    m_ind_boost_position_set = UIHelper::CreateStatic(uiXml, "indicator_booster_line", this, false);
+    m_ind_boost_is_vertical_attrib = uiXml.ReadAttribInt("indicator_booster_line", 0, "vertical", 0) == 1;
+    m_ind_boost_show_seconds = uiXml.ReadAttribInt("indicator_booster_line", 0, "show_time", 0) == 1;
+    f_ind_boost_pos_shift_add = uiXml.ReadAttribInt("indicator_booster_line", 0, "pos_shift_add", 0.f);
+    m_ind_boost_dir_left = uiXml.ReadAttribInt("indicator_booster_line", 0, "dir_left", 0) == 1;
+    m_ind_boost_dir_bottom = uiXml.ReadAttribInt("indicator_booster_line", 0, "dir_bottom", 0) == 1;
+    if (m_ind_boost_psy = UIHelper::CreateMultiElement(uiXml, "indicator_booster_psy", this, false))
+        m_ind_boost_psy->Show(false);
+    if (m_ind_boost_radia = UIHelper::CreateMultiElement(uiXml, "indicator_booster_radia", this, false))
+        m_ind_boost_radia->Show(false);
+    if (m_ind_boost_chem = UIHelper::CreateMultiElement(uiXml, "indicator_booster_chem", this, false))
+        m_ind_boost_chem->Show(false);
+    if (m_ind_boost_wound = UIHelper::CreateMultiElement(uiXml, "indicator_booster_wound", this, false))
+        m_ind_boost_wound->Show(false);
+    if (m_ind_boost_weight = UIHelper::CreateMultiElement(uiXml, "indicator_booster_weight", this, false))
+        m_ind_boost_weight->Show(false);
+    if (m_ind_boost_health = UIHelper::CreateMultiElement(uiXml, "indicator_booster_health", this, false))
+        m_ind_boost_health->Show(false);
+    if (m_ind_boost_power = UIHelper::CreateMultiElement(uiXml, "indicator_booster_power", this, false))
+        m_ind_boost_power->Show(false);
+    if (m_ind_boost_rad = UIHelper::CreateMultiElement(uiXml, "indicator_booster_rad", this, false))
+        m_ind_boost_rad->Show(false);
+    if (m_ind_boost_satiety = UIHelper::CreateMultiElement(uiXml, "indicator_booster_satiety", this, false))
         m_ind_boost_satiety->Show(false);
-    if (m_ind_boost_thirst = UIHelper::CreateStatic(uiXml, "indicator_booster_thirst", this, false))
+    if (m_ind_boost_thirst = UIHelper::CreateMultiElement(uiXml, "indicator_booster_thirst", this, false))
         m_ind_boost_thirst->Show(false);
-
-    m_ind_boost_psy->Show(false);
-    m_ind_boost_radia->Show(false);
-    m_ind_boost_chem->Show(false);
-    m_ind_boost_wound->Show(false);
-    m_ind_boost_weight->Show(false);
-    m_ind_boost_health->Show(false);
-    m_ind_boost_power->Show(false);
-    m_ind_boost_rad->Show(false);
 
     UIWeaponJammedIcon = UIHelper::CreateStatic(uiXml, "weapon_jammed_static", nullptr);
     UIWeaponJammedIcon->Show(false);
@@ -230,6 +253,12 @@ void CUIMainIngameWnd::Init()
         string32 path;
         xr_sprintf(path, "quick_slot%d", i);
         CUIXmlInit::InitStatic(uiXml, path, 0, m_quick_slots_icons.back());
+        // the holder of the item's cell (UpdateQuickSlots), before the counter: the counter is drawn over the icon
+        CUIWindow* holder = xr_new<CUIWindow>();
+        holder->SetAutoDelete(true);
+        holder->SetWindowName(quick_slot_icon_holder_name);
+        holder->SetWndSize(m_quick_slots_icons.back()->GetWndSize());
+        m_quick_slots_icons.back()->AttachChild(holder);
         xr_sprintf(path, "%s:counter", path);
         UIHelper::CreateStatic(uiXml, path, m_quick_slots_icons.back());
     }
@@ -277,6 +306,7 @@ void CUIMainIngameWnd::Draw()
     UIMotionIcon->Show(tmp);
 
     RenderQuickInfos();
+    DrawCarUseProgress(pActor);
 }
 
 void CUIMainIngameWnd::SetMPChatLog(CUIWindow* pChat, CUIWindow* pLog)
@@ -306,9 +336,7 @@ void CUIMainIngameWnd::Update()
     if (Device.dwFrame % 10)
         return;
 
-    game_PlayerState* lookat_player = Game().local_player;
-    bool b_God = (GodMode() || (!lookat_player)) ? true : lookat_player->testFlag(GAME_PLAYER_FLAG_INVINCIBLE);
-    if (b_God)
+    if (GodMode())
     {
         SetWarningIconColor(ewiInvincible, 0xffffffff);
     }
@@ -543,42 +571,35 @@ void CUIMainIngameWnd::UpdatePickUpItem()
 {
     if (!m_pPickUpItem || !Level().CurrentViewEntity() || !smart_cast<CActor*>(Level().CurrentViewEntity()))
     {
-        UIPickUpItemIcon->Show(false);
+        if (UIPickUpItemIcon->IsShown())
+        {
+            UIPickUpItemIcon->Show(false);
+            UIPickUpItemIcon->DetachAll();
+        }
         return;
-    };
+    }
 
-    shared_str sect_name = m_pPickUpItem->object().cNameSect();
+    // the icon is the item's cell in icon mode (its 3D model, or the 2D icon with a weapon's addons), half transparent; made again for
+    // another item (called every frame)
+    auto* cell = smart_cast<CUICellItem*>(UIPickUpItemIcon->FindChild(item_icon_cell_name));
+    if (!cell || cell->object() != m_pPickUpItem)
+    {
+        // the static takes the icon's inventory size, smaller to fit in its XML size, centred in it
+        const float x_size = m_pPickUpItem->GetInvGridRect().x2 * UI().inv_grid_40_kx() * UI().get_current_kx();
+        const float y_size = m_pPickUpItem->GetInvGridRect().y2 * UI().inv_grid_40_kx();
+        UIPickUpItemIcon->SetWndSize(Fvector2().set(x_size, y_size));
+        UIPickUpItemIcon->SetWndPos(Fvector2().set(m_iPickUpItemIconX + (m_iPickUpItemIconWidth - UIPickUpItemIcon->GetWidth()) / 2.0f,
+                                                   m_iPickUpItemIconY + (m_iPickUpItemIconHeight - UIPickUpItemIcon->GetHeight()) / 2.0f));
 
-    // properties used by inventory menu
-    int m_iGridWidth = pSettings->r_u32(sect_name, "inv_grid_width");
-    int m_iGridHeight = pSettings->r_u32(sect_name, "inv_grid_height");
+        UIPickUpItemIcon->TextureOff();
+        UIPickUpItemIcon->DetachAll();
+        cell = create_icon_cell_item(m_pPickUpItem);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->SetTextureColor(color_rgba(255, 255, 255, 192));
+        cell->InitIcon(UIPickUpItemIcon);
+    }
 
-    int m_iXPos = pSettings->r_u32(sect_name, "inv_grid_x");
-    int m_iYPos = pSettings->r_u32(sect_name, "inv_grid_y");
-
-    float scale_x = m_iPickUpItemIconWidth / float(m_iGridWidth * INV_GRID_WIDTH);
-
-    float scale_y = m_iPickUpItemIconHeight / float(m_iGridHeight * INV_GRID_HEIGHT);
-
-    scale_x = (scale_x > 1) ? 1.0f : scale_x;
-    scale_y = (scale_y > 1) ? 1.0f : scale_y;
-
-    float scale = scale_x < scale_y ? scale_x : scale_y;
-
-    Frect texture_rect;
-    texture_rect.lt.set(m_iXPos * INV_GRID_WIDTH, m_iYPos * INV_GRID_HEIGHT);
-    texture_rect.rb.set(m_iGridWidth * INV_GRID_WIDTH, m_iGridHeight * INV_GRID_HEIGHT);
-    texture_rect.rb.add(texture_rect.lt);
-    UIPickUpItemIcon->GetStaticItem()->SetTextureRect(texture_rect);
-    UIPickUpItemIcon->SetStretchTexture(true);
-
-    UIPickUpItemIcon->SetWidth(m_iGridWidth * INV_GRID_WIDTH * scale * UI().get_current_kx());
-    UIPickUpItemIcon->SetHeight(m_iGridHeight * INV_GRID_HEIGHT * scale);
-
-    UIPickUpItemIcon->SetWndPos(Fvector2().set(m_iPickUpItemIconX + (m_iPickUpItemIconWidth - UIPickUpItemIcon->GetWidth()) / 2.0f,
-                                               m_iPickUpItemIconY + (m_iPickUpItemIconHeight - UIPickUpItemIcon->GetHeight()) / 2.0f));
-
-    UIPickUpItemIcon->SetTextureColor(color_rgba(255, 255, 255, 192));
     UIPickUpItemIcon->Show(true);
 };
 
@@ -616,175 +637,171 @@ void CUIMainIngameWnd::UpdateMainIndicators()
         return;
 
     UpdateQuickSlots();
+    UpdateIndicatorsIcons(pActor);
 
     CurrentGameUI()->PdaMenu().UpdateRankingWnd();
+}
+
+void CUIMainIngameWnd::UpdateIndicatorsIcons(CActor* actor)
+{
+    Fvector2 pos{};
+    float pos_shift = 0.0f, pos_fixed = 0.0f;
+    int icons_count = 0;
+    if (m_ind_position_set)
+    {
+        pos_shift = b_ind_is_vertical_attrib ? m_ind_position_set->GetWndPos().y : m_ind_position_set->GetWndPos().x;
+        pos_fixed = b_ind_is_vertical_attrib ? m_ind_position_set->GetWndPos().x : m_ind_position_set->GetWndPos().y;
+    }
+    string64 temp{};
 
     u8 flags = 0;
     flags |= LA_CYCLIC;
     flags |= LA_ONLYALPHA;
     flags |= LA_TEXTURECOLOR;
-    // Bleeding icon
-    float bleeding = pActor->conditions().BleedingSpeed();
 
-    if (fis_zero(bleeding, EPS))
-    {
-        m_ind_bleeding->Show(false);
-        m_ind_bleeding->ResetColorAnimation();
-    }
-    else
-    {
-        m_ind_bleeding->Show(true);
-        if (bleeding < 0.35f)
+    auto create_indicator = [&](CUIMultiElement* ind_name, float state, const char* texture, const float state_crit = 0.0f, const bool reverse = false,
+                                const bool blink = false, const bool item = false) {
+        if (ind_name)
         {
-            m_ind_bleeding->InitTexture("ui_inGame2_circle_bloodloose_green");
-            m_ind_bleeding->SetColorAnimation("ui_slow_blinking_alpha", flags);
-        }
-        else if (bleeding < 0.7f)
-        {
-            m_ind_bleeding->InitTexture("ui_inGame2_circle_bloodloose_yellow");
-            m_ind_bleeding->SetColorAnimation("ui_medium_blinking_alpha", flags);
-        }
-        else
-        {
-            m_ind_bleeding->InitTexture("ui_inGame2_circle_bloodloose_red");
-            m_ind_bleeding->SetColorAnimation("ui_fast_blinking_alpha", flags);
-        }
-    }
-    // Radiation icon
-    float radiation = pActor->conditions().GetRadiation();
-    if (fis_zero(radiation, EPS))
-    {
-        m_ind_radiation->Show(false);
-        m_ind_radiation->ResetColorAnimation();
-    }
-    else
-    {
-        m_ind_radiation->Show(true);
-        if (radiation < 0.35f)
-        {
-            m_ind_radiation->InitTexture("ui_inGame2_circle_radiation_green");
-            m_ind_radiation->SetColorAnimation("ui_slow_blinking_alpha", flags);
-        }
-        else if (radiation < 0.7f)
-        {
-            m_ind_radiation->InitTexture("ui_inGame2_circle_radiation_yellow");
-            m_ind_radiation->SetColorAnimation("ui_medium_blinking_alpha", flags);
-        }
-        else
-        {
-            m_ind_radiation->InitTexture("ui_inGame2_circle_radiation_red");
-            m_ind_radiation->SetColorAnimation("ui_fast_blinking_alpha", flags);
-        }
-    }
+            float state_koef = fis_zero(state_crit, EPS) ? state : 
+                (state - state_crit) / (state >= state_crit ? 1.0f - state_crit : state_crit); // div 0????
 
-    // Satiety icon
-    float satiety = pActor->conditions().GetSatiety();
-    float satiety_critical = pActor->conditions().SatietyCritical();
-    float satiety_koef = (satiety - satiety_critical) / (satiety >= satiety_critical ? 1 - satiety_critical : satiety_critical);
-    if (satiety_koef > 0.5)
-        m_ind_starvation->Show(false);
-    else
-    {
-        m_ind_starvation->Show(true);
-        if (satiety_koef > 0.0f)
-            m_ind_starvation->InitTexture("ui_inGame2_circle_hunger_green");
-        else if (satiety_koef > -0.5f)
-            m_ind_starvation->InitTexture("ui_inGame2_circle_hunger_yellow");
-        else
-            m_ind_starvation->InitTexture("ui_inGame2_circle_hunger_red");
-    }
+            bool state_hide = reverse ? state_koef > 0.5f : fis_zero(state_koef, EPS);
+            bool state_green = reverse ? state_koef > 0.0f : state_koef < 0.35f;
+            bool state_yellow = reverse ? state_koef > -0.5f : state_koef < 0.7f;
 
-    // Thirst icon
-    if (m_ind_thirst)
-    {
-        float thirst = pActor->conditions().GetThirst();
-        if (thirst > 0.5)
-            m_ind_thirst->Show(false);
-        else
-        {
-            m_ind_thirst->Show(true);
-
-            if (thirst > 0.0f)
-                m_ind_thirst->InitTexture("ui_inGame2_circle_thirst_green");
-            else if (thirst > -0.5f)
-                m_ind_thirst->InitTexture("ui_inGame2_circle_thirst_yellow");
-            else
-                m_ind_thirst->InitTexture("ui_inGame2_circle_thirst_red");
-        }
-    }
-
-    // Armor broken icon
-    CCustomOutfit* outfit = smart_cast<CCustomOutfit*>(pActor->inventory().ItemFromSlot(OUTFIT_SLOT));
-    m_ind_outfit_broken->Show(false);
-    if (outfit)
-    {
-        float condition = outfit->GetCondition();
-        if (condition < 0.75f)
-        {
-            m_ind_outfit_broken->Show(true);
-            if (condition > 0.5f)
-                m_ind_outfit_broken->InitTexture("ui_inGame2_circle_Armorbroken_green");
-            else if (condition > 0.25f)
-                m_ind_outfit_broken->InitTexture("ui_inGame2_circle_Armorbroken_yellow");
-            else
-                m_ind_outfit_broken->InitTexture("ui_inGame2_circle_Armorbroken_red");
-        }
-    }
-    // Helmet broken icon
-    CHelmet* helmet = smart_cast<CHelmet*>(pActor->inventory().ItemFromSlot(HELMET_SLOT));
-    m_ind_helmet_broken->Show(false);
-    if (helmet)
-    {
-        float condition = helmet->GetCondition();
-        if (condition < 0.75f)
-        {
-            m_ind_helmet_broken->Show(true);
-            if (condition > 0.5f)
-                m_ind_helmet_broken->InitTexture("ui_inGame2_circle_Helmetbroken_green");
-            else if (condition > 0.25f)
-                m_ind_helmet_broken->InitTexture("ui_inGame2_circle_Helmetbroken_yellow");
-            else
-                m_ind_helmet_broken->InitTexture("ui_inGame2_circle_Helmetbroken_red");
-        }
-    }
-    // Weapon broken icon
-    u16 slot = pActor->inventory().GetActiveSlot();
-    m_ind_weapon_broken->Show(false);
-    if (slot == INV_SLOT_2 || slot == INV_SLOT_3)
-    {
-        CWeapon* weapon = smart_cast<CWeapon*>(pActor->inventory().ItemFromSlot(slot));
-        if (weapon)
-        {
-            float condition = weapon->GetCondition();
-            float start_misf_cond = weapon->GetMisfireStartCondition();
-            float end_misf_cond = weapon->GetMisfireEndCondition();
-            if (condition < start_misf_cond)
+            if (ind_name == m_ind_overweight)
             {
-                m_ind_weapon_broken->Show(true);
-                if (condition > (start_misf_cond + end_misf_cond) / 2)
-                    m_ind_weapon_broken->InitTexture("ui_inGame2_circle_Gunbroken_green");
-                else if (condition > end_misf_cond)
-                    m_ind_weapon_broken->InitTexture("ui_inGame2_circle_Gunbroken_yellow");
+                state_hide = state < (state_crit - 15.0f);
+                state_green = state < (state_crit - 7.5f); // false; 
+                state_yellow = state < state_crit;
+            }
+
+            if (item)
+            {
+                if (ind_name == m_ind_weapon_broken)
+                {
+                    u16 slot = actor->inventory().GetActiveSlot();
+                    if (slot == KNIFE_SLOT || slot == INV_SLOT_2 || slot == INV_SLOT_3)
+                    {
+                        if (auto item_weapon = smart_cast<CWeapon*>(actor->inventory().ItemFromSlot(slot)))
+                        {
+                            state = item_weapon->GetCondition();
+                            float start_misf_cond = item_weapon->GetMisfireStartCondition();
+                            float end_misf_cond = item_weapon->GetMisfireEndCondition();
+
+                            state_hide = state > start_misf_cond;
+                            state_green = state > ((start_misf_cond + end_misf_cond) / 2);
+                            state_yellow = state > end_misf_cond;
+                        }
+                    }
+                }
                 else
-                    m_ind_weapon_broken->InitTexture("ui_inGame2_circle_Gunbroken_red");
+                {
+                    if (ind_name == m_ind_helmet_broken)
+                    {
+                        if (auto item_helmet = actor->GetHelmet())
+                            state = item_helmet->GetCondition();
+                    }
+                    else
+                    {
+                        if (auto item_outfit = actor->GetOutfit())
+                            state = item_outfit->GetCondition();
+                    }
+
+                    state_hide = state > 0.75f;
+                    state_green = state > 0.5f;
+                    state_yellow = state > 0.25f;
+                }
+            }
+
+            if (state_hide)
+            {
+                ind_name->Show(false);
+                if (b_ind_cop_textures && blink)
+                    ind_name->ResetColorAnimation();
+            }
+            else
+            {
+                ind_name->Show(true);
+                if (b_ind_cop_textures)
+                {
+                    if (state_green)
+                    {
+                        xr_strconcat(temp, texture, "_green");
+                        ind_name->InitTexture(temp);
+                        if (blink)
+                            ind_name->SetColorAnimation("ui_slow_blinking_alpha", flags);
+                    }
+                    else if (state_yellow)
+                    {
+                        xr_strconcat(temp, texture, "_yellow");
+                        ind_name->InitTexture(temp);
+                        if (blink)
+                            ind_name->SetColorAnimation("ui_medium_blinking_alpha", flags);
+                    }
+                    else
+                    {
+                        xr_strconcat(temp, texture, "_red");
+                        ind_name->InitTexture(temp);
+                        if (blink)
+                            ind_name->SetColorAnimation("ui_fast_blinking_alpha", flags);
+                    }
+                }
+                ind_name->SetIconInfo(state, 1.0f);
+
+                if (m_ind_position_set)
+                {
+                    //pos.set(ind_name->GetWndPos());
+                    pos.x = b_ind_is_vertical_attrib ? pos_fixed : pos_shift;
+                    pos.y = b_ind_is_vertical_attrib ? pos_shift : pos_fixed;
+
+                    if ((icons_count < i_ind_max_icons))
+                    {
+                        if (m_ind_block_icon)
+                            m_ind_block_icon->Show(false);
+
+                        ind_name->SetWndPos(pos);
+                        if (b_ind_show_text)
+                        {
+                            string16 buf = {};
+                            xr_sprintf(buf, "%.0f", std::trunc(state * 100.f));
+                            ind_name->TextItemControl()->SetText(buf);
+                        }
+
+                        if (b_ind_is_vertical_attrib)
+                            (b_ind_dir_bottom) ? pos_shift += ((ind_name->GetWndSize().y) + f_ind_pos_shift_add) : pos_shift -= ((ind_name->GetWndSize().y) + f_ind_pos_shift_add);
+                        else
+                            (b_ind_dir_left) ? pos_shift -= ((ind_name->GetWndSize().x) + f_ind_pos_shift_add) : pos_shift += ((ind_name->GetWndSize().x) + f_ind_pos_shift_add);
+                    }
+                    else
+                    {
+                        if (m_ind_block_icon)
+                        {
+                            m_ind_block_icon->Show(true);
+                            m_ind_block_icon->SetWndPos(pos);
+                        }
+                    }
+
+                    // if (ind_name->IsShown())
+                    icons_count += 1;
+                }
             }
         }
-    }
-    // Overweight icon
-    float cur_weight = pActor->inventory().TotalWeight();
-    float max_weight = pActor->MaxWalkWeight();
-    m_ind_overweight->Show(false);
-    if (cur_weight >= max_weight - 10.0f)
-    {
-        m_ind_overweight->Show(true);
-        if (cur_weight > max_weight)
-            m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_red");
-        // else if(cur_weight>max_weight-10.0f)
-        //	m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_yellow");
-        else
-            m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_yellow");
-    }
+    };
+
+    create_indicator(m_ind_health, actor->conditions().GetHealth(), "ui_inGame2_circle_health", 0.0f);
+    create_indicator(m_ind_power, actor->conditions().GetPower(), "ui_inGame2_circle_power", 0.0f);
+    create_indicator(m_ind_bleeding, actor->conditions().BleedingSpeed(), "ui_inGame2_circle_bloodloose", 0.0f, false, true);
+    create_indicator(m_ind_radiation, actor->conditions().GetRadiation(), "ui_inGame2_circle_radiation", 0.0f, false, true);
+    create_indicator(m_ind_starvation, actor->conditions().GetSatiety(), "ui_inGame2_circle_hunger", actor->conditions().SatietyCritical(), true);
+    create_indicator(m_ind_thirst, actor->conditions().GetThirst(), "ui_inGame2_circle_thirst", 0.0f, true);
+    create_indicator(m_ind_outfit_broken, 1.0f, "ui_inGame2_circle_Armorbroken", 0.0f, true, false, true);
+    create_indicator(m_ind_helmet_broken, 1.0f, "ui_inGame2_circle_Helmetbroken", 0.0f, true, false, true);
+    create_indicator(m_ind_weapon_broken, 1.0f, "ui_inGame2_circle_Gunbroken", 0.0f, true, false, true);
+    create_indicator(m_ind_overweight, actor->inventory().TotalWeight(), "ui_inGame2_circle_Overweight", actor->MaxWalkWeight());
 }
+
 
 void CUIMainIngameWnd::UpdateQuickSlots()
 {
@@ -820,7 +837,8 @@ void CUIMainIngameWnd::UpdateQuickSlots()
     for (u8 i = 0; i < 4; i++)
     {
         CUIStatic* wnd = smart_cast<CUIStatic*>(m_quick_slots_icons[i]->FindChild("counter"));
-        if (wnd)
+        CUIWindow* holder = m_quick_slots_icons[i]->FindChild(quick_slot_icon_holder_name);
+        if (wnd && holder)
         {
             shared_str item_name = g_quick_use_slots[i];
             if (item_name.size())
@@ -832,32 +850,52 @@ void CUIMainIngameWnd::UpdateQuickSlots()
                 wnd->Show(true);
 
                 CUIStatic* main_slot = m_quick_slots_icons[i];
-                main_slot->SetShader(InventoryUtilities::GetEquipmentIconsShader());
-                Frect texture_rect;
-                texture_rect.x1 = pSettings->r_float(item_name, "inv_grid_x") * INV_GRID_WIDTH;
-                texture_rect.y1 = pSettings->r_float(item_name, "inv_grid_y") * INV_GRID_HEIGHT;
-                texture_rect.x2 = pSettings->r_float(item_name, "inv_grid_width") * INV_GRID_WIDTH;
-                texture_rect.y2 = pSettings->r_float(item_name, "inv_grid_height") * INV_GRID_HEIGHT;
-                texture_rect.rb.add(texture_rect.lt);
-                main_slot->SetTextureRect(texture_rect);
-                main_slot->TextureOn();
-                main_slot->SetStretchTexture(true);
+                const u32 icon_color = count ? color_rgba(255, 255, 255, 255) : color_rgba(255, 255, 255, 100);
+                if (is_cell_item_section(item_name.c_str()))
+                {
+                    // the item's cell in icon mode (its 3D model or 2D icon, as in the inventory's quick slots), made again for another item
+                    main_slot->TextureOff();
+                    auto* cell = smart_cast<CUICellItem*>(holder->FindChild(item_icon_cell_name));
+                    if (!cell || cell->object_section() != item_name)
+                    {
+                        holder->DetachAll();
+                        cell = create_cell_item(item_name);
+                        cell->SetAutoDelete(true);
+                        cell->SetWindowName(item_icon_cell_name);
+                        cell->InitIcon(holder);
+                    }
+                    cell->SetTextureColor(icon_color);
+                }
+                else
+                {
+                    holder->DetachAll();
+                    main_slot->SetShader(InventoryUtilities::GetEquipmentIconsShader());
+                    Frect texture_rect;
+                    texture_rect.x1 = pSettings->r_float(item_name, "inv_grid_x") * UI().inv_grid_kx();
+                    texture_rect.y1 = pSettings->r_float(item_name, "inv_grid_y") * UI().inv_grid_kx();
+                    texture_rect.x2 = pSettings->r_float(item_name, "inv_grid_width") * UI().inv_grid_kx();
+                    texture_rect.y2 = pSettings->r_float(item_name, "inv_grid_height") * UI().inv_grid_kx();
+                    texture_rect.rb.add(texture_rect.lt);
+                    main_slot->SetTextureRect(texture_rect);
+                    main_slot->TextureOn();
+                    main_slot->SetStretchTexture(true);
+                }
                 if (!count)
                 {
                     wnd->SetTextureColor(color_rgba(255, 255, 255, 0));
                     wnd->TextItemControl()->SetTextColor(color_rgba(255, 255, 255, 0));
-                    m_quick_slots_icons[i]->SetTextureColor(color_rgba(255, 255, 255, 100));
                 }
                 else
                 {
                     wnd->SetTextureColor(color_rgba(255, 255, 255, 255));
                     wnd->TextItemControl()->SetTextColor(color_rgba(255, 255, 255, 255));
-                    m_quick_slots_icons[i]->SetTextureColor(color_rgba(255, 255, 255, 255));
                 }
+                main_slot->SetTextureColor(icon_color);
             }
             else
             {
                 wnd->Show(false);
+                holder->DetachAll();
                 m_quick_slots_icons[i]->SetTextureColor(color_rgba(255, 255, 255, 0));
                 //				m_quick_slots_icons[i]->Show(false);
             }
@@ -944,16 +982,32 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
     m_ui_hud_states->DrawZoneIndicators();
 }
 
-void CUIMainIngameWnd::UpdateBoosterIndicators(const xr_map<EBoostParams, SBooster> influences)
+void CUIMainIngameWnd::UpdateBoosterIndicators(const xr_map<EBoostParams, SBooster>& influences)
 {
-    m_ind_boost_psy->Show(false);
-    m_ind_boost_radia->Show(false);
-    m_ind_boost_chem->Show(false);
-    m_ind_boost_wound->Show(false);
-    m_ind_boost_weight->Show(false);
-    m_ind_boost_health->Show(false);
-    m_ind_boost_power->Show(false);
-    m_ind_boost_rad->Show(false);
+    Fvector2 pos{};
+    float pos_shift = 0.0f, pos_fixed = 0.0f;
+    if (m_ind_boost_position_set)
+    {
+        pos_shift = m_ind_boost_is_vertical_attrib ? m_ind_boost_position_set->GetWndPos().y : m_ind_boost_position_set->GetWndPos().x;
+        pos_fixed = m_ind_boost_is_vertical_attrib ? m_ind_boost_position_set->GetWndPos().x : m_ind_boost_position_set->GetWndPos().y;
+    }
+
+    if (m_ind_boost_psy)
+        m_ind_boost_psy->Show(false);
+    if (m_ind_boost_radia)
+        m_ind_boost_radia->Show(false);
+    if (m_ind_boost_chem)
+        m_ind_boost_chem->Show(false);
+    if (m_ind_boost_wound)
+        m_ind_boost_wound->Show(false);
+    if (m_ind_boost_weight)
+        m_ind_boost_weight->Show(false);
+    if (m_ind_boost_health)
+        m_ind_boost_health->Show(false);
+    if (m_ind_boost_power)
+        m_ind_boost_power->Show(false);
+    if (m_ind_boost_rad)
+        m_ind_boost_rad->Show(false);
     if (m_ind_boost_satiety)
         m_ind_boost_satiety->Show(false);
     if (m_ind_boost_thirst)
@@ -965,122 +1019,151 @@ void CUIMainIngameWnd::UpdateBoosterIndicators(const xr_map<EBoostParams, SBoost
     flags |= LA_ONLYALPHA;
     flags |= LA_TEXTURECOLOR;
 
+    
+    
+    auto create_booster_indicator = [&](CUIMultiElement* ind_name, const float boost_time, const float boost_time_max) {
+        if (ind_name)
+        {
+            ind_name->Show(true);
+            if (m_ind_boost_show_seconds)
+            {
+                string16 buf = {};
+                xr_sprintf(buf, "%.0f", boost_time);
+                ind_name->TextItemControl()->SetText(buf);
+            }
+            if (boost_time <= 3.0f)
+                ind_name->SetColorAnimation(str_flag, flags);
+            else
+                ind_name->ResetColorAnimation();
+
+            ind_name->SetIconInfo(boost_time, boost_time_max);
+
+            if (m_ind_boost_position_set)
+            {
+                //pos.set(ind_name->GetWndPos());
+                pos.x = m_ind_boost_is_vertical_attrib ? pos_fixed : pos_shift;
+                pos.y = m_ind_boost_is_vertical_attrib ? pos_shift : pos_fixed;
+                ind_name->SetWndPos(pos);
+                if (m_ind_boost_is_vertical_attrib)
+                {
+                    (m_ind_boost_dir_bottom) ? pos_shift += ((ind_name->GetWndSize().y) + f_ind_boost_pos_shift_add) :
+                                              pos_shift -= ((ind_name->GetWndSize().y) + f_ind_boost_pos_shift_add);
+                }
+                else
+                {
+                    (m_ind_boost_dir_left) ? pos_shift -= ((ind_name->GetWndSize().x) + f_ind_boost_pos_shift_add) :
+                                            pos_shift += ((ind_name->GetWndSize().x) + f_ind_boost_pos_shift_add);
+                }
+            }
+        }
+    };
+
+    
     for (auto& booster : influences)
     {
         switch (booster.second.m_type)
         {
         case eBoostHpRestore: {
-            m_ind_boost_health->Show(true);
-#pragma todo("Pilot: подумать как заопционалить показ времени действия бустеров")
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_health->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_health->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_health->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_health, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostPowerRestore: {
-            m_ind_boost_power->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_power->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_power->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_power->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_power, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostRadiationRestore: {
-            m_ind_boost_rad->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_rad->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_rad->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_rad->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_rad, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostBleedingRestore: {
-            m_ind_boost_wound->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_wound->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_wound->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_wound->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_wound, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostMaxWeight: {
-            m_ind_boost_weight->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_weight->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_weight->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_weight->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_weight, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostRadiationImmunity:
         case eBoostRadiationProtection: {
-            m_ind_boost_radia->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_radia->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_radia->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_radia->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_radia, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostTelepaticImmunity:
         case eBoostTelepaticProtection: {
-            m_ind_boost_psy->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_psy->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_psy->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_psy->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_psy, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostChemicalBurnImmunity:
         case eBoostChemicalBurnProtection: {
-            m_ind_boost_chem->Show(true);
-//             string16 buf = {};
-//             xr_sprintf(buf, "%.0f", booster.second.fBoostTime);
-//             m_ind_boost_chem->TextItemControl()->SetText(buf);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_chem->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_chem->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_chem, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostSatietyRestore: {
-            if (!m_ind_boost_satiety)
-                continue;
-            m_ind_boost_satiety->Show(true);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_satiety->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_satiety->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_satiety, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         case eBoostThirstRestore: {
-            if (!m_ind_boost_thirst)
-                continue;
-            m_ind_boost_thirst->Show(true);
-            if (booster.second.fBoostTime <= 3.0f)
-                m_ind_boost_thirst->SetColorAnimation(str_flag, flags);
-            else
-                m_ind_boost_thirst->ResetColorAnimation();
+            create_booster_indicator(m_ind_boost_thirst, booster.second.fBoostTime, booster.second.fBoostTimeMax);
         }
         break;
         }
     }
+}
+
+void CUIMainIngameWnd::DrawCarUseProgress(CActor* actor)
+{
+    // shown from a quarter of the hold on: a tap (opens a door) doesn't flash it
+    const float progress = actor->CarUseProgress();
+    if (progress < 0.25f)
+        return;
+
+    if (!m_car_use_shader->inited())
+        m_car_use_shader->create("hud\\crosshair");
+
+    // a solid ring of triangles with a soft edge (a band on each side fading to transparent, the antialiasing); each triangle is pushed in
+    // both windings: the crosshair shader is made for lines and culled the ring drawn one way
+    constexpr float radius = 18.f, thickness = 3.5f; // in UI units (1024 x 768)
+    constexpr float feather = 1.2f; // pixels
+    constexpr int segments = 128; // for the whole circle
+
+    Fvector2 center;
+    UI().ClientToScreenScaled(center, UI_BASE_WIDTH / 2.f, UI_BASE_HEIGHT / 2.f);
+    const float k = UI().ClientToScreenScaledY(1.f);
+    const float r_out = radius * k, r_in = (radius - thickness) * k;
+
+    // one band between two radii and two angles (clockwise from the top), its colours at the inner and the outer radius
+    const auto band = [&center](float ri, float ro, float a0, float a1, u32 ci, u32 co) {
+        const float s0 = _sin(a0), c0 = _cos(a0), s1 = _sin(a1), c1 = _cos(a1);
+        const Fvector2 i0{center.x + s0 * ri, center.y - c0 * ri}, i1{center.x + s1 * ri, center.y - c1 * ri};
+        const Fvector2 o0{center.x + s0 * ro, center.y - c0 * ro}, o1{center.x + s1 * ro, center.y - c1 * ro};
+        const auto tri = [](const Fvector2& p0, u32 cp0, const Fvector2& p1, u32 cp1, const Fvector2& p2, u32 cp2) {
+            UIRender->PushPoint(p0.x, p0.y, 0, cp0, 0, 0);
+            UIRender->PushPoint(p1.x, p1.y, 0, cp1, 0, 0);
+            UIRender->PushPoint(p2.x, p2.y, 0, cp2, 0, 0);
+            UIRender->PushPoint(p0.x, p0.y, 0, cp0, 0, 0);
+            UIRender->PushPoint(p2.x, p2.y, 0, cp2, 0, 0);
+            UIRender->PushPoint(p1.x, p1.y, 0, cp1, 0, 0);
+        };
+        tri(o0, co, i0, ci, o1, co);
+        tri(i0, ci, i1, ci, o1, co);
+    };
+
+    // an arc of the ring: the solid band and its two soft edges
+    const auto arc = [&](float a_end, u32 alpha) {
+        const int n = std::max(1, iCeil(segments * a_end / PI_MUL_2));
+        const u32 solid = color_rgba(255, 255, 255, alpha), clear = color_rgba(255, 255, 255, 0);
+        UIRender->StartPrimitive(n * 3 * 12, IUIRender::ptTriList, UI().m_currentPointType);
+        for (int s = 0; s < n; ++s)
+        {
+            const float a0 = a_end * s / n, a1 = a_end * (s + 1) / n;
+            band(r_in, r_out, a0, a1, solid, solid);
+            band(r_out, r_out + feather, a0, a1, solid, clear);
+            band(r_in - feather, r_in, a0, a1, clear, solid);
+        }
+        UIRender->SetShader(*m_car_use_shader);
+        UIRender->FlushPrimitive();
+    };
+
+    arc(PI_MUL_2, 60); // the whole ring, dim
+    arc(PI_MUL_2 * progress, 235); // the held part, bright
 }

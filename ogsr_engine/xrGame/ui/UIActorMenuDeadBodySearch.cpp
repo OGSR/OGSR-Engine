@@ -180,7 +180,7 @@ bool CUIActorMenu::ToDeadBodyBag(CUICellItem* itm, bool b_use_cursor_pos)
     }
     else // box
     {
-        move_item_from_to(m_pActorInvOwner->object_id(), m_pInvBox->ID(), iitem->object_id());
+        move_item_from_to(m_pActorInvOwner->object_id(), m_pInvBox->object().ID(), iitem->object_id());
     }
 
     UpdateDeadBodyBag();
@@ -242,11 +242,11 @@ void CUIActorMenu::TakeAllFromInventoryBox()
         for (u32 j = 0; j < ci->ChildsCount(); ++j)
         {
             PIItem j_item = (PIItem)(ci->Child(j)->m_pData);
-            move_item_from_to(m_pInvBox->ID(), actor_id, j_item->object_id());
+            move_item_from_to(m_pInvBox->object().ID(), actor_id, j_item->object_id());
         }
 
         PIItem item = (PIItem)(ci->m_pData);
-        move_item_from_to(m_pInvBox->ID(), actor_id, item->object_id());
+        move_item_from_to(m_pInvBox->object().ID(), actor_id, item->object_id());
     } // for i
     m_pDeadBodyBagList->ClearAll(true); // false
 }

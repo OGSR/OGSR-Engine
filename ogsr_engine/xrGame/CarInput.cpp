@@ -41,22 +41,45 @@ bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     if (tpEntityAction->m_tMovementAction.m_bCompleted)
         return (false);
 
-    u32 l_tInput = tpEntityAction->m_tMovementAction.m_tInputKeys;
+    const u32 l_tInput = tpEntityAction->m_tMovementAction.m_tInputKeys;
 
-    vfProcessInputKey(kFWD, !!(l_tInput & CScriptMovementAction::eInputKeyForward));
-    vfProcessInputKey(kBACK, !!(l_tInput & CScriptMovementAction::eInputKeyBack));
-    vfProcessInputKey(kL_STRAFE, !!(l_tInput & CScriptMovementAction::eInputKeyLeft));
-    vfProcessInputKey(kR_STRAFE, !!(l_tInput & CScriptMovementAction::eInputKeyRight));
-    vfProcessInputKey(kACCEL, !!(l_tInput & CScriptMovementAction::eInputKeyShiftUp));
-    vfProcessInputKey(kCROUCH, !!(l_tInput & CScriptMovementAction::eInputKeyShiftDown));
-    vfProcessInputKey(kJUMP, !!(l_tInput & CScriptMovementAction::eInputKeyBreaks));
+    // a parked car is released by the first feed without the hand brake key (before: by the release of that key fed every frame)
+    if (m_parked && !(l_tInput & CScriptMovementAction::eInputKeyBreaks))
+        ReleaseBreaks();
+
+    // the engine first: a drive press does nothing with the engine off (ph_car starts with move.on + move.fwd in one action)
+    const bool engine_was_on = b_engine_on;
     if (!!(l_tInput & CScriptMovementAction::eInputKeyEngineOn))
         StartEngine();
     if (!!(l_tInput & CScriptMovementAction::eInputKeyEngineOff))
         StopEngine();
 
-    // if (_abs(tpEntityAction->m_tMovementAction.m_fSpeed) > EPS_L)
-    // m_current_rpm = _abs(tpEntityAction->m_tMovementAction.m_fSpeed*m_current_gear_ratio);
+    // this runs every frame; a key is pressed or released only when the mask changes, as a player's keys. Feeding every key every frame
+    // kept the drive torque at the axle friction (each hand brake release set it before the physics step, UpdatePower restored it only
+    // after), the starter on (no stall, power floored at idle) and shifted one gear per frame: scripted cars crawled at ~1.5 m/s
+    static constexpr std::pair<int, u32> keys[] = {
+        {kFWD, CScriptMovementAction::eInputKeyForward},       {kBACK, CScriptMovementAction::eInputKeyBack},
+        {kL_STRAFE, CScriptMovementAction::eInputKeyLeft},     {kR_STRAFE, CScriptMovementAction::eInputKeyRight},
+        {kACCEL, CScriptMovementAction::eInputKeyShiftUp},     {kCROUCH, CScriptMovementAction::eInputKeyShiftDown},
+        {kJUMP, CScriptMovementAction::eInputKeyBreaks}};
+    const u32 changed = l_tInput ^ m_script_keys;
+    m_script_keys = l_tInput;
+    for (const auto& [cmd, bit] : keys)
+        if (changed & bit)
+            vfProcessInputKey(cmd, !!(l_tInput & bit));
+
+    // the engine came on with forward already held (pressed in an earlier action, while it was off): drive now, no new press comes
+    if (!engine_was_on && b_engine_on && fwp && !bkp && !(changed & CScriptMovementAction::eInputKeyForward))
+        DriveForward();
+
+    // the action's speed (m/s, 0: none) caps the drive target speed (RefWheelTargetSpeed)
+    const float speed = _abs(tpEntityAction->m_tMovementAction.m_fSpeed);
+    if (!fsimilar(speed, m_script_speed))
+    {
+        m_script_speed = speed;
+        if (e_state_drive == drive)
+            Drive();
+    }
 
     return (true);
 }
@@ -130,27 +153,65 @@ void CCar::OnKeyboardPress(int cmd)
 
     switch (cmd)
     {
+    // one third person view, the chase one that turns with the car (no free camera, as for the actor)
     case kCAM_1: OnCameraChange(ectFirst); break;
+
     case kCAM_2: OnCameraChange(ectChase); break;
-    case kCAM_3: OnCameraChange(ectFree); break;
-    case kACCEL: TransmissionUp(); break;
-    case kCROUCH: TransmissionDown(); break;
+
+    // manual gearbox (the model's auto_transmission = false or g_car_manual_gearbox): Shift up, Ctrl down
+    case kACCEL:
+        if (!AutoTransmission())
+            TransmissionUp();
+        break;
+
+    case kCROUCH:
+        if (!AutoTransmission())
+            TransmissionDown();
+        break;
+
     case kFWD: PressForward(); break;
+
     case kBACK: PressBack(); break;
+
     case kR_STRAFE:
         PressRight();
         if (OwnerActor())
             OwnerActor()->steer_Vehicle(1);
         break;
+
     case kL_STRAFE:
         PressLeft();
         if (OwnerActor())
             OwnerActor()->steer_Vehicle(-1);
         break;
+
     case kJUMP: PressBreaks(); break;
-    case kDETECTOR: SwitchEngine(); break;
-    case kTORCH: m_lights.SwitchHeadLights(); break;
+
+    case kENGINE: SwitchEngine(); break;
+
+    case kDETECTOR: // sounds while held
+        if (HasPower())
+            m_car_sound->HornStart();
+        break;
+
+    case kWPN_FUNC: // the turret's next weapon (wpn_section_1 ...): e.g. the coaxial machine gun
+        if (HasWeapon() && m_car_weapon->IsActive())
+            m_car_weapon->SwitchChannel();
+        break;
+
+    case kWPN_1: // the turret is independent of the engine: fire from a standing car too
+        if (HasWeapon())
+            SwitchWeapon(!m_car_weapon->IsActive());
+        break;
+
+    case kTORCH: SwitchLights(); break;
+
     case kUSE: break;
+
+    case kWPN_FIRE:
+        if (HasWeapon())
+            m_car_weapon->Action(CCarWeapon::eWpnFire, 1);
+        break;
     };
 }
 
@@ -174,6 +235,11 @@ void CCar::OnKeyboardRelease(int cmd)
             OwnerActor()->steer_Vehicle(0);
         break;
     case kJUMP: ReleaseBreaks(); break;
+    case kDETECTOR: m_car_sound->HornStop(); break;
+    case kWPN_FIRE: // the turret fired without a stop after the first press until the actor left the car
+        if (HasWeapon())
+            m_car_weapon->Action(CCarWeapon::eWpnFire, 0);
+        break;
     };
 }
 
@@ -248,17 +314,18 @@ float CCar::FireDirDiff()
 
 bool CCar::isObjectVisible(CScriptGameObject* O_)
 {
+    // before the memory branch, which dereferenced it first
+    if (!O_)
+    {
+        Msg("Attempt to call CCar::isObjectVisible method wihth passed nullptr parameter");
+        return false;
+    }
     if (m_memory)
     {
         return m_memory->visual().visible_now(&O_->object());
     }
     else
     {
-        if (!O_)
-        {
-            Msg("Attempt to call CCar::isObjectVisible method wihth passed nullptr parameter");
-            return false;
-        }
         CObject* O = &O_->object();
         Fvector dir_to_object;
         Fvector to_point;

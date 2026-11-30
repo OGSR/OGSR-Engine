@@ -51,11 +51,11 @@ class ENGINE_API pureDeviceReset
 public:
     virtual void OnDeviceReset(void) = 0;
 };
-extern ENGINE_API RP_FUNC rp_ScreenResolutionChanged;
-class ENGINE_API pureScreenResolutionChanged
+extern ENGINE_API RP_FUNC rp_UIReset;
+class ENGINE_API pureUIReset
 {
 public:
-    virtual void OnScreenResolutionChanged(void) = 0;
+    virtual void OnUIReset(void) = 0;
 };
 
 template <class T>

@@ -432,6 +432,10 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     CreateShell(H.who, death_position, velocity);
     // ActivateShell( H.who );
 
+    // the actor killed in a car seat gets no ragdoll (CreateShell leaves it in the holder): the body stays seated
+    if (!m_pPhysicsShell)
+        return;
+
     //	if(Type() == etStalker && xr_strcmp(dbg_stalker_death_anim, "none") != 0)
     float hit_angle = 0;
     MotionID m = m_death_anims.motion(m_EntityAlife, H, hit_angle);
@@ -812,8 +816,9 @@ void CCharacterPhysicsSupport::ActivateShell(CObject* who)
     Fvector velocity;
     Fvector death_position;
     CreateShell(who, death_position, velocity);
+    if (!m_pPhysicsShell) // the actor in a car seat
+        return;
     EndActivateFreeShell(who, start, death_position, velocity);
-    VERIFY(m_pPhysicsShell);
     m_pPhysicsShell->Enable();
     m_pPhysicsShell->set_LinearVel(Fvector().set(0, -1, 0));
 }

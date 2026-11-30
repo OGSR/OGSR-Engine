@@ -6,9 +6,10 @@
 //
 // Copyright 2005 GSC Game World
 
-#include "stdafx.h"
+#include "StdAfx.h"
 
 #include "UILines.h"
+#include "HUDmanager.h"
 #include "UIXmlInit.h"
 #include "uilinestd.h"
 #include "../string_table.h"
@@ -22,19 +23,20 @@ CUILines::CUILines()
     m_TextOffset.set(0.0f, 0.0f);
     m_text = "";
     uFlags.zero();
+
+    //SetVisible(true);
     uFlags.set(flNeedReparse, FALSE);
     uFlags.set(flComplexMode, FALSE);
     uFlags.set(flPasswordMode, FALSE);
     uFlags.set(flColoringMode, TRUE);
-    uFlags.set(flCutWordsMode, FALSE);
+    //uFlags.set(flCutWordsMode, FALSE);
     uFlags.set(flRecognizeNewLine, TRUE);
-    m_wndSize = {0, 0};
-    m_wndPos = {0, 0};
+
+    m_wndSize.set(0.f, 0.f);
+    m_wndPos.set(0.f, 0.f);
 }
 
-CUILines::~CUILines() {}
-
-bool CUILines::GetTextComplexMode() const { return uFlags.test(flComplexMode) ? true : false; }
+CUILines::~CUILines() = default;
 
 void CUILines::SetTextComplexMode(bool mode)
 {
@@ -42,6 +44,8 @@ void CUILines::SetTextComplexMode(bool mode)
     if (mode)
         uFlags.set(flPasswordMode, FALSE);
 }
+
+bool CUILines::GetTextComplexMode() const { return uFlags.test(flComplexMode) ? true : false; }
 
 void CUILines::SetPasswordMode(bool mode)
 {
@@ -52,13 +56,11 @@ void CUILines::SetPasswordMode(bool mode)
 
 void CUILines::SetColoringMode(bool mode) { uFlags.set(flColoringMode, mode); }
 
-void CUILines::SetCutWordsMode(bool mode) { uFlags.set(flCutWordsMode, mode); }
-
 void CUILines::SetEllipsis(bool mode) { uFlags.set(flEllipsis, mode); }
 
 void CUILines::SetUseNewLineMode(bool mode) { uFlags.set(flRecognizeNewLine, mode); }
 
-void CUILines::SetText(const char* text)
+void CUILines::SetText(LPCSTR text)
 {
     if (!m_pFont)
         m_pFont = UI().Font().pFontLetterica16Russian;
@@ -67,20 +69,36 @@ void CUILines::SetText(const char* text)
     {
         if (m_text == text)
             return;
+
         m_text = text;
+        m_text_mask.clear();
+        for (auto it = m_text.cbegin(), it_end = m_text.cend(); it != it_end; ++it)
+        {
+            if (m_pFont->IsMultibyte() && *reinterpret_cast<const unsigned char*>(&*it) > std::numeric_limits<char>::max() &&
+                it + 1 != it_end) // Костыльный поиск юникодных символов. Но для хрея пойдет, тут в рендере юникодного текста и так костыль на костыле
+            {
+                m_text_mask.emplace_back(true);
+                m_text_mask.emplace_back(true);
+                ++it;
+            }
+            else
+            {
+                m_text_mask.emplace_back(false);
+            }
+        }
+
         uFlags.set(flNeedReparse, TRUE);
     }
     else
     {
         m_text = "";
+        m_text_mask.clear();
+
         Reset();
     }
 }
+
 void CUILines::SetTextST(LPCSTR str_id) { SetText(*CStringTable().translate(str_id)); }
-
-LPCSTR CUILines::GetText() { return m_text.c_str(); }
-
-void CUILines::Reset() { m_lines.clear(); }
 
 float get_str_width(CGameFont* pFont, char ch)
 {
@@ -89,202 +107,188 @@ float get_str_width(CGameFont* pFont, char ch)
     return ll;
 }
 
+LPCSTR CUILines::GetText() { return m_text.c_str(); }
+
+void CUILines::Reset() { m_lines.clear(); }
+
 void CUILines::ParseText(bool force)
 {
+    /* if (!fsimilar(m_oldWidth, m_wndSize.x))
+    {
+        m_oldWidth = m_wndSize.x;
+
+        uFlags.set(flNeedReparse, TRUE);
+    }*/
+
     if (!force && (!uFlags.test(flComplexMode) || !uFlags.test(flNeedReparse)))
         return;
 
-    if (nullptr == m_pFont)
+    if (!m_pFont)
         return;
+
+    CUIFontScale fc{m_pFont};
+    fc.SetScale(text_scale.x, text_scale.y);
 
     Reset();
 
-    CUILine* line = nullptr;
+    CUILine* line = xr_new<CUILine>();
+
     if (uFlags.test(flColoringMode))
-        line = ParseTextToColoredLine(m_text.c_str());
+    {
+        line = ParseTextToColoredLine(m_text);
+    }
     else
     {
         line = xr_new<CUILine>();
-        CUISubLine subline;
-        subline.m_text = m_text.c_str();
-        subline.m_color = GetTextColor();
-        line->AddSubLine(&subline);
+        line->AddSubLine(m_text, GetTextColor());
     }
-
-    BOOL bNewLines = FALSE;
 
     if (uFlags.test(flRecognizeNewLine))
-        if (m_pFont->IsMultibyte())
-        {
-            CUILine* ptmp_line = xr_new<CUILine>();
-            int vsz = line->m_subLines.size();
-            VERIFY(vsz);
-            for (int i = 0; i < vsz; i++)
-            {
-                char* pszTemp = nullptr;
-                const u32 tcolor = line->m_subLines[i].m_color;
-                char szTempLine[MAX_MB_CHARS], *pszSearch = nullptr;
-                VERIFY(xr_strlen(line->m_subLines[i].m_text.c_str()) < MAX_MB_CHARS);
-                xr_strcpy(szTempLine, line->m_subLines[i].m_text.c_str());
-                pszSearch = szTempLine;
-                while ((pszTemp = strstr(pszSearch, "\\n")) != nullptr)
-                {
-                    bNewLines = TRUE;
-                    *pszTemp = '\0';
-                    ptmp_line->AddSubLine(pszSearch, tcolor);
-                    pszSearch = pszTemp + 2;
-                }
-                ptmp_line->AddSubLine(pszSearch, tcolor);
-            }
-            line->Clear();
-            xr_free(line);
-            line = ptmp_line;
-        }
-        else
-        {
-            line->ProcessNewLines();
-        }
-
-    if (m_pFont->IsMultibyte())
     {
-#define UBUFFER_SIZE 100
-        u16 aMarkers[UBUFFER_SIZE];
-        CUILine tmp_line;
-        char szTempLine[MAX_MB_CHARS];
-        float fTargetWidth = 1.0f;
-        UI().ClientToScreenScaledWidth(fTargetWidth);
-        VERIFY((m_wndSize.x > 0) && (fTargetWidth > 0));
-        fTargetWidth = m_wndSize.x / fTargetWidth;
-        int vsz = line->m_subLines.size();
-        VERIFY(vsz);
-        if ((vsz > 1) && (!bNewLines))
-        { // only colored line, pizdets
-            for (int i = 0; i < vsz; i++)
-            {
-                const char* pszText = line->m_subLines[i].m_text.c_str();
-                const u32 tcolor = line->m_subLines[i].m_color;
-                VERIFY(pszText);
-                tmp_line.AddSubLine(pszText, tcolor);
-            }
-            m_lines.push_back(tmp_line);
-            tmp_line.Clear();
-        }
-        else
-        {
-            for (int i = 0; i < vsz; i++)
-            {
-                const char* pszText = line->m_subLines[i].m_text.c_str();
-                const u32 tcolor = line->m_subLines[i].m_color;
-                u16 uFrom = 0, uPartLen = 0;
-                VERIFY(pszText);
-                u16 nMarkers = m_pFont->SplitByWidth(aMarkers, UBUFFER_SIZE, fTargetWidth, pszText);
-                for (u16 j = 0; j < nMarkers; j++)
-                {
-                    uPartLen = aMarkers[j] - uFrom;
-                    VERIFY((uPartLen > 0) && (uPartLen < MAX_MB_CHARS));
-                    strncpy_s(szTempLine, pszText + uFrom, uPartLen);
-                    szTempLine[uPartLen] = '\0';
-                    tmp_line.AddSubLine(szTempLine, tcolor);
-                    m_lines.push_back(tmp_line);
-                    tmp_line.Clear();
-// Compiler bug :)
-#pragma warning(disable : 4244)
-                    uFrom += uPartLen;
-#pragma warning(default : 4244)
-                }
-                strncpy_s(szTempLine, pszText + uFrom, MAX_MB_CHARS);
-                tmp_line.AddSubLine(szTempLine, tcolor);
-                m_lines.push_back(tmp_line);
-                tmp_line.Clear();
-            }
-        }
+        line->ProcessNewLines(); // process "\n"
     }
-    else
+
     {
-        float max_width = m_wndSize.x;
-        u32 sbl_cnt = line->m_subLines.size();
+        constexpr float __eps = 5.f;
+
+        const float max_width = m_wndSize.x;
+        float curr_width{};
+
         CUILine tmp_line;
-        string4096 buff;
-        float curr_width = 0.0f;
-        bool bnew_line = false;
-        float __eps = get_str_width(m_pFont, 'o'); // hack -(
-        for (u32 sbl_idx = 0; sbl_idx < sbl_cnt; ++sbl_idx)
+
+        const size_t sbl_cnt = line->m_subLines.size();
+        for (size_t sbl_idx{}; sbl_idx < sbl_cnt; ++sbl_idx)
         {
-            bool b_last_subl = (sbl_idx == sbl_cnt - 1);
+            const bool b_last_subl = sbl_idx == sbl_cnt - 1;
             CUISubLine& sbl = line->m_subLines[sbl_idx];
-            u32 sub_len = (u32)sbl.m_text.length();
-            u32 curr_w_pos = 0;
+            const size_t sub_len = sbl.m_text.length();
 
-            u32 last_space_idx = 0;
-            for (u32 idx = 0; idx < sub_len; ++idx)
+            size_t curr_w_pos{}, last_space_idx{};
+
+            for (size_t idx{}; idx < sub_len;)
             {
-                bool b_last_ch = (idx == sub_len - 1);
+                bool is_wide_char = m_pFont->IsMultibyte() && *reinterpret_cast<const unsigned char*>(&sbl.m_text[idx]) > std::numeric_limits<char>::max() && idx + 1 < sub_len;
 
-                if (isspace(sbl.m_text[idx]))
+                auto get_str_width = [](CGameFont* pFont, const char ch) {
+                    float fDelta = pFont->SizeOf_(ch);
+                    return fDelta;
+                };
+
+                auto get_wstr_width = [&](CGameFont* pFont, const char* ch) {
+                    u16 wchar{};
+                    const int wchars_num = MultiByteToWideChar(CP_UTF8, 0, ch, 2, reinterpret_cast<LPWSTR>(&wchar), 1);
+
+                    // Msg("--MultiByteToWideChar returned symbol [%u]", wchar);
+
+                    if (wchars_num < 1) // Такое бывает на неподдерживаемых языках кроме rus/eng, мб ещё в каких то редких случаях
+                    {
+                        // Msg("!!--MultiByteToWideChar returned 0 symbols. Something strange! String: [%s]", ch);
+                        is_wide_char = false;
+                        return get_str_width(pFont, *ch);
+                    }
+
+                    float fDelta = pFont->SizeOf_(wchar);
+                    return fDelta;
+                };
+
+                /*
+                if (is_wide_char)
+                    Msg("--Size of W symbol [%d] is [%f], curr_width: [%f], max_width: [%f]", sbl.m_text[idx], get_Wstr_width(m_pFont, &sbl.m_text[idx]), curr_width, max_width);
+                else
+                    Msg("~~Size of A symbol [%d] is [%f], curr_width: [%f], max_width: [%f]", sbl.m_text[idx], get_str_width(m_pFont, sbl.m_text[idx]), curr_width, max_width);
+                */
+
+                float char_width = is_wide_char ? get_wstr_width(m_pFont, &sbl.m_text[idx])
+                                                : get_str_width(m_pFont, sbl.m_text[idx]);
+
+                UI().ClientToScreenScaledWidth(char_width);
+
+                if (!is_wide_char && iswspace(sbl.m_text[idx]))
+                {
                     last_space_idx = idx;
+                }
 
-                float w1 = get_str_width(m_pFont, sbl.m_text[idx]);
-                bool bOver = (curr_width + w1 + __eps > max_width);
+                const bool bOver = curr_width + char_width + __eps > max_width;
+                const bool b_last_ch = idx == sub_len - (is_wide_char ? 2 : 1);
 
                 if (bOver || b_last_ch)
                 {
                     if (last_space_idx && !b_last_ch)
                     {
                         idx = last_space_idx;
+                        is_wide_char = false;
                         last_space_idx = 0;
                     }
 
-                    strncpy_s(buff, sizeof(buff), sbl.m_text.c_str() + curr_w_pos, idx - curr_w_pos + 1);
-                    tmp_line.AddSubLine(buff, sbl.m_color);
-                    curr_w_pos = idx + 1;
+                    xr_string buff{sbl.m_text.c_str() + curr_w_pos, idx - curr_w_pos + (is_wide_char ? 2 : 1)};
+                    tmp_line.AddSubLine(std::move(buff), sbl.m_color);
+                    curr_w_pos = idx + (is_wide_char ? 2 : 1);
                 }
                 else
-                    curr_width += w1;
+                {
+                    curr_width += char_width;
+                }
 
-                if (bOver || (b_last_ch && sbl.m_last_in_line))
+                if (bOver || b_last_ch && sbl.m_last_in_line)
                 {
                     m_lines.push_back(tmp_line);
                     tmp_line.Clear();
                     curr_width = 0.0f;
-                    bnew_line = false;
+                }
+
+                ++idx;
+
+                if (is_wide_char)
+                {
+                    ++idx;
                 }
             }
+
             if (b_last_subl && !tmp_line.IsEmpty())
             {
                 m_lines.push_back(tmp_line);
                 tmp_line.Clear();
                 curr_width = 0.0f;
-                bnew_line = false;
             }
         }
     }
+
+    if (m_eTextAlign == CGameFont::alJustified)
+    {
+        for (auto& m_line : m_lines)
+        {
+            m_line.ProcessSpaces();
+        }
+    }
+
     xr_delete(line);
     uFlags.set(flNeedReparse, FALSE);
 }
 
 float CUILines::GetVisibleHeight()
 {
+    CUIFontScale fc{m_pFont};
+    fc.SetScale(text_scale.x, text_scale.y);
+
+    float _curr_h = m_pFont->CurrentHeight_();
+    UI().ClientToScreenScaledHeight(_curr_h);
+
     if (uFlags.test(flComplexMode))
     {
         if (uFlags.test(flNeedReparse))
             ParseText();
 
-        float _curr_h = m_pFont->CurrentHeight_();
-        UI().ClientToScreenScaledHeight(_curr_h);
-        return _curr_h * m_lines.size();
+		return _curr_h * m_lines.size();
     }
     else
-    {
-        float _curr_h = m_pFont->GetHeight();
-        UI().ClientToScreenScaledHeight(_curr_h);
         return _curr_h;
-    }
 }
 
 void CUILines::SetTextColor(u32 color)
 {
     if (color == m_dwTextColor)
         return;
+    // в complex mode цвет запекается в сублайны при парсинге - без репарса light_anim (мигание) не применяется
     uFlags.set(flNeedReparse, true);
     m_dwTextColor = color;
 }
@@ -306,31 +310,31 @@ LPCSTR GetElipsisText(CGameFont* pFont, float width, LPCSTR source_text, LPSTR b
     {
         return source_text;
     }
-    else
+
+    buff[0] = 0;
+    float el_len = pFont->SizeOf_("..");
+    UI().ClientToScreenScaledWidth(el_len);
+
+    float total = 0.0f;
+    u16 pos = 0;
+
+    while (total + el_len < width)
     {
-        buff[0] = 0;
-        float el_len = pFont->SizeOf_("..");
-        UI().ClientToScreenScaledWidth(el_len);
-        float total = 0.0f;
-        u16 pos = 0;
+        const char c = *(source_text + pos);
+        float ch_len = pFont->SizeOf_(c);
+        UI().ClientToScreenScaledWidth(ch_len);
 
-        while (total + el_len < width)
-        {
-            const char c = *(source_text + pos);
-            float ch_len = pFont->SizeOf_(c);
-            UI().ClientToScreenScaledWidth(ch_len);
+        if (total + ch_len + el_len < width)
+            buff[pos] = c;
 
-            if (total + ch_len + el_len < width)
-                buff[pos] = c;
+        total += ch_len;
+        ++pos;
 
-            total += ch_len;
-            ++pos;
-            buff[pos] = 0;
-        }
-
-        xr_strcat(buff, buff_len, "..");
-        return buff;
+        buff[pos] = 0;
     }
+
+    xr_strcat(buff, buff_len, "..");
+    return buff;
 }
 
 void CUILines::Draw(float x, float y)
@@ -338,12 +342,14 @@ void CUILines::Draw(float x, float y)
     x += m_TextOffset.x;
     y += m_TextOffset.y;
 
-    static string256 passText;
-
     if (m_text.size() == 0)
         return;
 
     R_ASSERT(m_pFont);
+
+    CUIFontScale fc{m_pFont};
+    fc.SetScale(text_scale.x, text_scale.y);
+
     m_pFont->SetColor(m_dwTextColor);
 
     if (!uFlags.is(flComplexMode))
@@ -352,17 +358,19 @@ void CUILines::Draw(float x, float y)
         text_pos.set(0, 0);
 
         text_pos.x = x + GetIndentByAlign();
-        //		text_pos.y = y + GetVIndentByAlign();
-        text_pos.y = y;
+        text_pos.y = y + GetVIndentByAlign();
         UI().ClientToScreenScaled(text_pos);
-        text_pos.y += GetVIndentByAlign();
 
         if (uFlags.test(flPasswordMode))
         {
-            int sz = (int)m_text.size();
+            static string256 passText;
+
+            const int sz = static_cast<int>(m_text.size());
             for (int i = 0; i < sz; i++)
                 passText[i] = '*';
+
             passText[sz] = 0;
+
             m_pFont->SetAligment((CGameFont::EAligment)m_eTextAlign);
             m_pFont->Out(text_pos.x, text_pos.y, "%s", passText);
         }
@@ -371,7 +379,7 @@ void CUILines::Draw(float x, float y)
             m_pFont->SetAligment((CGameFont::EAligment)m_eTextAlign);
             if (uFlags.test(flEllipsis))
             {
-                u32 buff_len = sizeof(char) * xr_strlen(m_text.c_str()) + 1;
+                const u32 buff_len = sizeof(char) * xr_strlen(m_text.c_str()) + 1;
 
                 char* p = static_cast<char*>(_alloca(buff_len));
                 LPCSTR str = GetElipsisText(m_pFont, m_wndSize.x, m_text.c_str(), p, buff_len);
@@ -386,19 +394,24 @@ void CUILines::Draw(float x, float y)
     {
         ParseText();
 
-        Fvector2 pos;
+        const float max_width = m_wndSize.x;
+
+        Fvector2 pos{};
+
         // get vertical indent
+        pos.x = x + GetIndentByAlign();
         pos.y = y + GetVIndentByAlign();
+
         float height = m_pFont->CurrentHeight_();
         UI().ClientToScreenScaledHeight(height);
 
-        u32 size = m_lines.size();
+        const u32 size = m_lines.size();
 
         m_pFont->SetAligment((CGameFont::EAligment)m_eTextAlign);
-        for (int i = 0; i < (int)size; i++)
+        for (int i = 0; i < static_cast<int>(size); i++)
         {
-            pos.x = x + GetIndentByAlign();
-            m_lines[i].Draw(m_pFont, pos.x, pos.y);
+            m_lines[i].Draw(m_pFont, pos.x, pos.y, max_width);
+
             pos.y += height;
         }
     }
@@ -412,7 +425,7 @@ float CUILines::GetIndentByAlign() const
     switch (m_eTextAlign)
     {
     case CGameFont::alCenter: {
-        return (m_wndSize.x) / 2;
+        return m_wndSize.x / 2;
     }
     break;
     case CGameFont::alLeft: {
@@ -420,7 +433,11 @@ float CUILines::GetIndentByAlign() const
     }
     break;
     case CGameFont::alRight: {
-        return (m_wndSize.x);
+        return m_wndSize.x;
+    }
+    break;
+    case CGameFont::alJustified: {
+        return 0;
     }
     break;
     default: NODEFAULT;
@@ -451,8 +468,10 @@ u32 CUILines::GetColorFromText(const xr_string& str) const
 
     begin = str.find(BEGIN);
     end = str.find(END, begin);
-    R_ASSERT2(npos != begin, "CUISubLine::GetColorFromText -- can't find beginning tag %c[");
-    R_ASSERT2(npos != end, "CUISubLine::GetColorFromText -- can't find ending tag ]");
+    //R_ASSERT2(npos != begin, "CUISubLine::GetColorFromText -- can't find beginning tag %c[");
+    //R_ASSERT2(npos != end, "CUISubLine::GetColorFromText -- can't find ending tag ]");
+    if (begin == npos || end == npos)
+        return m_dwTextColor;
 
     // try default color
     if (npos != str.find("%c[default]", begin, end - begin))
@@ -471,9 +490,11 @@ u32 CUILines::GetColorFromText(const xr_string& str) const
     comma2_pos = str.find(",", comma1_pos + 1);
     comma3_pos = str.find(",", comma2_pos + 1);
 
-    R_ASSERT2(npos != comma1_pos, "CUISubLine::GetColorFromText -- can't find first comma");
-    R_ASSERT2(npos != comma2_pos, "CUISubLine::GetColorFromText -- can't find second comma");
-    R_ASSERT2(npos != comma3_pos, "CUISubLine::GetColorFromText -- can't find third comma");
+    //R_ASSERT2(npos != comma1_pos, "CUISubLine::GetColorFromText -- can't find first comma");
+    //R_ASSERT2(npos != comma2_pos, "CUISubLine::GetColorFromText -- can't find second comma");
+    //R_ASSERT2(npos != comma3_pos, "CUISubLine::GetColorFromText -- can't find third comma");
+    if (comma1_pos == npos || comma2_pos == npos || comma3_pos == npos)
+        return m_dwTextColor;
 
     u32 a, r, g, b;
     xr_string single_color;
@@ -495,15 +516,16 @@ u32 CUILines::GetColorFromText(const xr_string& str) const
 CUILine* CUILines::ParseTextToColoredLine(const xr_string& str)
 {
     CUILine* line = xr_new<CUILine>();
-    xr_string tmp = str;
-    xr_string entry;
+    xr_string tmp(str);
+
     u32 color;
 
     do
     {
+        xr_string entry;
         CutFirstColoredTextEntry(entry, color, tmp);
-        line->AddSubLine(entry, subst_alpha(color, color_get_A(GetTextColor())));
-    } while (tmp.size() > 0);
+        line->AddSubLine(std::move(entry), subst_alpha(color, color_get_A(GetTextColor())));
+    } while (!tmp.empty());
 
     return line;
 }
@@ -513,11 +535,11 @@ void CUILines::CutFirstColoredTextEntry(xr_string& entry, u32& color, xr_string&
     entry.clear();
 
     StrSize begin = text.find(BEGIN);
-    StrSize end = text.find(END, begin);
+    const StrSize end = text.find(END, begin);
     if (xr_string::npos == end)
         begin = end;
     StrSize begin2 = text.find(BEGIN, end);
-    StrSize end2 = text.find(END, begin2);
+    const StrSize end2 = text.find(END, begin2);
     if (xr_string::npos == end2)
         begin2 = end2;
 

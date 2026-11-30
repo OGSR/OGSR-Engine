@@ -28,10 +28,10 @@ LPCSTR af_immunity_section_names[] = // ALife::EInfluenceType
         "telepatic_immunity", // infl_psi=3
         "shock_immunity", // infl_electra=4
 
-        //	"strike_immunity",
-        //	"wound_immunity",
-        //	"explosion_immunity",
-        //	"fire_wound_immunity",
+        "strike_immunity",
+        "wound_immunity",
+        "explosion_immunity",
+        "fire_wound_immunity",
 };
 
 LPCSTR af_restore_section_names[] = // ALife::EConditionRestoreType
@@ -41,7 +41,7 @@ LPCSTR af_restore_section_names[] = // ALife::EConditionRestoreType
         "power_restore_speed", // ePowerRestoreSpeed=2
         "bleeding_restore_speed", // eBleedingRestoreSpeed=3
         "radiation_restore_speed", // eRadiationRestoreSpeed=4
-        "thirst_restore_speed", 
+        "thirst_restore_speed", // eThirstRestoreSpeed=5
 };
 
 LPCSTR af_immunity_caption[] = // ALife::EInfluenceType
@@ -52,10 +52,10 @@ LPCSTR af_immunity_caption[] = // ALife::EInfluenceType
         "ui_inv_outfit_telepatic_protection", // "(telepatic_imm)",
         "ui_inv_outfit_shock_protection", // "(shock_imm)",
 
-        //	"ui_inv_outfit_strike_protection",			// "(strike_imm)",
-        //	"ui_inv_outfit_wound_protection",			// "(wound_imm)",
-        //	"ui_inv_outfit_explosion_protection",		// "(explosion_imm)",
-        //	"ui_inv_outfit_fire_wound_protection",		// "(fire_wound_imm)",
+        "ui_inv_outfit_strike_protection", // "(strike_imm)",
+        "ui_inv_outfit_wound_protection", // "(wound_imm)",
+        "ui_inv_outfit_explosion_protection", // "(explosion_imm)",
+        "ui_inv_outfit_fire_wound_protection", // "(fire_wound_imm)",
 };
 
 LPCSTR af_restore_caption[] = // ALife::EConditionRestoreType
@@ -74,69 +74,64 @@ LPCSTR af_actor_param_names[]=
 };
 */
 
-void CUIArtefactParams::InitFromXml(CUIXml& xml)
-{
-    LPCSTR base = "af_params";
+constexpr LPCSTR af_params = "af_params";
 
+bool CUIArtefactParams::InitFromXml(CUIXml& xml)
+{
     XML_NODE* stored_root = xml.GetLocalRoot();
-    XML_NODE* base_node = xml.NavigateToNode(base, 0);
+    XML_NODE* base_node = xml.NavigateToNode(af_params, 0);
     if (!base_node)
-    {
-        return;
-    }
-    CUIXmlInit::InitWindow(xml, base, 0, this);
+        return false;
+
+    CUIXmlInit::InitWindow(xml, af_params, 0, this);
     xml.SetLocalRoot(base_node);
 
-    m_Prop_line = xr_new<CUIStatic>();
-    AttachChild(m_Prop_line);
-    m_Prop_line->SetAutoDelete(false);
-    CUIXmlInit::InitStatic(xml, "prop_line", 0, m_Prop_line);
+    if ((m_Prop_line = UIHelper::CreateStatic(xml, "prop_line", this, false)))
+        m_Prop_line->SetAutoDelete(false);
 
     for (u32 i = 0; i < ALife::infl_max_count; ++i)
     {
         m_immunity_item[i] = xr_new<UIArtefactParamItem>();
-        m_immunity_item[i]->Init(xml, af_immunity_section_names[i]);
-        m_immunity_item[i]->SetAutoDelete(false);
+        if (m_immunity_item[i]->Init(xml, af_immunity_section_names[i]))
+        {
+            LPCSTR name = CStringTable().translate(af_immunity_caption[i]).c_str();
+            m_immunity_item[i]->SetCaption(name);
 
-        LPCSTR name = CStringTable().translate(af_immunity_caption[i]).c_str();
-        m_immunity_item[i]->SetCaption(name);
-
-        xml.SetLocalRoot(base_node);
+            m_immunity_item[i]->SetAutoDelete(false);
+        }
+        else
+            xr_delete(m_immunity_item[i]);
     }
 
     for (u32 i = 0; i < ALife::eRestoreTypeMax; ++i)
     {
-        const char* xml_node_name = af_restore_section_names[i];
-        if (!xml.NavigateToNode(xml_node_name))
+        m_restore_item[i] = xr_new<UIArtefactParamItem>();
+        if (m_restore_item[i]->Init(xml, af_restore_section_names[i]))
         {
-            Msg("!![%s] XML node not found: [%s]", __FUNCTION__, xml_node_name);
-            continue;
+            LPCSTR name = CStringTable().translate(af_restore_caption[i]).c_str();
+            m_restore_item[i]->SetCaption(name);
+
+            m_restore_item[i]->SetAutoDelete(false);
         }
-
-        auto* itm = xr_new<UIArtefactParamItem>();
-        itm->Init(xml, xml_node_name);
-        itm->SetAutoDelete(false);
-
-        LPCSTR name = CStringTable().translate(af_restore_caption[i]).c_str();
-        itm->SetCaption(name);
-
-        m_restore_item[i] = itm;
-
-        xml.SetLocalRoot(base_node);
+        else
+            xr_delete(m_restore_item[i]);
     }
 
     {
         m_additional_weight = xr_new<UIArtefactParamItem>();
-        m_additional_weight->Init(xml, "additional_weight");
-        m_additional_weight->SetAutoDelete(false);
+        if (m_additional_weight->Init(xml, "additional_weight"))
+        {
+            LPCSTR name = CStringTable().translate("ui_inv_weight").c_str();
+            m_additional_weight->SetCaption(name);
 
-        LPCSTR name = CStringTable().translate("ui_inv_weight").c_str();
-        m_additional_weight->SetCaption(name);
-
-        // xml.SetLocalRoot( base_node );
+            m_additional_weight->SetAutoDelete(false);
+        }
+        else
+            xr_delete(m_additional_weight);
     }
 
     xml.SetLocalRoot(stored_root);
+    return true;
 }
 
 bool CUIArtefactParams::Check(const shared_str& af_section) { return !!pSettings->line_exist(af_section, "af_actor_properties"); }
@@ -144,71 +139,60 @@ bool CUIArtefactParams::Check(const shared_str& af_section) { return !!pSettings
 void CUIArtefactParams::SetInfo(shared_str const& af_section)
 {
     DetachAll();
-    AttachChild(m_Prop_line);
+    if (m_Prop_line)
+        AttachChild(m_Prop_line);
 
-    CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
+    const CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!actor)
-    {
         return;
-    }
 
-    float val = 0.0f, max_val = 1.0f;
-    Fvector2 pos;
-    float h = m_Prop_line->GetWndPos().y + m_Prop_line->GetWndSize().y;
+    float h = 0.0f;
+
+    if (m_Prop_line)
+        h = m_Prop_line->GetWndPos().y + m_Prop_line->GetWndSize().y;
+
+    const auto setValue = [&](UIArtefactParamItem* item, const float val)
+    {
+        item->SetValue(val);
+
+        Fvector2 pos = item->GetWndPos();
+        pos.y = h;
+        item->SetWndPos(pos);
+
+        h += item->GetWndSize().y;
+        AttachChild(item);
+    };
 
     for (u32 i = 0; i < ALife::infl_max_count; ++i)
     {
-        shared_str const& sect = pSettings->r_string(af_section, "hit_absorbation_sect");
-        val = pSettings->r_float(sect, af_immunity_section_names[i]);
-        if (fis_zero(val))
-        {
+        if (!m_immunity_item[i])
             continue;
-        }
-        max_val = actor->conditions().GetZoneMaxPower((ALife::EInfluenceType)i);
+
+        shared_str const& sect = pSettings->r_string(af_section, "hit_absorbation_sect");
+        float val = READ_IF_EXISTS(pSettings, r_float, sect, af_immunity_section_names[i], 0.0f);
+        if (fis_zero(val))
+            continue;
+
+        const float max_val = actor->conditions().GetZoneMaxPower((ALife::EInfluenceType)i);
         val /= max_val;
-        m_immunity_item[i]->SetValue(val);
 
-        pos.set(m_immunity_item[i]->GetWndPos());
-        pos.y = h;
-        m_immunity_item[i]->SetWndPos(pos);
-
-        h += m_immunity_item[i]->GetWndSize().y;
-        AttachChild(m_immunity_item[i]);
-    }
-
-    {
-        val = pSettings->r_float(af_section, "additional_inventory_weight");
-        if (!fis_zero(val))
-        {
-            m_additional_weight->SetValue(val);
-
-            pos.set(m_additional_weight->GetWndPos());
-            pos.y = h;
-            m_additional_weight->SetWndPos(pos);
-
-            h += m_additional_weight->GetWndSize().y;
-            AttachChild(m_additional_weight);
-        }
+        setValue(m_immunity_item[i], val);
     }
 
     for (u32 i = 0; i < ALife::eRestoreTypeMax; ++i)
     {
-        val = READ_IF_EXISTS(pSettings, r_float, af_section, af_restore_section_names[i], 0.0f);
-        if (fis_zero(val))
+        if (!m_restore_item[i])
             continue;
 
-        auto* itm = m_restore_item[i];
-        if (!itm)
-            continue;
+        float val = READ_IF_EXISTS(pSettings, r_float, af_section, af_restore_section_names[i], 0.0f);
+        if (!fis_zero(val))
+            setValue(m_restore_item[i], val);
+    }
 
-        itm->SetValue(val);
-
-        pos.set(itm->GetWndPos());
-        pos.y = h;
-        itm->SetWndPos(pos);
-
-        h += itm->GetWndSize().y;
-        AttachChild(itm);
+    {
+        float val = READ_IF_EXISTS(pSettings, r_float, af_section, "additional_inventory_weight", 0.0f);
+        if (!fis_zero(val))
+            setValue(m_additional_weight, val);
     }
 
     SetHeight(h);
@@ -228,11 +212,12 @@ UIArtefactParamItem::UIArtefactParamItem()
     m_texture_plus._set("");
 }
 
-UIArtefactParamItem::~UIArtefactParamItem() {}
-
-void UIArtefactParamItem::Init(CUIXml& xml, LPCSTR section)
+bool UIArtefactParamItem::Init(CUIXml& xml, LPCSTR section)
 {
-    CUIXmlInit::InitWindow(xml, section, 0, this);
+    if (!CUIXmlInit::InitWindow(xml, section, 0, this, false))
+        return false;
+
+    XML_NODE* base_node = xml.GetLocalRoot();
     xml.SetLocalRoot(xml.NavigateToNode(section));
 
     m_caption = UIHelper::CreateStatic(xml, "caption", this);
@@ -252,6 +237,8 @@ void UIArtefactParamItem::Init(CUIXml& xml, LPCSTR section)
         m_texture_plus._set(texture_plus);
         VERIFY(m_texture_plus.size());
     }
+    xml.SetLocalRoot(base_node);
+    return true;
 }
 
 void UIArtefactParamItem::SetCaption(LPCSTR name) { m_caption->TextItemControl()->SetText(name); }

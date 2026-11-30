@@ -105,16 +105,11 @@ void CUIActorMenu::InitPartnerInventoryContents()
     m_trade_partner_inventory_state = m_pPartnerInvOwner->inventory().ModifyFrame();
 }
 
+constexpr auto def_clr = color_rgba(255, 255, 255, 255);
 void CUIActorMenu::ColorizeItem(CUICellItem* itm, bool colorize)
 {
-    if (colorize)
-    {
-        itm->SetTextureColor(color_rgba(255, 100, 100, 255));
-    }
-    else
-    {
-        itm->SetTextureColor(color_rgba(255, 255, 255, 255));
-    }
+    itm->SetTextureColor((colorize && (cell_settings_db::get().Colorize3DIcons || !itm->Is3DIcon())) ? cell_settings_db::get().ClrUntradable : def_clr);
+    itm->m_select_untradable = colorize;
 }
 
 void CUIActorMenu::DeInitTradeMode()

@@ -9,7 +9,6 @@
 #include <numeric>
 
 extern u32 g_dwFPSlimit;
-extern u32 g_dwMMenuFPSlimit;
 
 #define VIEWPORT_NEAR 0.2f
 #define HUD_VIEWPORT_NEAR 0.005f
@@ -130,7 +129,7 @@ public:
     CRegistrator<pureAppStart> seqAppStart;
     CRegistrator<pureAppEnd> seqAppEnd;
 
-    CRegistrator<pureScreenResolutionChanged> seqResolutionChanged;
+    CRegistrator<pureUIReset> seqUIReset;
 
     HWND m_hWnd;
 
@@ -286,3 +285,17 @@ public:
 };
 
 extern ENGINE_API CLoadScreenRenderer load_screen_renderer;
+
+class CDeviceResetNotifier : public pureDeviceReset
+{
+public:
+    CDeviceResetNotifier(const int prio = REG_PRIORITY_NORMAL) { Device.seqDeviceReset.Add(this, prio); }
+    virtual ~CDeviceResetNotifier() { Device.seqDeviceReset.Remove(this); }
+};
+
+class CUIResetNotifier : public pureUIReset
+{
+public:
+    CUIResetNotifier(const int uiResetPrio = REG_PRIORITY_NORMAL) { Device.seqUIReset.Add(this, uiResetPrio); }
+    virtual ~CUIResetNotifier() { Device.seqUIReset.Remove(this); }
+};

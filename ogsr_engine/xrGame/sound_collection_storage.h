@@ -20,6 +20,8 @@ public:
 
 private:
     OBJECTS m_objects;
+    // 8=45:A 2 m_objects: @0=LH5 ?>8A: 1K; ;8=59=K< ?> 2A5< :>;;5:F8O< (BKAOG8 =0 :064K9 add_sound)
+    xr_unordered_map<CSoundCollectionParams, u32, CSoundPlayer::CSoundCollectionParamsHash> m_index;
 
 public:
     virtual ~CSoundCollectionStorage();

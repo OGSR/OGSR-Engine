@@ -234,6 +234,7 @@ void CStateBurerAttackTele<Object>::FindObjects()
     FindFreeObjects(m_nearest, pos);
 
     // �������� ���������� �������
+    std::sort(tele_objects.begin(), tele_objects.end());
     tele_objects.erase(std::unique(tele_objects.begin(), tele_objects.end()), tele_objects.end());
 }
 
@@ -255,24 +256,19 @@ void CStateBurerAttackTele<Object>::FireAllToEnemy()
 
     for (u32 i = 0; i < this->object->CTelekinesis::get_objects_count(); ++i)
     {
-        u32 const prev_num_objects = this->object->CTelekinesis::get_objects_count();
+        CTelekineticObject tele_object = this->object->CTelekinesis::get_object_by_index(i);
 
-        CPhysicsShellHolder* const cur_object = this->object->CTelekinesis::get_object_by_index(i).object;
-        if (!cur_object)
-        {
+        if (tele_object.get_state() != TS_Raise && tele_object.get_state() != TS_Keep)
             continue;
-        }
+
+        CPhysicsShellHolder* const cur_object = tele_object.get_object();
+        if (!cur_object)
+            continue;
+
         float const dist_to_enemy = cur_object->Position().distance_to(enemy_pos);
         float const fire_time = dist_to_enemy / this->object->m_tele_fly_velocity;
 
         this->object->CTelekinesis::fire_t(cur_object, enemy_pos, fire_time);
-
-        u32 const new_num_objects = this->object->CTelekinesis::get_objects_count();
-        if (new_num_objects < prev_num_objects)
-        {
-            VERIFY(new_num_objects == prev_num_objects - 1);
-            --i;
-        }
     }
 
     // this->object->CTelekinesis::fire_all(enemy_pos);
@@ -293,8 +289,7 @@ void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
     bool object_found = false;
     CTelekineticObject tele_object;
 
-    u32 i = 0;
-    while (i < this->object->CTelekinesis::get_objects_count())
+    for (u32 i = 0; i < this->object->CTelekinesis::get_objects_total_count(); ++i)
     {
         tele_object = this->object->CTelekinesis::get_object_by_index(i);
 
@@ -303,8 +298,6 @@ void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
             object_found = true;
             break;
         }
-        else
-            i++;
     }
 
     if (object_found)
@@ -419,6 +412,12 @@ public:
 template <typename Object>
 void CStateBurerAttackTele<Object>::SelectObjects()
 {
+    const u32 active_count = this->object->CTelekinesis::get_objects_count();
+    if (active_count >= this->object->m_tele_max_handled_objects)
+        return;
+
+    const u32 to_pick = std::min((u32)tele_objects.size(), this->object->m_tele_max_handled_objects - active_count);
+
     std::sort(tele_objects.begin(), tele_objects.end(), best_object_predicate2(this->object->Position(), this->object->EnemyMan.get_enemy()->Position()));
 
     // ������� ������
@@ -442,16 +441,9 @@ void CStateBurerAttackTele<Object>::SelectObjects()
         tele_obj->set_sound(this->object->sound_tele_hold, this->object->sound_tele_throw);
 
         this->object->StartTeleObjectParticle(obj);
-
-        // ������� �� ������
-        tele_objects[i] = tele_objects[tele_objects.size() - 1];
-        tele_objects.pop_back();
-
-        if (this->object->CTelekinesis::get_objects_count() >= this->object->m_tele_max_handled_objects)
-        {
-            break;
         }
-    }
+
+    tele_objects.erase(tele_objects.begin(), tele_objects.begin() + to_pick);
 }
 
 template <typename Object>

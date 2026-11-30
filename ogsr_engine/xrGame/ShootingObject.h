@@ -169,6 +169,8 @@ protected:
     // имя пратиклов для гильз
     shared_str m_sShellParticles;
 
+    bool m_bHasShellPoint{}; // shell_point in the world section
+
 public:
     Fvector vLoadedShellPoint;
     float m_fPredBulletTime;

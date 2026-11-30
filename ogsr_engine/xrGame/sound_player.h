@@ -52,15 +52,33 @@ public:
         CSound_UserDataPtr m_data;
     };
 
+    struct CSoundCollectionParamsHash
+    {
+        size_t operator()(const CSoundCollectionParams& p) const
+        {
+            size_t h = std::hash<const void*>()(p.m_sound_prefix._get());
+            h ^= std::hash<const void*>()(p.m_sound_player_prefix._get()) + 0x9e3779b9 + (h << 6) + (h >> 2);
+            h ^= std::hash<u32>()(p.m_max_count) + 0x9e3779b9 + (h << 6) + (h >> 2);
+            h ^= std::hash<u32>()(u32(p.m_type)) + 0x9e3779b9 + (h << 6) + (h >> 2);
+            return h;
+        }
+    };
+
+    // Звуки коллекции создаются лениво, при первом проигрывании: раньше при выходе НПС в онлайн
+    // (новый голос/префикс) движок сразу открывал и разбирал заголовки всех найденных .ogg -
+    // сотни файлов за кадр, отсюда фриз при спавне сквадов.
     struct CSoundCollection : public CRandom32
     {
-        xr_vector<ref_sound*> m_sounds;
+        xr_vector<ref_sound*> m_sounds; // nullptr - ещё не загружен
+        xr_vector<shared_str> m_names;
+        ESoundTypes m_type;
         u32 m_last_sound_id;
 
         CSoundCollection(const CSoundCollectionParams& params);
         ~CSoundCollection();
         IC ref_sound* add(ESoundTypes type, LPCSTR name) const;
-        const ref_sound& random(const u32& id);
+        ref_sound* random(const u32& id);
+        ref_sound* get(u32 id);
     };
 
     struct CSoundSingle : public CSoundParams

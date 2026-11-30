@@ -36,6 +36,7 @@ class CExplosive;
 class CHolderCustom;
 class CAttachmentOwner;
 class CBaseMonster;
+class CLocalProp;
 class CSpaceRestrictor;
 class CAttachableItem;
 class animation_movement_controller;
@@ -87,6 +88,7 @@ public:
     virtual CAttachableItem* cast_attachable_item() { return nullptr; }
     virtual CHolderCustom* cast_holder_custom() { return nullptr; }
     virtual CBaseMonster* cast_base_monster() { return nullptr; }
+    virtual CLocalProp* cast_local_prop() { return nullptr; }
 
 public:
     virtual BOOL feel_touch_on_contact(CObject*) { return TRUE; }
@@ -248,6 +250,8 @@ public:
         VERIFY(m_spawned);
         return (m_spawned); 
     }
+
+    IC bool spawned() const { return (m_spawned); }
 
     IC u32 spawn_time() const
     {

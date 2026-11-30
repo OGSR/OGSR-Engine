@@ -16,6 +16,10 @@ public:
     void Clear();
     void Play1(CCar* car);
     void Play2(CCar* car);
+    void Stop1(CCar* car);
+    void Stop2(CCar* car);
     void PlayWheel1(CCar* car, u16 bone_id);
     void PlayWheel2(CCar* car, u16 bone_id);
+    void StopWheel1(CCar* car, u16 bone_id);
+    void StopWheel2(CCar* car, u16 bone_id);
 };

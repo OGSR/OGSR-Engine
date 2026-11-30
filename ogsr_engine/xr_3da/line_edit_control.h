@@ -142,6 +142,7 @@ namespace text_editor
         };
 
         int m_buffer_size{};
+        init_mode m_mode{im_standart};
 
         int m_cur_pos{};
         int m_inserted_pos{};

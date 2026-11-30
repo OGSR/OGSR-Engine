@@ -46,6 +46,14 @@ void CUIGameSP::HideShownDialogs()
     }
 }
 
+void CUIGameSP::ReinitDialogs()
+{
+    delete_data(TalkMenu);
+    TalkMenu = xr_new<CUITalkWnd>();
+    delete_data(UIChangeLevelWnd);
+    UIChangeLevelWnd = xr_new<CChangeLevelWnd>();
+}
+
 void CUIGameSP::SetClGame(game_cl_GameState* g)
 {
     inherited::SetClGame(g);
@@ -83,6 +91,12 @@ void CUIGameSP::OnFrame()
             m_game_objective = nullptr;
         }
     }
+}
+
+void CUIGameSP::OnUIReset()
+{
+    inherited::OnUIReset();
+    ReinitDialogs();
 }
 
 bool CUIGameSP::IR_UIOnKeyboardPress(int dik)
@@ -194,7 +208,7 @@ void CUIGameSP::StartCarBody(CInventoryOwner* pActorInv, CInventoryOwner* pOther
     m_ActorMenu->ShowDialog(true);
 }
 
-void CUIGameSP::StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox) // Deadbody search
+void CUIGameSP::StartCarBody(CInventoryOwner* pActorInv, IInventoryBox* pBox) // Deadbody search
 {
     if (TopInputReceiver())
         return;

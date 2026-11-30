@@ -215,20 +215,13 @@ void CInventoryItem::pre_install_upgrade()
         }
     }
 
-    CWeapon* weapon = smart_cast<CWeapon*>(this);
-    if (weapon)
-    {
-        if (weapon->ScopeAttachable() && weapon->IsScopeAttached())
-        {
-            weapon->Detach(weapon->GetScopeName().c_str(), true);
-        }
-        if (weapon->SilencerAttachable() && weapon->IsSilencerAttached())
-        {
-            weapon->Detach(weapon->GetSilencerName().c_str(), true);
-        }
-        if (weapon->GrenadeLauncherAttachable() && weapon->IsGrenadeLauncherAttached())
-        {
-            weapon->Detach(weapon->GetGrenadeLauncherName().c_str(), true);
-        }
-    }
+    // the addons stay on the weapon (post_install_upgrade puts them back), vanilla took them off into the inventory
+    if (CWeapon* weapon = smart_cast<CWeapon*>(this))
+        weapon->UpgradeKeepAddons();
+}
+
+void CInventoryItem::post_install_upgrade()
+{
+    if (CWeapon* weapon = smart_cast<CWeapon*>(this))
+        weapon->UpgradeRestoreAddons();
 }

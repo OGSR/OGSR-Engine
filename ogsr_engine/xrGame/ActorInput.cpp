@@ -4,6 +4,7 @@
 #include "Torch.h"
 #include "trade.h"
 #include "../xr_3da/CameraBase.h"
+#include "cameralook.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"
@@ -109,9 +110,9 @@ void CActor::IR_OnKeyboardPress(int cmd)
             mstate_wishful ^= mcCrouch;
     }
     break;
+    // one third person view, the over the shoulder one (the free look camera is only the death camera now)
     case kCAM_1: cam_Set(eacFirstEye); break;
     case kCAM_2: cam_Set(eacLookAt); break;
-    case kCAM_3: cam_Set(eacFreeLook); break;
     case kNIGHT_VISION: {
         SwitchNightVision();
         break;
@@ -181,8 +182,28 @@ void CActor::IR_OnMouseWheel(int direction)
         return;
     }
 
+    // a vehicle's third person cameras: the wheel moves the camera in / out
+    if (m_holder)
+    {
+        if (CCameraLook* cam = smart_cast<CCameraLook*>(m_holder->Camera()))
+        {
+            cam->ZoomWheel(direction);
+            return;
+        }
+    }
+
     if (inventory().Action((direction > 0) ? (u16)kWPN_ZOOM_DEC : (u16)kWPN_ZOOM_INC, CMD_START))
         return;
+
+    // third person: the wheel moves the camera in / out
+    if (cam_active == eacLookAt)
+    {
+        if (CCameraLook* cam = smart_cast<CCameraLook*>(cam_Active()))
+        {
+            cam->ZoomWheel(direction);
+            return;
+        }
+    }
 
     if (psActorFlags.test(AF_MOUSE_WHEEL_SWITCH_SLOTS))
     {
@@ -217,7 +238,11 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (g_Alive())
     {
         if (cmd == kUSE)
+        {
             PickupModeOff();
+            if (m_car_use_id != u16(-1))
+                CarUseTap(); // released before it counted as held
+        }
 
         if (m_holder)
         {
@@ -392,6 +417,14 @@ bool CActor::use_Holder(CHolderCustom* holder)
 
 void CActor::ActorUse()
 {
+    // a car: decided by how long the key is held (UpdateCarUse, CarUseTap)
+    if (CCar* car = smart_cast<CCar*>(m_holder ? m_holder : m_pVehicleWeLookingAt))
+    {
+        m_car_use_id = car->ID();
+        m_car_use_time = Device.dwTimeGlobal;
+        return;
+    }
+
     if (m_holder)
     {
         CGameObject* GO = smart_cast<CGameObject*>(m_holder);
@@ -410,7 +443,7 @@ void CActor::ActorUse()
         m_pUsableObject->use(this);
     }
 
-    if (m_pInvBoxWeLookingAt && m_pInvBoxWeLookingAt->nonscript_usable())
+    if (m_pInvBoxWeLookingAt && m_pInvBoxWeLookingAt->object().nonscript_usable())
     {
         CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
         if (pGameSP) // single
@@ -463,11 +496,20 @@ void CActor::ActorUse()
             if (b_allow && !character_physics_support()->movement()->PHCapture())
             {
                 character_physics_support()->movement()->PHCaptureObject(object, element);
+
+                // hide detector on capturing
+                PIItem det_active = inventory().ItemFromSlot(DETECTOR_SLOT);
+                if (det_active)
+                {
+                    CCustomDetector* det = smart_cast<CCustomDetector*>(det_active);
+                    det->HideDetector(false);
+                }
             }
         }
         else
         {
-            if (object && smart_cast<CHolderCustom*>(object))
+            // a car is got into only by holding the key (UpdateCarUse): a tap at a car further than the looked-at range got in here
+            if (object && smart_cast<CHolderCustom*>(object) && !smart_cast<CCar*>(object))
             {
                 NET_Packet P;
                 CGameObject::u_EventGen(P, GEG_PLAYER_ATTACH_HOLDER, ID());
@@ -671,7 +713,6 @@ void CActor::NoClipFly(int cmd)
     case kR_STRAFE: cur_pos.x += 0.1f; break;
     case kCAM_1: cam_Set(eacFirstEye); break;
     case kCAM_2: cam_Set(eacLookAt); break;
-    case kCAM_3: cam_Set(eacFreeLook); break;
     case kNIGHT_VISION: SwitchNightVision(); break;
     case kTORCH: SwitchTorch(); break;
     case kDETECTOR: {
@@ -695,3 +736,47 @@ void CActor::NoClipFly(int cmd)
     character_physics_support()->movement()->SetPosition(Position());
 }
 #endif // DEBUG
+// how long the use key has to be held on a car to get in / out
+static constexpr u32 car_use_hold_ms = 400;
+
+CCar* CActor::CarUseTarget()
+{
+    if (m_car_use_id == u16(-1) || !g_Alive())
+        return nullptr;
+    if (m_holder)
+        return smart_cast<CCar*>(m_holder); // out: always
+    // in: still looking at it (not a leftover of a press that moved away) and next to an open entrance door
+    CCar* car = smart_cast<CCar*>(m_pVehicleWeLookingAt);
+    return car && car->ID() == m_car_use_id && car->CanEnterNow(Position()) ? car : nullptr;
+}
+
+float CActor::CarUseProgress()
+{
+    if (!CarUseTarget())
+        return -1.f;
+    return std::min(float(Device.dwTimeGlobal - m_car_use_time) / car_use_hold_ms, 1.f);
+}
+
+void CActor::UpdateCarUse()
+{
+    if (m_car_use_id == u16(-1) || Device.dwTimeGlobal - m_car_use_time < car_use_hold_ms)
+        return;
+
+    CCar* car = CarUseTarget();
+    m_car_use_id = u16(-1);
+    if (!car)
+        return;
+
+    NET_Packet P;
+    CGameObject::u_EventGen(P, m_holder ? GEG_PLAYER_DETACH_HOLDER : GEG_PLAYER_ATTACH_HOLDER, ID());
+    P.w_u16(car->ID());
+    CGameObject::u_EventSend(P);
+}
+
+void CActor::CarUseTap()
+{
+    CCar* car = smart_cast<CCar*>(Level().Objects.net_Find(m_car_use_id));
+    m_car_use_id = u16(-1);
+    if (car && g_Alive())
+        car->UseDoor(Device.vCameraPosition, Device.vCameraDirection);
+}

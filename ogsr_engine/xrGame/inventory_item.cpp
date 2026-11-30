@@ -22,6 +22,7 @@
 #include "ai_object_location.h"
 #include "object_broker.h"
 #include "../xr_3da/IGame_Persistent.h"
+#include "ui/UICellCustomItems.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -80,11 +81,15 @@ CInventoryItem::~CInventoryItem()
         Msg("! ERROR item_id[%d] H_Parent=[%s][%d] [%d]", object().ID(), p ? p->cName().c_str() : "none", p ? p->ID() : -1, Device.dwFrame);
     }
 #endif // #ifndef MASTER_GOLD
+
+    // the icons of this item outside the lists (item info, HUD, scripts) no longer point to it
+    CUIInventoryCellItem::ForgetItem(this);
 }
 
 void CInventoryItem::Load(LPCSTR section)
 {
     CHitImmunity::LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
+    m_icon_params.Load(section);
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -254,12 +259,12 @@ bool CInventoryItem::Detach(const char* item_section_name, bool b_spawn_item)
         D->ID = 0xffff;
         if (GameID() == eGameIDSingle)
         {
-            D->ID_Parent = u16(object().H_Parent()->ID());
+            D->ID_Parent = static_cast<u16>(object().H_Parent()->ID());
         }
         else // i'm not sure this is right
         { // but it is simpliest way to avoid exception in MP BuyWnd... [Satan]
             if (object().H_Parent())
-                D->ID_Parent = u16(object().H_Parent()->ID());
+                D->ID_Parent = static_cast<u16>(object().H_Parent()->ID());
             else
                 D->ID_Parent = NULL;
         }
@@ -313,6 +318,9 @@ BOOL CInventoryItem::net_Spawn(CSE_Abstract* DC)
 
 void CInventoryItem::net_Destroy()
 {
+    // the icons of this item outside the lists keep its section, not the object going away
+    CUIInventoryCellItem::ForgetItem(this);
+
     if (m_pInventory)
     {
         VERIFY(std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end());
@@ -334,7 +342,7 @@ void CInventoryItem::save(NET_Packet& packet)
         return;
     }
 
-    u8 _num_items = (u8)object().PHGetSyncItemsNumber();
+    u8 _num_items = static_cast<u8>(object().PHGetSyncItemsNumber());
     packet.w_u8(_num_items);
     object().PHSaveState(packet);
 }
@@ -718,7 +726,7 @@ float CInventoryItem::interpolate_states(net_update_IItem const& first, net_upda
     if (CurTime == last.dwTimeStamp)
         return 0.f;
 
-    float factor = float(CurTime - last.dwTimeStamp) / float(last.dwTimeStamp - first.dwTimeStamp);
+    float factor = static_cast<float>(CurTime - last.dwTimeStamp) / static_cast<float>(last.dwTimeStamp - first.dwTimeStamp);
 
     ret_val = factor;
     if (factor > 1.f)
@@ -810,8 +818,8 @@ void CInventoryItem::UpdateXForm()
     //		boneL = boneR2;
 #pragma todo("TO ALL: serious performance problem")
     V->CalculateBones();
-    Fmatrix& mL = V->LL_GetTransform(u16(boneL));
-    Fmatrix& mR = V->LL_GetTransform(u16(boneR));
+    Fmatrix& mL = V->LL_GetTransform(static_cast<u16>(boneL));
+    Fmatrix& mR = V->LL_GetTransform(static_cast<u16>(boneR));
     // Calculate
     Fmatrix mRes;
     Fvector R, D, N;
@@ -901,28 +909,9 @@ bool CInventoryItem::CanTrade() const
     return (res && m_flags.test(FCanTrade) && !IsQuestItem());
 }
 
-Frect CInventoryItem::GetKillMsgRect() const
-{
-    float x, y, w, h;
-
-    x = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_x", 0.0f);
-    y = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_y", 0.0f);
-    w = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_width", 0.0f);
-    h = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_height", 0.0f);
-
-    return Frect().set(x, y, w, h);
-}
-
 Irect CInventoryItem::GetInvGridRect() const
 {
-    u32 x, y, w, h;
-
-    x = pSettings->r_u32(m_object->cNameSect(), "inv_grid_x");
-    y = pSettings->r_u32(m_object->cNameSect(), "inv_grid_y");
-    w = pSettings->r_u32(m_object->cNameSect(), "inv_grid_width");
-    h = pSettings->r_u32(m_object->cNameSect(), "inv_grid_height");
-
-    return Irect().set(x, y, w, h);
+    return Irect().set(GetXPos(), GetYPos(), GetGridWidth(), GetGridHeight());
 }
 
 Irect CInventoryItem::GetUpgrIconRect() const
@@ -937,13 +926,24 @@ Irect CInventoryItem::GetUpgrIconRect() const
     return Irect().set(x, y, w, h);
 }
 
+int CInventoryItem::GetGridWidth() const { return static_cast<int>(m_icon_params.grid_width); }
+
+int CInventoryItem::GetGridHeight() const { return static_cast<int>(m_icon_params.grid_height); }
+
+int CInventoryItem::GetIconIndex() const { return m_icon_params.icon_group; }
+
+int CInventoryItem::GetXPos() const { return static_cast<int>(m_icon_params.grid_x); }
+int CInventoryItem::GetYPos() const { return static_cast<int>(m_icon_params.grid_y); }
+
 bool CInventoryItem::IsNecessaryItem(CInventoryItem* item) { return IsNecessaryItem(item->object().cNameSect()); };
 
 BOOL CInventoryItem::IsInvalid() const { return object().getDestroy() || GetDropManual(); }
 
+bool CInventoryItem::GetInvShowCondition() const { return m_icon_params.show_condition; }
+
 u16 CInventoryItem::object_id() const { return object().ID(); }
 
-u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().H_Parent()->ID() : u16(-1); }
+u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().H_Parent()->ID() : static_cast<u16>(-1); }
 
 void CInventoryItem::SetDropManual(BOOL val) { m_flags.set(FdropManual, val); }
 

@@ -99,6 +99,41 @@ void CBackend::Invalidate()
     o_sun = 0.f;
 }
 
+void CBackend::unbind_textures()
+{
+    for (u32 i = 0; i < CTexture::mtMaxPixelShaderTextures; ++i)
+    {
+        textures_ps[i] = nullptr;
+        SRVSManager.SetPSResource(i, nullptr);
+    }
+    for (u32 i = 0; i < CTexture::mtMaxVertexShaderTextures; ++i)
+    {
+        textures_vs[i] = nullptr;
+        SRVSManager.SetVSResource(i, nullptr);
+    }
+    for (u32 i = 0; i < CTexture::mtMaxGeometryShaderTextures; ++i)
+    {
+        textures_gs[i] = nullptr;
+        SRVSManager.SetGSResource(i, nullptr);
+    }
+    for (u32 i = 0; i < CTexture::mtMaxHullShaderTextures; ++i)
+    {
+        textures_hs[i] = nullptr;
+        SRVSManager.SetHSResource(i, nullptr);
+    }
+    for (u32 i = 0; i < CTexture::mtMaxDomainShaderTextures; ++i)
+    {
+        textures_ds[i] = nullptr;
+        SRVSManager.SetDSResource(i, nullptr);
+    }
+    for (u32 i = 0; i < CTexture::mtMaxComputeShaderTextures; ++i)
+    {
+        textures_cs[i] = nullptr;
+        SRVSManager.SetCSResource(i, nullptr);
+    }
+    T = nullptr;
+}
+
 void CBackend::set_Textures(STextureList* _T)
 {
     // TODO: expose T invalidation method

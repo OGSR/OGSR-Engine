@@ -17,7 +17,7 @@ class CUIStatic;
 class CUITextWnd;
 class CUI3tButton;
 class CInventoryOwner;
-class CInventoryBox;
+class IInventoryBox;
 class CUIInventoryUpgradeWnd;
 class UIInvUpgradeInfo;
 class CUIMessageBoxEx;
@@ -135,7 +135,7 @@ protected:
 
     CInventoryOwner* m_pActorInvOwner;
     CInventoryOwner* m_pPartnerInvOwner;
-    CInventoryBox* m_pInvBox;
+    IInventoryBox* m_pInvBox;
 
     CUITextWnd* m_ActorMoney;
     CUITextWnd* m_PartnerMoney;
@@ -186,6 +186,7 @@ protected:
 
 public:
     CUIDragDropReferenceList* m_pQuickSlot;
+    bool b_quick_vert;
 
 public:
     void SetMenuMode(EMenuMode mode);
@@ -193,8 +194,8 @@ public:
     void SetActor(CInventoryOwner* io);
     void SetPartner(CInventoryOwner* io);
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
-    void SetInvBox(CInventoryBox* box);
-    CInventoryBox* GetInvBox() { return m_pInvBox; };
+    void SetInvBox(IInventoryBox* box);
+    IInventoryBox* GetInvBox() { return m_pInvBox; };
 
 private:
     void PropertiesBoxForSlots(PIItem item, bool& b_show);
@@ -349,6 +350,7 @@ public:
     void TakeAllFromPartner(CUIWindow* w, void* d);
     void TakeAllFromInventoryBox();
     void UpdateConditionProgressBars();
+    void UpdateConditionCell();
 
     IC UIHint* get_hint_wnd() { return m_hint_wnd; }
 

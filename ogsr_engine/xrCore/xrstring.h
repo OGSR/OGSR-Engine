@@ -35,7 +35,7 @@ private:
     str_container_impl* impl;
 };
 
-XRCORE_API extern  str_container* g_pStringContainer;
+XRCORE_API extern str_container* g_pStringContainer;
 
 //////////////////////////////////////////////////////////////////////////
 class shared_str
@@ -114,7 +114,7 @@ public:
 
     const char* c_str() const { return p_ ? p_->value : nullptr; }
 
-    //Используется в погодном редакторе.
+    // Используется в погодном редакторе.
     const char* data() const { return p_ ? p_->value : ""; }
 
     u32 size() const { return p_ ? p_->dwLength : 0; }
@@ -190,7 +190,10 @@ struct transparent_string_equal
 };
 
 template <typename Key, typename Value, class _Alloc = xr_allocator<std::pair<const Key, Value>>>
-using string_unordered_map = std::unordered_map<Key, Value, transparent_string_hash, transparent_string_equal, _Alloc>;
+using string_unordered_map = xr_unordered_map<Key, Value, transparent_string_hash, transparent_string_equal, _Alloc>;
+
+template <typename Key, class _Alloc = xr_allocator<Key>>
+using string_unordered_set = xr_unordered_set<Key, transparent_string_hash, transparent_string_equal, _Alloc>;
 
 namespace xr_string_utils
 {

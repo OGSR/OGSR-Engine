@@ -32,7 +32,6 @@ void CWeaponMagazinedWGrenade::Load(LPCSTR section)
 
     //// Sounds
     m_sounds.LoadSound(section, "snd_shoot_grenade", "sndShotG", false, m_eSoundShot);
-    m_sounds.LoadSound(section, "snd_reload_grenade", "sndReloadG", true, m_eSoundReload);
     m_sounds.LoadSound(section, "snd_switch", "sndSwitch", true, m_eSoundReload);
 
     m_sFlameParticles2 = pSettings->r_string(section, "grenade_flame_particles");
@@ -95,20 +94,6 @@ BOOL CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
     return l_res;
 }
 
-void CWeaponMagazinedWGrenade::switch2_Reload()
-{
-    VERIFY(GetState() == eReload);
-    if (m_bGrenadeMode)
-    {
-        PlaySound("sndReloadG", get_LastFP2());
-
-        PlayHUDMotion("anm_reload_g", FALSE, this, GetState());
-        SetPending(TRUE);
-    }
-    else
-        inherited::switch2_Reload();
-}
-
 void CWeaponMagazinedWGrenade::OnShot()
 {
     if (m_bGrenadeMode)
@@ -166,6 +151,9 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
 
 bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
 {
+    if (m_bGrenadeMode && (cmd == kWPN_FIREMODE_PREV || cmd == kWPN_FIREMODE_NEXT))
+        return false;
+
     if (m_bGrenadeMode && cmd == kWPN_FIRE)
     {
         if (IsPending())
@@ -186,14 +174,16 @@ bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
     if (inherited::Action(cmd, flags))
         return true;
 
-    switch (cmd)
+    if (cmd == kWPN_FUNC)
     {
-    case kWPN_FUNC: {
-        if (flags & CMD_START && !IsPending())
-            SwitchState(eSwitch);
-        return true;
+        if (!IsZoomed() && GetState() == eIdle)
+        {
+            if (flags & CMD_START)
+                SwitchState(eSwitch);
+            return true;
+        }
     }
-    }
+
     return false;
 }
 
@@ -430,32 +420,11 @@ void CWeaponMagazinedWGrenade::OnH_B_Independent(bool just_before_destroy)
     }
 }
 
-bool CWeaponMagazinedWGrenade::CanAttach(PIItem pIItem)
-{
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
-
-    if (pGrenadeLauncher && ALife::eAddonAttachable == m_eGrenadeLauncherStatus && 0 == (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(*m_sGrenadeLauncherName, pIItem->object().cNameSect()))
-        return true;
-    else
-        return inherited::CanAttach(pIItem);
-}
-
-bool CWeaponMagazinedWGrenade::CanDetach(LPCSTR item_section_name)
-{
-    if (ALife::eAddonAttachable == m_eGrenadeLauncherStatus && 0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(*m_sGrenadeLauncherName, item_section_name))
-        return true;
-    else
-        return inherited::CanDetach(item_section_name);
-}
-
 bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
 {
     CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
 
-    if (pGrenadeLauncher && ALife::eAddonAttachable == m_eGrenadeLauncherStatus && 0 == (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(*m_sGrenadeLauncherName, pIItem->object().cNameSect()))
+    if (CanAttach(pIItem) && pGrenadeLauncher)
     {
         m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
 
@@ -463,10 +432,10 @@ bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
 
         // уничтожить подствольник из инвентаря
         if (b_send_event)
-        {
             pIItem->object().DestroyObject();
-        }
+
         InitAddons();
+        UpdateAimOffsets();
         UpdateAddonsVisibility();
 
         if (GetState() == eIdle)
@@ -478,19 +447,18 @@ bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
         return inherited::Attach(pIItem, b_send_event);
 }
 
-bool CWeaponMagazinedWGrenade::Detach(LPCSTR item_section_name, bool b_spawn_item)
+bool CWeaponMagazinedWGrenade::Detach(const char* item_section_name, bool b_spawn_item)
 {
-    if (ALife::eAddonAttachable == m_eGrenadeLauncherStatus && 0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(*m_sGrenadeLauncherName, item_section_name))
+    if (CanDetach(item_section_name) && GetGrenadeLauncherName().c_str() == item_section_name)
     {
         m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
         if (!m_bGrenadeMode)
-        {
             PerformSwitchGL();
-        }
+
         UnloadMagazine();
         PerformSwitchGL();
 
+        InitAddons();
         UpdateAddonsVisibility();
 
         if (GetState() == eIdle)
@@ -506,22 +474,16 @@ void CWeaponMagazinedWGrenade::InitAddons()
 {
     inherited::InitAddons();
 
-    if (GrenadeLauncherAttachable())
-    {
-        if (IsGrenadeLauncherAttached())
-        {
-            CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(*m_sGrenadeLauncherName, "grenade_vel");
-        }
-    }
+    if (GrenadeLauncherAttachable() && IsGrenadeLauncherAttached())
+        CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(*m_sGrenadeLauncherName, "grenade_vel");
 }
 
 bool CWeaponMagazinedWGrenade::UseScopeTexture()
 {
     if (IsGrenadeLauncherAttached() && m_bGrenadeMode)
         return false;
-
-    return true;
-};
+    return inherited::UseScopeTexture();
+}
 
 float CWeaponMagazinedWGrenade::CurrentZoomFactor()
 {
@@ -530,141 +492,13 @@ float CWeaponMagazinedWGrenade::CurrentZoomFactor()
     return inherited::CurrentZoomFactor();
 }
 
-// виртуальные функции для проигрывания анимации HUD
-void CWeaponMagazinedWGrenade::PlayAnimShow()
-{
-    VERIFY(GetState() == eShowing);
-    if (IsGrenadeLauncherAttached())
-    {
-        if (!m_bGrenadeMode)
-            PlayHUDMotion("anm_show_w_gl", FALSE, this, GetState());
-        else
-            PlayHUDMotion("anm_show_g", FALSE, this, GetState());
-    }
-    else
-        PlayHUDMotion("anm_show", FALSE, this, GetState());
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimHide()
-{
-    VERIFY(GetState() == eHiding);
-
-    if (IsGrenadeLauncherAttached())
-        if (!m_bGrenadeMode)
-            PlayHUDMotion("anm_hide_w_gl", TRUE, this, GetState());
-        else
-            PlayHUDMotion("anm_hide_g", TRUE, this, GetState());
-
-    else
-        PlayHUDMotion("anm_hide", TRUE, this, GetState());
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimReload()
-{
-    VERIFY(GetState() == eReload);
-
-    if (IsGrenadeLauncherAttached())
-        PlayHUDMotion("anm_reload_w_gl", TRUE, this, GetState());
-    else
-        inherited::PlayAnimReload();
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimIdle()
-{
-    if (IsGrenadeLauncherAttached())
-    {
-        if (IsZoomed())
-        {
-            if (m_bGrenadeMode)
-                PlayHUDMotion("anm_idle_g_aim", FALSE, NULL, GetState());
-            else
-                PlayHUDMotion("anm_idle_w_gl_aim", TRUE, NULL, GetState());
-        }
-        else
-        {
-            int act_state = 0;
-            CActor* pActor = smart_cast<CActor*>(H_Parent());
-            if (pActor)
-            {
-                CEntity::SEntityState st;
-                pActor->g_State(st);
-                if (st.bSprint)
-                {
-                    act_state = 1;
-                }
-                else if (pActor->AnyMove())
-                {
-                    act_state = 2;
-                }
-            }
-
-            if (m_bGrenadeMode)
-            {
-                if (act_state == 0)
-                    PlayHUDMotion("anm_idle_g", FALSE, NULL, GetState());
-                else if (act_state == 1)
-                    PlayHUDMotion("anm_idle_sprint_g", TRUE, NULL, GetState());
-                else if (act_state == 2)
-                    PlayHUDMotion("anm_idle_moving_g", TRUE, NULL, GetState());
-            }
-            else
-            {
-                if (act_state == 0)
-                    PlayHUDMotion("anm_idle_w_gl", FALSE, NULL, GetState());
-                else if (act_state == 1)
-                    PlayHUDMotion("anm_idle_sprint_w_gl", TRUE, NULL, GetState());
-                else if (act_state == 2)
-                    PlayHUDMotion("anm_idle_moving_w_gl", TRUE, NULL, GetState());
-            }
-        }
-    }
-    else
-        inherited::PlayAnimIdle();
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimShoot()
-{
-    if (m_bGrenadeMode)
-    {
-        PlayHUDMotion("anm_shots_g", FALSE, this, eFire);
-    }
-    else
-    {
-        VERIFY(GetState() == eFire);
-        if (IsGrenadeLauncherAttached())
-            PlayHUDMotion("anm_shots_w_gl", FALSE, this, GetState());
-        else
-            inherited::PlayAnimShoot();
-    }
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimModeSwitch()
-{
-    if (m_bGrenadeMode)
-        PlayHUDMotion("anm_switch_g", FALSE, this, eSwitch);
-    else
-        PlayHUDMotion("anm_switch", FALSE, this, eSwitch);
-}
-
-void CWeaponMagazinedWGrenade::PlayAnimBore()
-{
-    if (IsGrenadeLauncherAttached())
-    {
-        if (m_bGrenadeMode)
-            PlayHUDMotion("anm_bore_g", TRUE, this, GetState());
-        else
-            PlayHUDMotion("anm_bore_w_gl", TRUE, this, GetState());
-    }
-    else
-        inherited::PlayAnimBore();
-}
+void CWeaponMagazinedWGrenade::PlayAnimModeSwitch() { PlayHUDMotionSuffix({"anm_switch"}, false, eSwitch); }
 
 void CWeaponMagazinedWGrenade::UpdateSounds()
 {
     inherited::UpdateSounds();
     Fvector P = get_LastFP();
     m_sounds.SetPosition("sndShotG", P);
-    m_sounds.SetPosition("sndReloadG", P);
     m_sounds.SetPosition("sndSwitch", P);
 }
 
@@ -730,18 +564,6 @@ bool CWeaponMagazinedWGrenade::IsNecessaryItem(const shared_str& item_sect)
             std::find(m_ammoTypes2.begin(), m_ammoTypes2.end(), item_sect) != m_ammoTypes2.end());
 }
 
-u8 CWeaponMagazinedWGrenade::GetCurrentHudOffsetIdx() const
-{
-    bool b_aiming = ((IsZoomed() && m_fZoomRotationFactor <= 1.f) || (!IsZoomed() && m_fZoomRotationFactor > 0.f));
-
-    if (!b_aiming)
-        return 0;
-    else if (m_bGrenadeMode)
-        return 2;
-    else
-        return 1;
-}
-
 bool CWeaponMagazinedWGrenade::install_upgrade_ammo_class(LPCSTR section, bool test)
 {
     LPCSTR str;
@@ -799,13 +621,6 @@ bool CWeaponMagazinedWGrenade::install_upgrade_impl(LPCSTR section, bool test)
     if (result2 && !test)
     {
         m_sounds.LoadSound(section, "snd_shoot_grenade", "sndShotG", false, m_eSoundShot);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_reload_grenade", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_reload_grenade", "sndReloadG", true, m_eSoundReload);
     }
     result |= result2;
 

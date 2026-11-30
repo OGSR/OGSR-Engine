@@ -18,7 +18,8 @@ CProjector::CProjector()
     light_render = ::Render->light_create();
     light_render->set_type(IRender_Light::SPOT);
     light_render->set_shadow(true);
-    //glow_render = ::Render->glow_create();
+    light_render->set_moveable(true);
+
     lanim = 0;
     bone_x.id = BI_NONE;
     bone_y.id = BI_NONE;

@@ -90,7 +90,11 @@ public:
     virtual void FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id) = 0;
 
     bool has_visible_bones();
-    
+
+    // the vertices' box in the pose the bones have now (skinned on the CPU from the vertex copy, model space): vertices of a hidden bone or of
+    // one flagged in skip_bones left out. 3D models in UI frame still icons by it (an idle motion moves the mesh off its bind-pose box)
+    void AddPosedBox(Fbox& box, const xr_vector<bool>* skip_bones);
+
 	ICF void set_simple_visible(bool val) { visible = val; }
     ICF bool get_simple_visible() const { return visible; }
     ICF bool uses_bone(u16 bone_id) const
@@ -122,7 +126,8 @@ BOOL pick_bone(T_buffer vertices, CKinematics* Parent, IKinematics::pick_result&
         }
         float u, v;
         r.dist = flt_max;
-        if (CDB::TestRayTri(S, D, r.tri, u, v, r.dist, true) && (r.dist < dist))
+        // TestRayTri gives the hits behind the ray's start too (negative range): from inside a car the door behind the eye was picked
+        if (CDB::TestRayTri(S, D, r.tri, u, v, r.dist, true) && r.dist >= 0.f && r.dist < dist)
         {
             r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
             return TRUE;

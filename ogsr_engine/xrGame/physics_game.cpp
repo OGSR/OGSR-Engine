@@ -260,9 +260,25 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             {
                 SGameMtl* static_mtl = GMLib.GetMaterialByIdx(T->material);
                 VERIFY(static_mtl);
+                // collide_snd_vol (3D cases): the volume from the normal contact speed alone, played through the object's own sound
+                // player (one at a time, only while it moves); the default below scales by sqrt(mass) and stays silent for a 10 g case
+                bool own_sound = false;
+                if (!static_mtl->Flags.test(SGameMtl::flPassable) && data->ph_ref_object && !mtl_pair->CollideSounds.empty())
+                {
+                    auto* obj = static_cast<CPhysicsShellHolder*>(data->ph_ref_object); // its only implementation
+                    Fvector vel;
+                    obj->PHGetLinearVell(vel);
+                    float volume;
+                    if (obj->ph_sound_player() && obj->CollideSndVolume(_abs(vel.dotproduct(cast_fv(c->normal))), volume))
+                    {
+                        obj->ph_sound_player()->Play(mtl_pair, *(Fvector*)c->pos, &volume);
+                        own_sound = true;
+                    }
+                }
+
                 if (!static_mtl->Flags.test(SGameMtl::flPassable))
                 {
-                    if (vel_cret > Pars::vel_cret_sound)
+                    if (!own_sound && vel_cret > Pars::vel_cret_sound)
                     {
                         if (!mtl_pair->CollideSounds.empty())
                         {

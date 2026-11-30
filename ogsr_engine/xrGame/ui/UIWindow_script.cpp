@@ -4,6 +4,8 @@
 #include "UIFrameLineWnd.h"
 #include "UIDialogWnd.h"
 #include "UIDialogHolder.h"
+#include "UIIconParams.h"
+#include "UICellItem.h"
 #include "../GamePersistent.h"
 #include "UILabel.h"
 #include "UIMMShniaga.h"
@@ -11,6 +13,9 @@
 #include "UIScrollView.h"
 
 const Fvector2* get_wnd_pos(CUIWindow* w) { return &w->GetWndPos(); }
+
+LPCSTR CIconParams__get_name(CIconParams* self) { return self->name.c_str(); }
+
 using namespace luabind;
 
 void CUIWindow::script_register(lua_State* L)
@@ -60,6 +65,14 @@ void CUIWindow::script_register(lua_State* L)
 
                .def("GetMousePosX", [](CUIWindow* self) { return self->cursor_pos.x; })
                .def("GetMousePosY", [](CUIWindow* self) { return self->cursor_pos.y; })
+
+               // the window as a cell item, or the item icon cell inside it (XML <texture item_section>, item info / HUD icons)
+               .def("GetCellItem",
+                    [](CUIWindow* self) -> CUICellItem* {
+                        if (auto* cell = smart_cast<CUICellItem*>(self))
+                            return cell;
+                        return smart_cast<CUICellItem*>(self->FindChild(item_icon_cell_name));
+                    })
            ,
            class_<CDialogHolder>("CDialogHolder").def("AddDialogToRender", &CDialogHolder::AddDialogToRender).def("RemoveDialogToRender", &CDialogHolder::RemoveDialogToRender),
 
@@ -99,6 +112,18 @@ void CUIWindow::script_register(lua_State* L)
                .def("SetScrollPos", &CUIScrollView::SetScrollPos)
                .def("ForceUpdate", &CUIScrollView::ForceUpdate),
 
+           class_<CIconParams>("CIconParams")
+               .def(constructor<LPCSTR>())
+               .def_readonly("icon_group", &CIconParams::icon_group)
+               .def_readonly("grid_width", &CIconParams::grid_width)
+               .def_readonly("grid_height", &CIconParams::grid_height)
+               .def_readonly("grid_x", &CIconParams::grid_x)
+               .def_readonly("grid_y", &CIconParams::grid_y)
+               .property("icon_name", &CIconParams__get_name)
+               .def("has_icon", &CIconParams::has_icon)
+               .def("texture_rect", &CIconParams::texture_rect)
+               .def("set_shader", (void (CIconParams::*)(CUIStatic*) const)&CIconParams::set_shader),
+
            class_<enum_exporter<EUIMessages>>("ui_events")
                .enum_("events")[
                    // CUIWindow
@@ -119,6 +144,10 @@ void CUIWindow::script_register(lua_State* L)
 
                    // CUIRadioButton
                    value("RADIOBUTTON_SET", int(RADIOBUTTON_SET)),
+
+                   // CUIdragDropItem
+                   value("DRAG_DROP_ITEM_DRAG", int(DRAG_DROP_ITEM_DRAG)), value("DRAG_DROP_ITEM_DROP", int(DRAG_DROP_ITEM_DROP)),
+                   value("DRAG_DROP_ITEM_DB_CLICK", int(DRAG_DROP_ITEM_DB_CLICK)), value("DRAG_DROP_ITEM_RBUTTON_CLICK", int(DRAG_DROP_ITEM_RBUTTON_CLICK)),
 
                    // CUIScrollBox
                    value("SCROLLBOX_MOVE", int(SCROLLBOX_MOVE)),

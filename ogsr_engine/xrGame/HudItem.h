@@ -22,6 +22,8 @@ public:
         eShowing,
         eHiding,
         eHidden,
+        eSprintStart,
+        eSprintEnd,
         eBore,
         eLastBaseState = eBore,
     };
@@ -56,17 +58,17 @@ class CHudItem : public CHUDState
 {
 protected:
     CHudItem();
-    virtual ~CHudItem();
+    virtual ~CHudItem() = default;
     virtual DLL_Pure* _construct();
 
     Flags16 m_huditem_flags;
     enum
     {
         fl_pending = (1 << 0),
-        // = 1 << 1,
+        // = (1 << 1),
         fl_inertion_enable = (1 << 2),
         fl_inertion_allow = (1 << 3),
-        fl_bobbing_allow = 1 << 4,
+        fl_bobbing_allow = (1 << 4),
     };
 
     struct
@@ -80,7 +82,7 @@ protected:
         u8 m_started_rnd_anim_idx;
 
         bool m_bStopAtEndAnimIsRunning{};
-        //bool SprintType{};
+        bool SprintType{};
         bool BobbingEnable{};
         //u32 m_dwStateTime{}; //тут не надо вроде б
     };
@@ -133,20 +135,32 @@ public:
     virtual bool AnmIdleMovingAllowed() const; //а вот это норм функция c main ветки
 
     virtual void PlayAnimIdleMoving();
+    virtual void PlayAnimIdleMovingSlow();
     virtual void PlayAnimIdleSprint();
+    virtual void PlayAnimSprintStart();
+    virtual void PlayAnimSprintEnd();
+    virtual void PlayAnimIdleMovingCrouch();
+    virtual void PlayAnimIdleMovingCrouchSlow();
 
     virtual void UpdateCL();
     virtual void renderable_Render(u32 context_id, IRenderable* root);
 
     virtual void UpdateXForm() = 0;
 
-    u32 PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 state);
-    u32 PlayHUDMotion_noCB(const shared_str& M, BOOL bMixIn);
+    u32 PlayHUDMotion(std::initializer_list<const char*>, const bool bMixIn, const u32 state, const bool randomAnim = true, float speed = 1.f);
+    u32 PlayHUDMotionSuffix(std::initializer_list<const char*>, const bool bMixIn, const u32 state);
+    u32 PlayHUDMotion(const char* M, const bool bMixIn, const u32 state, const bool randomAnim = true, float speed = 1.f);
+    u32 PlayHUDMotion_noCB(const shared_str& M, const bool bMixIn, const bool randomAnim = true, float speed = 1.f);
+    virtual std::string NeedAddSuffix(const char* M) { return M; }
+
+    bool AnimationExist(const char* M) const;
     void StopCurrentAnimWithoutCallback();
 
     attachable_hud_item* HudItemData() const;
     virtual void on_a_hud_attach();
     virtual void on_b_hud_detach();
+
+    virtual void UpdateAddonsTransform(bool for_hud = false) {};
 
     virtual void render_hud_mode(u32 context_id, IRenderable* root) {}
     virtual bool need_renderable() { return true; };
@@ -275,7 +289,6 @@ protected:
 
 private:
     shared_str world_sect;
-    float hud_recalc_koef{};
     void UpdateCollision(Fmatrix& trans);
     bool CollisionAllowed() const;
     bool m_nearwall_on{};

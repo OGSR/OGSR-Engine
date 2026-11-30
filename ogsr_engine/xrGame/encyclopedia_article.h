@@ -25,8 +25,11 @@ struct SArticleData : CSharedResource
     // текст статьи
     xr_string text;
 
-    // секция ltx, откуда читать данные
-    //	shared_str ltx;
+    // секция ltx, откуда читать данные: an item section, its icon is the section's cell (CUIEncyclopediaArticleWnd::SetArticle)
+    shared_str ltx;
+
+    // there is an image: a texture, or the item icon of ltx (its 2D icon or its 3D model only)
+    bool HasImage();
 
     // Тип статьи
     ARTICLE_DATA::EArticleType articleType;

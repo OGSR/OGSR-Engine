@@ -30,6 +30,43 @@
 #include "Inventory.h"
 // #include "CustomMonster.h"
 
+static class CUISpotXmlManager : public CUIResetNotifier, public pureAppEnd
+{
+    CUIXml m_xml;
+    bool m_loaded{};
+
+public:
+    void Load()
+    {
+        if (m_loaded)
+            return;
+        m_loaded = m_xml.Load(CONFIG_PATH, UI_PATH, "map_spots.xml");
+    }
+
+    void OnAppEnd() override
+    {
+        m_xml.ClearInternal();
+        m_loaded = false;
+    }
+
+    void OnUIReset() override
+    {
+        OnAppEnd();
+        if (g_pGameLevel)
+            Load();
+    }
+
+    operator CUIXml*()
+    {
+        return &m_xml;
+    }
+
+    CUIXml* operator->()
+    {
+        return &m_xml;
+    }
+} g_uiSpotXml;
+
 CMapLocation::CMapLocation(LPCSTR type, u16 object_id)
 {
     m_flags.zero();
@@ -53,7 +90,7 @@ CMapLocation::CMapLocation(LPCSTR type, u16 object_id)
     m_actual_time = 0;
     m_owner_se_object = (ai().get_alife()) ? ai().alife().objects().object(m_objectID, true) : nullptr;
     m_flags.set(eHintEnabled, TRUE);
-    LoadSpot(type, false);
+    LoadSpot(type);
 
     DisablePointer();
 
@@ -83,14 +120,9 @@ void CMapLocation::destroy()
     delete_data(m_complex_spot_border_na);
 }
 
-CUIXml* g_uiSpotXml = nullptr;
-void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
+void CMapLocation::LoadSpot(LPCSTR type)
 {
-    if (!g_uiSpotXml)
-    {
-        g_uiSpotXml = xr_new<CUIXml>();
-        g_uiSpotXml->Load(CONFIG_PATH, UI_PATH, "map_spots.xml");
-    }
+    g_uiSpotXml.Load();
 
     XML_NODE* node = nullptr;
     string512 path_base, path;
@@ -131,7 +163,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         LPCSTR str = g_uiSpotXml->ReadAttrib(path, 0, "spot", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_level_spot)
             {
                 m_level_spot = xr_new<CMapSpot>(this);
             }
@@ -139,7 +171,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_level_spot));
+            xr_delete(m_level_spot);
         }
 
         m_spot_border_names[0] = g_uiSpotXml->ReadAttrib(path, 0, "spot_a", "level_map_spot_border");
@@ -148,7 +180,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         str = g_uiSpotXml->ReadAttrib(path, 0, "pointer", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_level_spot_pointer)
             {
                 m_level_spot_pointer = xr_new<CMapSpotPointer>(this);
             }
@@ -156,8 +188,13 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_level_spot_pointer));
+            xr_delete(m_level_spot_pointer);
         }
+    }
+    else
+    {
+        xr_delete(m_level_spot);
+        xr_delete(m_level_spot_pointer);
     }
 
     xr_strconcat(path, path_base, ":mini_map");
@@ -167,7 +204,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         LPCSTR str = g_uiSpotXml->ReadAttrib(path, 0, "spot", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_minimap_spot)
             {
                 m_minimap_spot = xr_new<CMiniMapSpot>(this);
             }
@@ -175,7 +212,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_minimap_spot));
+            xr_delete(m_minimap_spot);
         }
         m_spot_border_names[2] = g_uiSpotXml->ReadAttrib(path, 0, "spot_a", "mini_map_spot_border");
         m_spot_border_names[3] = g_uiSpotXml->ReadAttrib(path, 0, "spot_na", "");
@@ -183,7 +220,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         str = g_uiSpotXml->ReadAttrib(path, 0, "pointer", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_minimap_spot_pointer)
             {
                 m_minimap_spot_pointer = xr_new<CMapSpotPointer>(this);
             }
@@ -191,8 +228,13 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_minimap_spot_pointer));
+            xr_delete(m_minimap_spot_pointer);
         }
+    }
+    else
+    {
+        xr_delete(m_minimap_spot);
+        xr_delete(m_minimap_spot_pointer);
     }
 
     xr_strconcat(path, path_base, ":complex_spot");
@@ -202,7 +244,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         LPCSTR str = g_uiSpotXml->ReadAttrib(path, 0, "spot", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_complex_spot)
             {
                 m_complex_spot = xr_new<CComplexMapSpot>(this);
             }
@@ -210,7 +252,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_complex_spot));
+            xr_delete(m_complex_spot);
         }
         m_spot_border_names[4] = g_uiSpotXml->ReadAttrib(path, 0, "spot_a", "complex_map_spot_border");
         m_spot_border_names[5] = g_uiSpotXml->ReadAttrib(path, 0, "spot_na", "");
@@ -218,7 +260,7 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         str = g_uiSpotXml->ReadAttrib(path, 0, "pointer", "");
         if (xr_strlen(str))
         {
-            if (!bReload)
+            if (!m_complex_spot_pointer)
             {
                 m_complex_spot_pointer = xr_new<CMapSpotPointer>(this);
             }
@@ -226,8 +268,13 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
         }
         else
         {
-            VERIFY(!(bReload && m_complex_spot_pointer));
+            xr_delete(m_complex_spot_pointer);
         }
+    }
+    else
+    {
+        xr_delete(m_complex_spot);
+        xr_delete(m_complex_spot_pointer);
     }
 
     if (m_minimap_spot == nullptr && m_level_spot == nullptr && m_complex_spot == nullptr)
@@ -312,7 +359,9 @@ void CMapLocation::CalcLevelName()
 
 bool CMapLocation::Update() // returns actual
 {
-    R_ASSERT(m_cached.m_updatedFrame != Device.dwFrame);
+    //R_ASSERT(m_cached.m_updatedFrame != Device.dwFrame);
+    if (!(m_cached.m_updatedFrame != Device.dwFrame))
+        return m_cached.m_Actuality;
 
     if (m_flags.test(eTTL))
     {
@@ -396,16 +445,17 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
                 sp->SetHeading(h_);
             }
             map->AttachChild(sp);
-        }
 
-        CMapSpot* s = GetSpotBorder(sp);
-        if (s)
-        {
-            s->SetWndPos(sp->GetWndPos());
-            map->AttachChild(s);
+            if (GetSpotPointer(sp))
+            {
+                CMapSpot* s = GetSpotBorder(sp);
+                if (s)
+                {
+                    s->SetWndPos(sp->GetWndPos());
+                    map->AttachChild(s);
+                }
+            }
         }
-
-        bool b_pointer = (GetSpotPointer(sp) && map->NeedShowPointer(wnd_rect));
 
         if (map->Heading())
         {
@@ -413,7 +463,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
             sp->SetWndPos(m_position_on_map);
         }
 
-        if (b_pointer)
+        if (GetSpotPointer(sp) && map->NeedShowPointer(wnd_rect))
             UpdateSpotPointer(map, GetSpotPointer(sp));
     }
     else if (Level().name() == map->MapName() && GetSpotPointer(sp))
@@ -430,8 +480,9 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
 
         if (res)
         {
-            xr_vector<u32>::reverse_iterator it = map_point_path.rbegin();
-            xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
+            // XXX: wtf?
+            //xr_vector<u32>::reverse_iterator it = map_point_path.rbegin();
+            //xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
 
             xr_vector<CLevelChanger*>::iterator lit = g_lchangers.begin();
             // xr_vector<CLevelChanger*>::iterator lit_e = g_lchangers.end();
@@ -606,30 +657,28 @@ LPCSTR CMapLocation::GetHint()
 
 CMapSpotPointer* CMapLocation::GetSpotPointer(CMapSpot* sp)
 {
-    R_ASSERT(sp);
-    if (!PointerEnabled())
-    {
+    //R_ASSERT(sp);
+    if (!sp)
         return nullptr;
-    }
+
+    if (!PointerEnabled())
+        return nullptr;
     if (sp == m_level_spot)
-    {
         return m_level_spot_pointer;
-    }
     else if (sp == m_minimap_spot)
-    {
         return m_minimap_spot_pointer;
-    }
     else if (sp == m_complex_spot)
-    {
         return m_complex_spot_pointer;
-    }
 
     return nullptr;
 }
 
 CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
 {
-    R_ASSERT(sp);
+    //R_ASSERT(sp);
+    if (!sp)
+        return nullptr;
+
     if (PointerEnabled())
     {
         if (sp == m_level_spot)
@@ -709,6 +758,9 @@ xr_vector<CMapLocation*> find_locations_res;
 
 bool CRelationMapLocation::Update()
 {
+    if (m_cached.m_updatedFrame == Device.dwFrame)
+        return m_cached.m_Actuality;
+
     if (false == inherited::Update())
         return false;
 
@@ -754,7 +806,7 @@ bool CRelationMapLocation::Update()
 
     if (m_curr_spot_name != sname)
     {
-        LoadSpot(*sname, true);
+        LoadSpot(*sname);
         m_curr_spot_name = sname;
     }
     // update visibility

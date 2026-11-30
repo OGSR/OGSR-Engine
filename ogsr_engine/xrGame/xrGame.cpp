@@ -26,9 +26,6 @@ DLL_API DLL_Pure* __cdecl xrFactory_Create(CLASS_ID clsid)
 DLL_API void __cdecl xrFactory_Destroy(DLL_Pure* O) { xr_delete(O); }
 };
 
-// Simp: пусть временно тут будет, пока тут нет 3dss
-bool Is3dssZoomed{};
-
 extern void CCC_RegisterCommands();
 
 extern float g_fTimeFactor;

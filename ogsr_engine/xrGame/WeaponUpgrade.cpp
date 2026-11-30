@@ -215,39 +215,63 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
     bool result = false;
     // LPCSTR weapon_section = cNameSect().c_str();
 
+    static auto read_blocked_by = [&](BlockedByAddonsSet& set, LPCSTR read_sect, LPCSTR read_line) {
+        if (LPCSTR s = READ_IF_EXISTS(pSettings, r_string, read_sect, read_line, nullptr); s && strlen(s))
+        {
+            string128 blocked_by_item;
+            const int blocked_count = _GetItemCount(s);
+            for (int j = 0; j < blocked_count; ++j)
+            {
+                _GetItem(s, j, blocked_by_item);
+                set.insert(blocked_by_item);
+            }
+        }
+    };
+
     // 0 - no addon // 1 - permanent // 2 - attachable
     int temp_int = (int)m_eScopeStatus;
     bool result2 = process_if_exists_set(section, "scope_status", &CInifile::r_s32, temp_int, test);
     if (result2 && !test)
     {
         m_eScopeStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eScopeStatus == ALife::eAddonAttachable || m_eScopeStatus == ALife::eAddonPermanent)
+        if (ScopeAttachable() || m_eScopeStatus == ALife::eAddonPermanent)
         {
             result |= process_if_exists(section, "holder_range_modifier", &CInifile::r_float, m_addon_holder_range_modifier, test);
             result |= process_if_exists(section, "holder_fov_modifier", &CInifile::r_float, m_addon_holder_fov_modifier, test);
 
-            if (m_eScopeStatus == ALife::eAddonAttachable)
+            if (ScopeAttachable() && pSettings->line_exist(section, "scopes_sect"))
             {
-                if (pSettings->line_exist(section, "scopes_sect"))
+                LPCSTR str = pSettings->r_string(section, "scopes_sect");
+                string128 scope_item;
+                const int count = _GetItemCount(str);
+                for (int i = 0; i < count; ++i)
                 {
-                    LPCSTR str = pSettings->r_string(section, "scopes_sect");
-                    for (int i = 0, count = _GetItemCount(str); i < count; ++i)
-                    {
-                        string128 scope_section;
-                        _GetItem(str, i, scope_section);
-                        m_scopes.push_back(scope_section);
-                    }
-                }
-                else
-                {
-                    m_scopes.push_back(section);
+                    _GetItem(str, i, scope_item);
+                    // a scope the weapon already lists (S2WP weapons list the upgrade's scopes from the start): no second entry
+                    if (std::find(m_scopes.begin(), m_scopes.end(), shared_str{scope_item}) != m_scopes.end())
+                        continue;
+                    m_scopes.push_back(scope_item);
+
+                    LPCSTR scope_name = pSettings->r_string(scope_item, "scope_name");
+                    AttachableParams& scope = m_sScopeParams[scope_name];
+                    scope.x = READ_IF_EXISTS(pSettings, r_s32, scope_item, "scope_x", 0);
+                    scope.y = READ_IF_EXISTS(pSettings, r_s32, scope_item, "scope_y", 0);
+                    read_blocked_by(scope.blocked_by_addons, scope_item, "scope_blocked_by_addons");
                 }
             }
-            else
+            else if (pSettings->line_exist(section, "scope_name"))
             {
-                m_scopes.push_back(section);
-                if (m_eScopeStatus == ALife::eAddonPermanent)
-                    InitAddons();
+                LPCSTR scope_name = pSettings->r_string(section, "scope_name");
+                AttachableParams& scope = m_sScopeParams[scope_name];
+                scope.x = READ_IF_EXISTS(pSettings, r_s32, section, "scope_x", 0);
+                scope.y = READ_IF_EXISTS(pSettings, r_s32, section, "scope_y", 0);
+                read_blocked_by(scope.blocked_by_addons, scope_name, "scope_blocked_by_addons");
+                // vanilla upgrade (scope_name in the upgrade section): only when no listed scope takes that item already, else the
+                // upgrade's entry (no model, no mount) would shadow the weapon's own one in Attach
+                const bool listed = std::any_of(m_scopes.begin(), m_scopes.end(), [&](const shared_str& s) { return !xr_strcmp(pSettings->r_string(s, "scope_name"), scope_name); });
+                if (!listed)
+                    m_scopes.push_back(section);
+                InitAddons();
             }
         }
     }
@@ -262,11 +286,12 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
     if (result2 && !test)
     {
         m_eSilencerStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eSilencerStatus == ALife::eAddonAttachable || m_eSilencerStatus == ALife::eAddonPermanent)
+        if (SilencerAttachable() || m_eSilencerStatus == ALife::eAddonPermanent)
         {
             m_sSilencerName = pSettings->r_string(section, "silencer_name");
             m_iSilencerX = pSettings->r_s32(section, "silencer_x");
             m_iSilencerY = pSettings->r_s32(section, "silencer_y");
+            read_blocked_by(silencer_blocked_by_addons, section, "silencer_blocked_by_addons");
             if (m_eSilencerStatus == ALife::eAddonPermanent)
                 InitAddons();
         }
@@ -278,11 +303,12 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
     if (result2 && !test)
     {
         m_eGrenadeLauncherStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eGrenadeLauncherStatus == ALife::eAddonAttachable || m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
+        if (GrenadeLauncherAttachable() || m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
         {
             m_sGrenadeLauncherName = pSettings->r_string(section, "grenade_launcher_name");
             m_iGrenadeLauncherX = pSettings->r_s32(section, "grenade_launcher_x");
             m_iGrenadeLauncherY = pSettings->r_s32(section, "grenade_launcher_y");
+            read_blocked_by(grenade_launcher_blocked_by_addons, section, "grenade_launcher_blocked_by_addons");
             if (m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
                 InitAddons();
         }

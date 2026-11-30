@@ -8,14 +8,19 @@
 
 #include "stdafx.h"
 #include "Level.h"
+#include "LocalProp.h"
 #include "Actor.h"
+#include "EffectorBobbing.h"
 #include "script_game_object.h"
+#include "../xrCDB/xr_collide_defs.h"
+#include "script_rq_result.h"
 #include "patrol_path_storage.h"
 #include "xrServer.h"
 #include "client_spawn_manager.h"
 #include "../xr_3da/IGame_Persistent.h"
 #include "game_cl_base.h"
 #include "UIGameCustom.h"
+#include "ui_base.h"
 #include "ui/UIDialogWnd.h"
 #include "date_time.h"
 #include "ai_space.h"
@@ -43,6 +48,7 @@
 #include "GamePersistent.h"
 #include "level_sounds.h"
 #include "player_hud.h"
+#include "indoor_rooms.hpp"
 
 using namespace luabind;
 
@@ -128,6 +134,30 @@ void set_weather_next(LPCSTR weather_name)
         return;
 
     g_pGamePersistent->Environment().SetWeatherNext(weather_name);
+}
+
+// Строки живут в WeatherCycles и дескрипторах, пустое имя (WFX или погода ещё не выбрана) отдаём в скрипт как "".
+LPCSTR get_weather_env_cycle(u32 idx)
+{
+    const shared_str name = g_pGamePersistent->Environment().GetCurrentEnvCycle(idx);
+    return name.c_str() ? name.c_str() : "";
+}
+
+LPCSTR get_weather_env_id(u32 idx)
+{
+    const shared_str id = g_pGamePersistent->Environment().GetCurrentEnvId(idx);
+    return id.c_str() ? id.c_str() : "";
+}
+
+// Восстанавливает из сохранения погоду точно такой, какой она была на экране: цикл и оба смешиваемых дескриптора.
+bool restore_weather_envs(LPCSTR target, LPCSTR cycle0, LPCSTR id0, LPCSTR cycle1, LPCSTR id1)
+{
+    if (editor_override_weather)
+        return false;
+
+    auto& env = g_pGamePersistent->Environment();
+    env.SetGameTime(Level().GetEnvironmentGameDayTimeSec(), Level().game->GetEnvironmentGameTimeFactor());
+    return env.RestoreWeatherEnvs(target, cycle0, id0, cycle1, id1);
 }
 
 bool set_weather_fx(LPCSTR weather_name)
@@ -341,6 +371,12 @@ static void show_weapon(const bool b)
 
 bool is_level_present() { return (!!g_pGameLevel); }
 
+static void update_condition_cell()
+{
+    if (auto ui = CurrentGameUI())
+        ui->ActorMenu().UpdateConditionCell();
+}
+
 CPHCommanderScripts::CPHCallScript* add_call(const luabind::functor<bool>& condition, const luabind::functor<void>& action)
 {
     luabind::functor<bool> _condition = condition;
@@ -413,7 +449,41 @@ void enable_input()
 #endif // #ifdef DEBUG
 }
 
+bool g_block_all_except_movement{};
+bool g_actor_allow_ladder{true};
+
+void block_all_except_movement(bool b) { g_block_all_except_movement = b; }
+
+bool only_movement_allowed() { return g_block_all_except_movement; }
+
+void set_actor_allow_ladder(bool b) { g_actor_allow_ladder = b; }
+
+bool actor_ladder_allowed() { return g_actor_allow_ladder; }
+
 void spawn_phantom(const Fvector& position) { Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false); }
+
+// client-only spawn-and-drop prop (LocalProp.h): never saved, cannot be picked up; nil when the section is not a local prop
+CScriptGameObject* spawn_local_prop_dir(LPCSTR section, const Fvector& position, const Fvector& dir, float speed)
+{
+    Fvector d = dir;
+    if (d.square_magnitude() < EPS)
+        d.set(0.f, -1.f, 0.f);
+    d.normalize();
+
+    Fmatrix xform;
+    xform.identity();
+    xform.c.set(position);
+
+    Fvector lin_vel;
+    lin_vel.mul(d, speed);
+
+    CLocalProp* prop = Level().local_props().spawn(section, xform, lin_vel, Fvector{});
+    return prop ? prop->lua_game_object() : nullptr;
+}
+
+CScriptGameObject* spawn_local_prop_pos(LPCSTR section, const Fvector& position) { return spawn_local_prop_dir(section, position, Fvector{0.f, -1.f, 0.f}, 0.f); }
+
+u32 local_props_count() { return Level().local_props().count(); }
 
 Fbox get_bounding_volume() { return Level().ObjectSpace.GetBoundingVolume(); }
 
@@ -452,6 +522,42 @@ void iterate_sounds2(LPCSTR prefix, u32 max_count, luabind::object object, luabi
 }
 
 #include "ActorEffector.h"
+
+void set_cam_position_direction(Fvector& position, Fvector& direction, unsigned int smoothing, bool hudEnabled, bool hudAffect)
+{
+    CActor* actor = Actor();
+    if (!actor)
+        return;
+
+    actor->initFPCam();
+    actor->m_FPCam->m_HPB.set(direction);
+    actor->m_FPCam->m_Position.set(position);
+    actor->m_FPCam->m_customSmoothing = _max(1, smoothing);
+    actor->m_FPCam->hudEnabled = hudEnabled;
+    actor->m_FPCam->SetHudAffect(hudAffect);
+}
+
+void set_cam_position_direction(Fvector& position, Fvector& direction)
+{
+    set_cam_position_direction(position, direction, 1u, false, false);
+}
+
+void set_cam_position_direction(Fvector& position, Fvector& direction, unsigned int smoothing)
+{
+    set_cam_position_direction(position, direction, smoothing, false, false);
+}
+
+void set_cam_position_direction(Fvector& position, Fvector& direction, unsigned int smoothing, bool hudEnabled)
+{
+    set_cam_position_direction(position, direction, smoothing, hudEnabled, false);
+}
+
+void remove_cam_position_direction()
+{
+    if (CActor* actor = Actor())
+        actor->removeFPCam();
+}
+
 float add_cam_effector(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func)
 {
     CAnimatorCamEffectorScriptCB* e = xr_new<CAnimatorCamEffectorScriptCB>(cb_func);
@@ -643,6 +749,28 @@ float g_get_target_dist()
     return 0.f;
 }
 
+script_rq_result PerformRayQuery(Fvector start, Fvector dir, float range, collide::rq_target tgt, CScriptGameObject* ignore)
+{
+    collide::rq_result RQ;
+    script_rq_result res;
+    CObject* obj = nullptr;
+    if (ignore)
+        obj = smart_cast<CObject*>(&(ignore->object()));
+    if (Level().ObjectSpace.RayPick(start, dir, range, tgt, RQ, obj))
+    {
+        res.set_result(RQ);
+    }
+    return res;
+}
+
+script_rq_result GetCurrentRayQuery()
+{
+    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    script_rq_result res;
+    res.set_result(RQ);
+    return res;
+}
+
 void block_player_action(EGameActions dik) { Actor()->block_action(dik); }
 
 void unblock_player_action(EGameActions dik) { Actor()->unblock_action(dik); }
@@ -655,6 +783,34 @@ float is_ray_intersect_sphere(Fvector pos, Fvector dir, Fvector C, float R)
     dir.normalize_safe();
     float dist;
     return sphere.intersect_ray(pos, dir, dist) == Fsphere::rpNone ? -1.0f : dist;
+}
+
+Fvector2 World2Ui(Fvector pos)
+{
+    Fmatrix world, res;
+    world.identity();
+    world.c = pos;
+    res.mul(Device.mFullTransform, world);
+
+    Fvector4 v_res{};
+    v_res.w = res._44;
+    if (fis_zero(v_res.w))
+        return { -9999.f, 0.f };
+
+    v_res.x = res._41 / v_res.w;
+    v_res.y = res._42 / v_res.w;
+    v_res.z = res._43 / v_res.w;
+
+    if (v_res.z < 0.f || v_res.w < 0.f || abs(v_res.x) > 1.f || abs(v_res.y) > 1.f)
+        return { -9999.f, 0.f };
+
+    float x = (1.f + v_res.x) * 0.5f * Device.dwWidth;
+    float y = (1.f - v_res.y) * 0.5f * Device.dwHeight;
+
+    const float width_fk = Device.dwWidth / UI_BASE_WIDTH;
+    const float height_fk = Device.dwHeight / UI_BASE_HEIGHT;
+
+    return { x / width_fk, y / height_fk };
 }
 
 static void shader_set_custom_param_vector(const char* key, const Fvector4 v) { shader_exports.set_custom_params(key, v); }
@@ -716,21 +872,38 @@ void CLevel::script_register(lua_State* L)
                       return self->Current[idx];
                   }),
 
+               class_<SIndoorRoom>("SIndoorRoom")
+                   .def_readonly("level_vertex_id", &SIndoorRoom::level_vertex_id)
+                   .def_readonly("position", &SIndoorRoom::position)
+                   .def_readonly("nodes", &SIndoorRoom::nodes)
+                   .def_readonly("ceiling", &SIndoorRoom::ceiling)
+                   .def_readonly("open_perimeter", &SIndoorRoom::open_perimeter)
+                   .def_readonly("radius_avg", &SIndoorRoom::radius_avg)
+                   .def_readonly("radius_max", &SIndoorRoom::radius_max),
+
     class_<CPHCommanderScripts::CPHCallScript>("CPHCall").def("set_pause", &CPHCommanderScripts::CPHCallScript::setPause))];
 
     module(L, "level")
         [(
-        // obsolete\deprecated
+        def("get_indoor_rooms", &indoor_rooms, return_stl_iterator),
+
         def("object_by_id", &get_object_by_id),
 #ifdef DEBUG
         def("debug_object", &get_object_by_name), def("debug_actor", &tpfGetActor), def("check_object", &check_object),
 #endif
 
         def("get_weather", &get_weather), def("get_weather_prev", &get_weather_prev), def("get_weather_last_shift", &get_weather_last_shift), def("set_weather", &set_weather),
-        def("set_weather_next", &set_weather_next), def("set_weather_fx", &set_weather_fx), def("start_weather_fx_from_time", &start_weather_fx_from_time),
+        def("set_weather_next", &set_weather_next), def("get_weather_env_cycle", &get_weather_env_cycle), def("get_weather_env_id", &get_weather_env_id),
+        def("restore_weather_envs", &restore_weather_envs), def("set_weather_fx", &set_weather_fx), def("start_weather_fx_from_time", &start_weather_fx_from_time),
         def("is_wfx_playing", &is_wfx_playing), def("get_wfx_time", &get_wfx_time), def("stop_weather_fx", &stop_weather_fx),
 
         def("environment", [] { return &g_pGamePersistent->Environment(); }),
+            // interactive grass / bushes: a still bender (id, position, radius (<= 0: default), strength[, direction: pushes only along it]) until removed by id (tests)
+            def("grass_bender_place", [](u16 id, const Fvector& pos, float radius, float strength) { g_pGamePersistent->GrassBendersPlace(id, pos, {0.f, -99.f, 0.f}, radius, strength); }),
+            def("grass_bender_place", [](u16 id, const Fvector& pos, float radius, float strength, const Fvector& dir) { g_pGamePersistent->GrassBendersPlace(id, pos, dir, radius, strength); }),
+            def("grass_bender_remove", [](u16 id) { g_pGamePersistent->GrassBendersRemoveById(id); }),
+            // an explosion bender like a grenade's (Explosive.cpp: radius = blast radius x 2), runs out by itself
+            def("grass_bender_explosion", [](u16 id, const Fvector& pos, float radius) { g_pGamePersistent->GrassBendersAddExplosion(id, pos, {0.f, -99.f, 0.f}, 1.33f, ps_ssfx_int_grass_params_2.y, ps_ssfx_int_grass_params_2.x, radius); }),
 
         def("set_time_factor", &set_time_factor), def("get_time_factor", &get_time_factor),
 
@@ -758,7 +931,7 @@ void CLevel::script_register(lua_State* L)
         def("add_dialog_to_render", &add_dialog_to_render), def("remove_dialog_to_render", &remove_dialog_to_render), def("hide_indicators", &hide_indicators),
         def("hide_indicators_safe", &hide_indicators_safe),
 
-        def("show_indicators", &show_indicators), def("show_weapon", &show_weapon),
+        def("show_indicators", &show_indicators), def("show_weapon", &show_weapon), def("update_condition_cell", &update_condition_cell),
         def("add_call", ((CPHCommanderScripts::CPHCallScript* (*)(const luabind::functor<bool>&, const luabind::functor<void>&)) & add_call)),
         def("add_call", ((CPHCommanderScripts::CPHCallScript* (*)(const luabind::object&, const luabind::functor<bool>&, const luabind::functor<void>&)) & add_call)),
         def("add_call", ((CPHCommanderScripts::CPHCallScript* (*)(const luabind::object&, LPCSTR, LPCSTR)) & add_call)),
@@ -766,7 +939,11 @@ void CLevel::script_register(lua_State* L)
         def("remove_call", ((void (*)(const luabind::object&, const luabind::functor<bool>&, const luabind::functor<void>&))&remove_call)),
         def("remove_call", ((void (*)(const luabind::object&, LPCSTR, LPCSTR))&remove_call)), def("remove_calls_for_object", &remove_calls_for_object),
         def("present", &is_level_present), def("disable_input", &disable_input), def("enable_input", &enable_input), def("block_player_action", &block_player_action),
-        def("unblock_player_action", &unblock_player_action), def("spawn_phantom", &spawn_phantom),
+        def("unblock_player_action", &unblock_player_action), def("only_allow_movekeys", block_all_except_movement), def("only_movekeys_allowed", only_movement_allowed),
+        def("set_actor_allow_ladder", set_actor_allow_ladder), def("actor_ladder_allowed", actor_ladder_allowed),
+
+        def("spawn_phantom", &spawn_phantom),
+        def("spawn_local_prop", &spawn_local_prop_pos), def("spawn_local_prop", &spawn_local_prop_dir), def("local_props_count", &local_props_count),
 
         def("get_bounding_volume", &get_bounding_volume),
 
@@ -779,12 +956,18 @@ void CLevel::script_register(lua_State* L)
         def("set_snd_volume", &set_snd_volume), def("add_cam_effector", &add_cam_effector), def("add_cam_effector2", &add_cam_effector2),
         def("remove_cam_effector", &remove_cam_effector), def("add_pp_effector", &add_pp_effector), def("set_pp_effector_factor", &set_pp_effector_factor),
         def("set_pp_effector_factor", &set_pp_effector_factor2), def("remove_pp_effector", &remove_pp_effector),
+        def("set_cam_custom_position_direction", ((void (*)(Fvector&, Fvector&, unsigned int, bool, bool))&set_cam_position_direction)),
+        def("set_cam_custom_position_direction", ((void (*)(Fvector&, Fvector&, unsigned int, bool))&set_cam_position_direction)),
+        def("set_cam_custom_position_direction", ((void (*)(Fvector&, Fvector&, unsigned int))&set_cam_position_direction)),
+        def("set_cam_custom_position_direction", ((void (*)(Fvector&, Fvector&))&set_cam_position_direction)),
+        def("remove_cam_custom_position_direction", &remove_cam_position_direction),
 
         def("add_complex_effector", &add_complex_effector), def("remove_complex_effector", &remove_complex_effector),
 
         def("vertex_id", &vertex_id),
 
-        def("game_id", &GameID), def("is_ray_intersect_sphere", &is_ray_intersect_sphere), def("get_target_obj", &g_get_target_obj), def("get_target_dist", &g_get_target_dist))],
+        def("game_id", &GameID), def("is_ray_intersect_sphere", &is_ray_intersect_sphere), def("get_target_obj", &g_get_target_obj), def("get_target_dist", &g_get_target_dist),
+        def("ray_query", &PerformRayQuery), def("get_current_ray_query", &GetCurrentRayQuery))],
 
     module(L, "actor_stats")[(def("add_points", &add_actor_points), def("add_points_str", &add_actor_points_str), def("get_points", &get_actor_points))];
 
@@ -842,7 +1025,7 @@ void CLevel::script_register(lua_State* L)
                    def("start_tutorial", &start_tutorial), def("stop_tutorial", &stop_tutorial), def("has_active_tutorial", &has_active_tutotial),
                    def("translate_string", &translate_string),
         def("play_hud_motion", PlayHudMotion), def("stop_hud_motion", StopHudMotion), def("get_motion_length", MotionLength), def("hud_motion_allowed", AllowHudMotion),
-        def("play_hud_anm", PlayBlendAnm), def("stop_hud_anm", StopBlendAnm), def("stop_all_hud_anms", StopAllBlendAnms), def("set_hud_anm_time", SetBlendAnmTime)
+        def("play_hud_anm", PlayBlendAnm), def("stop_hud_anm", StopBlendAnm), def("stop_all_hud_anms", StopAllBlendAnms), def("set_hud_anm_time", SetBlendAnmTime), def("world2ui", &World2Ui)
 
     )];
 }

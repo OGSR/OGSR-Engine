@@ -8,6 +8,7 @@
 class CUIFrameWindow;
 class CLAItem;
 class CUIXml;
+class CUIModel;
 
 struct lanim_cont
 {
@@ -33,6 +34,12 @@ private:
     lanim_cont_xf m_lanim_xform;
     void EnableHeading_int(bool b) { m_bHeading = b; }
 
+
+    CUIModel* m_model{};
+    shared_str m_model_texture; // the atlas page the texture is set to
+
+    void DrawModel();
+
 public:
     CUIStatic();
     virtual ~CUIStatic();
@@ -56,7 +63,7 @@ public:
     void SetTextAlignment(ETextAlignment al) { TextItemControl()->SetTextAlignment(al); }
     void SetVTextAlignment(EVTextAlignment al) { TextItemControl()->SetVTextAlignment(al); }
     void SetEllipsis(bool mode) { TextItemControl()->SetEllipsis(mode); }
-    void SetCutWordsMode(bool mode) { TextItemControl()->SetCutWordsMode(mode); }
+    //void SetCutWordsMode(bool mode) { TextItemControl()->SetCutWordsMode(mode); }
 
     virtual void CreateShader(const char* tex, const char* sh = "hud\\default");
     ui_shader& GetShader() { return m_UIStaticItem.GetShader(); };
@@ -70,8 +77,15 @@ public:
     virtual void InitTextureEx(LPCSTR tex_name, LPCSTR sh_name = "hud\\default");
     CUIStaticItem* GetStaticItem() { return &m_UIStaticItem; }
     void SetTextureRect_script(Frect* pr) { m_UIStaticItem.SetTextureRect(*pr); }
+    void ResetOriginalRect() { m_UIStaticItem.ResetOriginalRect(); }
     const Frect* GetTextureRect_script() { return &m_UIStaticItem.GetTextureRect(); }
 
+    // A 3D model drawn as this static's texture (UIModel.h): SetModelSection, or the texture name "$ui3d$<section>" (XML, InitTexture).
+    // Model() creates an empty one (SetVisual / SetFromSection on it); nullptr from GetModel when there is none
+    CUIModel* GetModel() const { return m_model; }
+    CUIModel& Model();
+    void SetModelSection(LPCSTR section);
+    void RemoveModel();
     void SetHeadingPivot(const Fvector2& p, const Fvector2& offset, bool fixedLT) { m_UIStaticItem.SetHeadingPivot(p, offset, fixedLT); }
     void ResetHeadingPivot() { m_UIStaticItem.ResetHeadingPivot(); }
     virtual void SetTextureOffset(float x, float y) { m_TextureOffset.set(x, y); }
@@ -126,6 +140,9 @@ public:
     pcstr GetDebugType() override { return "CUIStatic"; }
     void FillDebugInfo() override;
 
+    void SetTextScale(float x, float y);
+    Fvector2 GetTextScale();
+
 protected:
     CUILines* m_pTextControl;
 
@@ -175,7 +192,7 @@ public:
     void SetTextAlignment(ETextAlignment al) { TextItemControl().SetTextAlignment(al); }
     void SetVTextAlignment(EVTextAlignment al) { TextItemControl().SetVTextAlignment(al); }
     void SetEllipsis(bool mode) { TextItemControl().SetEllipsis(mode); }
-    void SetCutWordsMode(bool mode) { TextItemControl().SetCutWordsMode(mode); }
+    //void SetCutWordsMode(bool mode) { TextItemControl().SetCutWordsMode(mode); }
     void SetTextOffset(float x, float y)
     {
         TextItemControl().m_TextOffset.x = x;

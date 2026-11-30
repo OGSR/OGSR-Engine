@@ -1,5 +1,4 @@
-#ifndef __CAMERA_FE_H__
-#define __CAMERA_FE_H__
+#pragma once
 
 #include "../xr_3da/CameraBase.h"
 
@@ -7,7 +6,7 @@ class CCameraFirstEye : public CCameraBase
 {
     typedef CCameraBase inherited;
     Fvector lookat_point;
-    bool lookat_active;
+    bool lookat_active{};
     void UpdateLookat();
 
 public:
@@ -22,11 +21,11 @@ public:
 
     virtual float GetWorldYaw() { return -yaw; };
     virtual float GetWorldPitch() { return pitch; };
-    void LookAtPoint(Fvector p)
+    void LookAtPoint(const Fvector& p)
     {
         lookat_point = p;
         lookat_active = true;
     }
-};
 
-#endif // __CAMERALOOK_H__
+    void StopLookAtPoint() { lookat_active = false; }
+};

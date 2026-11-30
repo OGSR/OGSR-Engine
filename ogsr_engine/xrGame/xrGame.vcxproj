@@ -713,6 +713,8 @@
     <ClInclude Include="attachment_owner.h" />
     <ClInclude Include="attachment_owner_inline.h" />
     <ClInclude Include="autosave_manager.h" />
+    <ClInclude Include="LocalProp.h" />
+    <ClInclude Include="WeaponShells.h" />
     <ClInclude Include="a_star.h" />
     <ClInclude Include="a_star_inline.h" />
     <ClInclude Include="base_client_classes.h" />
@@ -734,6 +736,7 @@
     <ClInclude Include="Car.h" />
     <ClInclude Include="CarDamageParticles.h" />
     <ClInclude Include="CarLights.h" />
+    <ClInclude Include="car_gauges.h" />
     <ClInclude Include="CarWeapon.h" />
     <ClInclude Include="car_memory.h" />
     <ClInclude Include="CharacterPhysicsSupport.h" />
@@ -923,6 +926,7 @@
     <ClInclude Include="ik_object_shift.h" />
     <ClInclude Include="imotion_position.h" />
     <ClInclude Include="imotion_velocity.h" />
+    <ClInclude Include="indoor_rooms.hpp" />
     <ClInclude Include="InfoDocument.h" />
     <ClInclude Include="InfoPortion.h" />
     <ClInclude Include="ingame_editors\embedded_editor_debug_rt.h" />
@@ -935,6 +939,7 @@
     <ClInclude Include="ingame_editors\embedded_editor_settings.h" />
     <ClInclude Include="ingame_editors\embedded_editor_sound_env.h" />
     <ClInclude Include="ingame_editors\embedded_editor_ui.h" />
+    <ClInclude Include="ingame_editors\embedded_editor_ui3d.h" />
     <ClInclude Include="ingame_editors\embedded_editor_weather.h" />
     <ClInclude Include="ingame_editors\embedded_editor_window.h" />
     <ClInclude Include="ini_id_loader.h" />
@@ -1214,6 +1219,7 @@
     <ClInclude Include="script_property_evaluator_wrapper.h" />
     <ClInclude Include="script_property_evaluator_wrapper_inline.h" />
     <ClInclude Include="script_render_device.h" />
+    <ClInclude Include="script_rq_result.h" />
     <ClInclude Include="script_sound.h" />
     <ClInclude Include="script_sound_action.h" />
     <ClInclude Include="script_sound_action_inline.h" />
@@ -1418,6 +1424,7 @@
     <ClInclude Include="ui\FactionState_inline.h" />
     <ClInclude Include="ui\map_hint.h" />
     <ClInclude Include="ui\MMSound.h" />
+    <ClInclude Include="ui\UI3dStatic.h" />
     <ClInclude Include="ui\UI3tButton.h" />
     <ClInclude Include="ui\uiabstract.h" />
     <ClInclude Include="ui\UIAchievements.h" />
@@ -1455,6 +1462,7 @@
     <ClInclude Include="ui\UIHelper.h" />
     <ClInclude Include="ui\UIHint.h" />
     <ClInclude Include="ui\UIHudStatesWnd.h" />
+    <ClInclude Include="ui\UIIconParams.h" />
     <ClInclude Include="ui\UIInteractiveBackground.h" />
     <ClInclude Include="ui\UIInventoryUpgradeWnd.h" />
     <ClInclude Include="ui\UIInventoryUtilities.h" />
@@ -1487,8 +1495,10 @@
     <ClInclude Include="ui\UIMessages.h" />
     <ClInclude Include="ui\UIMessagesWindow.h" />
     <ClInclude Include="ui\UIMMShniaga.h" />
+    <ClInclude Include="ui\UIModel.h" />
     <ClInclude Include="ui\UIMoneyIndicator.h" />
     <ClInclude Include="ui\UIMotionIcon.h" />
+    <ClInclude Include="ui\UIMultiElement.h" />
     <ClInclude Include="ui\UINewsItemWnd.h" />
     <ClInclude Include="ui\UIOptionsItem.h" />
     <ClInclude Include="ui\UIOptionsManager.h" />
@@ -1902,6 +1912,8 @@
     <ClCompile Include="attachable_item.cpp" />
     <ClCompile Include="attachment_owner.cpp" />
     <ClCompile Include="autosave_manager.cpp" />
+    <ClCompile Include="LocalProp.cpp" />
+    <ClCompile Include="WeaponShells.cpp" />
     <ClCompile Include="base_client_classes_script.cpp" />
     <ClCompile Include="BastArtifact.cpp" />
     <ClCompile Include="BlackDrops.cpp" />
@@ -1920,10 +1932,13 @@
     <ClCompile Include="CarExhaust.cpp" />
     <ClCompile Include="CarInput.cpp" />
     <ClCompile Include="CarLights.cpp" />
+    <ClCompile Include="car_gauges.cpp" />
     <ClCompile Include="CarScript.cpp" />
     <ClCompile Include="CarSound.cpp" />
     <ClCompile Include="CarWeapon.cpp" />
     <ClCompile Include="CarWheels.cpp" />
+    <ClCompile Include="CarSuspension.cpp" />
+    <ClCompile Include="CarParts.cpp" />
     <ClCompile Include="car_memory.cpp" />
     <ClCompile Include="CharacterPhysicsSupport.cpp" />
     <ClCompile Include="character_community.cpp" />
@@ -2065,6 +2080,7 @@
     <ClCompile Include="ik_object_shift.cpp" />
     <ClCompile Include="imotion_position.cpp" />
     <ClCompile Include="imotion_velocity.cpp" />
+    <ClCompile Include="indoor_rooms.cpp" />
     <ClCompile Include="InfoDocument.cpp" />
     <ClCompile Include="InfoPortion.cpp" />
     <ClCompile Include="ingame_editors\embedded_editor_debug_rt.cpp" />
@@ -2077,6 +2093,7 @@
     <ClCompile Include="ingame_editors\embedded_editor_settings.cpp" />
     <ClCompile Include="ingame_editors\embedded_editor_sound_env.cpp" />
     <ClCompile Include="ingame_editors\embedded_editor_ui.cpp" />
+    <ClCompile Include="ingame_editors\embedded_editor_ui3d.cpp" />
     <ClCompile Include="ingame_editors\embedded_editor_weather.cpp" />
     <ClCompile Include="interactive_animation.cpp" />
     <ClCompile Include="interactive_motion.cpp" />
@@ -2283,6 +2300,7 @@
     <ClCompile Include="script_particle_action_script.cpp" />
     <ClCompile Include="script_property_evaluator_wrapper.cpp" />
     <ClCompile Include="script_render_device_script.cpp" />
+    <ClCompile Include="script_rq_result.cpp" />
     <ClCompile Include="script_sound.cpp" />
     <ClCompile Include="script_sound_action.cpp" />
     <ClCompile Include="script_sound_action_script.cpp" />
@@ -2425,6 +2443,7 @@
     <ClCompile Include="ui\FactionState.cpp" />
     <ClCompile Include="ui\map_hint.cpp" />
     <ClCompile Include="ui\MMSound.cpp" />
+    <ClCompile Include="ui\UI3dStatic.cpp" />
     <ClCompile Include="ui\UI3tButton.cpp" />
     <ClCompile Include="ui\UIAchievements.cpp" />
     <ClCompile Include="ui\UIActorMenu.cpp" />
@@ -2445,6 +2464,7 @@
     <ClCompile Include="ui\UICellCustomItems.cpp" />
     <ClCompile Include="ui\UICellItem.cpp" />
     <ClCompile Include="ui\UICellItemFactory.cpp" />
+    <ClCompile Include="ui\UICellItem_script.cpp" />
     <ClCompile Include="ui\UICharacterInfo.cpp" />
     <ClCompile Include="ui\UICheckButton.cpp" />
     <ClCompile Include="ui\UIComboBox.cpp" />
@@ -2476,6 +2496,7 @@
     <ClCompile Include="ui\UIHelper.cpp" />
     <ClCompile Include="ui\UIHint.cpp" />
     <ClCompile Include="ui\UIHudStatesWnd.cpp" />
+    <ClCompile Include="ui\UIIconParams.cpp" />
     <ClCompile Include="ui\UIInventoryUpgradeWnd.cpp" />
     <ClCompile Include="ui\UIInventoryUpgradeWnd_add.cpp" />
     <ClCompile Include="ui\UIInventoryUtilities.cpp" />
@@ -2508,8 +2529,10 @@
     <ClCompile Include="ui\UIMessageBox_script.cpp" />
     <ClCompile Include="ui\UIMessagesWindow.cpp" />
     <ClCompile Include="ui\UIMMShniaga.cpp" />
+    <ClCompile Include="ui\UIModel.cpp" />
     <ClCompile Include="ui\UIMoneyIndicator.cpp" />
     <ClCompile Include="ui\UIMotionIcon.cpp" />
+    <ClCompile Include="ui\UIMultiElement.cpp" />
     <ClCompile Include="ui\UINewsItemWnd.cpp" />
     <ClCompile Include="ui\UIOptionsItem.cpp" />
     <ClCompile Include="ui\UIOptionsManager.cpp" />
@@ -2680,3 +2703,4 @@
     </VisualStudio>
   </ProjectExtensions>
 </Project>
+

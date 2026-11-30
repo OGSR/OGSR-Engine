@@ -94,7 +94,9 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
     // Зажало-ли меня/уперся - не двигаюсь
     if (((character_physics_support()->movement()->GetVelocityActual() < 0.2f) && (!(mstate_real & (mcFall | mcJump)))) || character_physics_support()->movement()->bSleep)
     {
-        mstate_real &= ~mcAnyMove;
+#pragma todo( \
+    "KRodin: этот код работает некорректно, условие срабатывает при входе-выходе из присяда. Из-за этого происходит 'дергание' анимаций оружия. Код этот не сильно важен, я думаю если актор застрянет - он все равно не будет двигаться.")
+        // mstate_real &=~ mcAnyMove;
     }
     if (character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround ||
         character_physics_support()->movement()->Environment() == CPHMovementControl::peAtWall)
@@ -128,6 +130,7 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
     {
         if ((mstate_real & mcCrouch) && ((0 == (mstate_wf & mcCrouch)) || mstate_real & mcClimb))
         {
+            character_physics_support()->movement()->EnableCharacter();
             if (character_physics_support()->movement()->ActivateBoxDynamic(0))
             {
                 mstate_real &= ~mcCrouch;
@@ -256,7 +259,8 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             mstate_real |= mcSprint;
         else
             mstate_real &= ~mcSprint;
-        if (!(mstate_real & (mcFwd | mcLStrafe | mcRStrafe)) || mstate_real & (mcCrouch | mcClimb) || !isActorAccelerated(mstate_wf, IsZoomAimingMode()))
+
+        if (!(mstate_real & (mcFwd)) || mstate_real & (mcCrouch | mcClimb | mcBack) || !isActorAccelerated(mstate_wf, IsZoomAimingMode()))
         {
             mstate_real &= ~mcSprint;
             mstate_wishful &= ~mcSprint;
@@ -303,13 +307,13 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
 
                 vControlAccel.mul(scale);
                 cam_eff_factor = scale;
-            } // scale>EPS
-        } //(mstate_real&mcAnyMove)
-    } // peOnGround || peAtWall
+            }
+        }
+    }
 
     if (cam_eff_factor > EPS)
     {
-        LPCSTR state_anm = NULL;
+        LPCSTR state_anm = nullptr;
 
         if (mstate_real & mcSprint && !(mstate_old & mcSprint))
             state_anm = "sprint";
@@ -327,7 +331,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             CActor* control_entity = static_cast_checked<CActor*>(Level().CurrentControlEntity());
             R_ASSERT2(control_entity, "current control entity is NULL");
             CEffectorCam* ec = control_entity->Cameras().GetCamEffector(eCEActorMoving);
-            if (NULL == ec)
+            if (!ec)
             {
                 string_path eff_name;
                 xr_sprintf(eff_name, sizeof(eff_name), "%s.anm", state_anm);
@@ -336,8 +340,8 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
                 xr_strconcat(anm_name, "camera_effects\\actor_move\\", eff_name);
                 if (FS.exist(ce_path, "$game_anims$", anm_name))
                 {
-                    CAnimatorCamLerpEffectorConst* e = xr_new<CAnimatorCamLerpEffectorConst>();
-                    float max_scale = 70.0f;
+                    const auto e = xr_new<CAnimatorCamLerpEffectorConst>();
+                    constexpr float max_scale = 70.0f;
                     float factor = cam_eff_factor / max_scale;
                     e->SetFactor(factor);
                     e->SetType(eCEActorMoving);
@@ -624,6 +628,8 @@ void CActor::StopAnyMove()
 }
 
 bool CActor::is_jump() { return ((mstate_real & (mcJump | mcFall | mcLanding | mcLanding2)) != 0); }
+
+bool CActor::is_crouch() { return ((mstate_real & mcCrouch) != 0); }
 
 // максимальный переносимы вес
 #include "CustomOutfit.h"

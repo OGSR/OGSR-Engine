@@ -52,6 +52,7 @@
 
 #include "Actor_Flags.h"
 #include "debug_renderer.h"
+#include "LocalProp.h"
 #ifdef DEBUG
 #include "level_debug.h"
 #include "ai/stalker/ai_stalker.h"
@@ -99,6 +100,7 @@ CLevel::CLevel() : IPureClient(Device.GetTimerGlobal())
 
     m_map_manager = xr_new<CMapManager>();
     m_game_task_manager = xr_new<CGameTaskManager>();
+    m_local_props = xr_new<CLocalPropManager>();
 
     //----------------------------------------------------
     m_bNeed_CrPr = false;
@@ -220,6 +222,7 @@ CLevel::~CLevel()
     //-----------------------------------------------------------
     xr_delete(m_map_manager);
     delete_data(m_game_task_manager);
+    xr_delete(m_local_props);
     //	xr_delete					(m_pFogOfWarMngr);
 
     // here we clean default trade params

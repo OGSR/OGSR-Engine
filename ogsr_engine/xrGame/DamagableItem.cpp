@@ -10,10 +10,13 @@ CDamagableItem::CDamagableItem()
 
 u16 CDamagableItem::DamageLevel()
 {
+    // [damage_items] value 0 (the configs' "unbreakable") gave 0 / 0 and a NaN cast to u16 (UB; 0 on x64 by luck)
+    if (m_max_health <= 0.f)
+        return 0;
     float health = Health();
     if (health < 0.f)
         health = 0.f;
-    u16 dl = u16((1.f - Health() / m_max_health) * m_levels_num);
+    u16 dl = u16((1.f - health / m_max_health) * m_levels_num);
 
     if (dl < m_levels_num)
         return dl;

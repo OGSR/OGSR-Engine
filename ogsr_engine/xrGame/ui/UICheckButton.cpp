@@ -7,6 +7,7 @@
 #include "UIXmlInit.h"
 #include "UIHint.h"
 #include "../../xr_3da/xr_input.h"
+#include "../string_table.h"
 
 CUICheckButton::CUICheckButton()
 {
@@ -23,6 +24,9 @@ void CUICheckButton::Update()
     CUI3tButton::Update();
     if (m_pDependControl)
         m_pDependControl->Enable(GetCheck());
+
+    if (m_opt_show_text_on_off)
+        TextItemControl()->SetTextST(GetCheck() ? CStringTable().translate("ui_mm_st_check_btn_on").c_str() : CStringTable().translate("ui_mm_st_check_btn_off").c_str());
 }
 
 void CUICheckButton::SetCurrentOptValue()

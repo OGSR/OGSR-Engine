@@ -55,6 +55,8 @@ public:
     }
     const Frect& GetTextureRect() const { return TextureRect; };
 
+    void ResetOriginalRect() { uFlags.set(flValidTextureRect, FALSE); }
+
     void SetNoShaderCache(const bool v) { uFlags.set(flNoShaderCache, v); }
 
     IC Fvector2 GetSize() { return vSize; }

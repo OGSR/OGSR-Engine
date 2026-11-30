@@ -5,7 +5,7 @@
 class light;
 class BendersMapResources;
 
-static void dummy(){}
+static void dummy() {}
 
 class CRenderTarget : public IRender_Target
 {
@@ -40,7 +40,6 @@ public:
     ref_rt rt_Base_Depth;
 
     // MRT-path
-
     ref_rt rt_Position; // 64bit,	fat	(x,y,z,?)				(eye-space)
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
     ref_rt rt_Velocity; // r2_RT_velocity
@@ -114,7 +113,6 @@ public:
 
 private:
     // OCCq
-
     ref_shader s_occq;
 
     // Accum
@@ -232,13 +230,16 @@ public:
 
     void u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& dest);
 
-    ID3DRenderTargetView* get_base_rt() const { return rt_base[0/*HW.CurrentBackBuffer*/]->pRT; }
+    ID3DRenderTargetView* get_base_rt() const { return rt_base[0]->pRT; }
     ID3DDepthStencilView* get_base_zb() const { return rt_Base_Depth->pZRT[CHW::IMM_CTX_ID]; }
 
     void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& _4, ID3DDepthStencilView* zb);
     void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, ID3DDepthStencilView* zb);
     void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, ID3DDepthStencilView* zb);
     void u_setrt(CBackend& cmd_list, u32 W, u32 H, ID3DRenderTargetView* _1, ID3DRenderTargetView* _2, ID3DRenderTargetView* _3, ID3DDepthStencilView* zb);
+
+    // the clip-space screen triangle with the current element, render targets and viewport (uv 0..1 over the viewport)
+    void DrawScreenTriangle(CBackend& cmd_list);
 
     void u_calc_tc_noise(CBackend& cmd_list, Fvector2& p0, Fvector2& p1);
     void u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1);
@@ -393,5 +394,4 @@ private:
 public:
     ID3D11Texture2D* m_ImguiTex{};
     ID3D11ShaderResourceView* m_ImguiSRV{};
-
 };

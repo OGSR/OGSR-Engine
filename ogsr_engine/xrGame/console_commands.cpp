@@ -7,6 +7,8 @@
 #include "xrMessages.h"
 #include "xrServer.h"
 #include "Level.h"
+#include "LocalProp.h"
+#include "WeaponShells.h"
 #include "ai_debug.h"
 #include "alife_simulator.h"
 #include "game_cl_base.h"
@@ -51,7 +53,15 @@
 #include "CharacterPhysicsSupport.h"
 #endif // DEBUG
 
+#include "ui/UIModel.h"
 #include <filesystem>
+
+// 3D item icons in inventory cells (CUICellItem::Update3DIcon; also [ui3d_cell_icons] enabled)
+extern BOOL g_ui3d_cell_icons;
+extern float g_ui3d_cell_icons_scale;
+
+// 3D models in UI: the projection of every model (CUIModel::IsOrthoEffective)
+constexpr xr_token ui3d_projection_token[] = {{"model", 0}, {"ortho", 1}, {"perspective", 2}, {nullptr, 0}};
 
 string_path g_last_saved_game;
 
@@ -66,6 +76,7 @@ extern float psHUD_FOV_def;
 extern float psSqueezeVelocity;
 
 extern int g_bHudAdjustMode;
+extern int g_car_manual_gearbox;
 extern int g_bHudAdjustItemIdx;
 extern float g_bHudAdjustDeltaPos;
 extern float g_bHudAdjustDeltaRot;
@@ -127,6 +138,20 @@ extern BOOL dbg_imotion_collide_debug;
 extern float dbg_imotion_draw_velocity_scale;
 #endif
 int g_AI_inactive_time = 0;
+
+// client-only props (LocalProp.h): live counts per cap group and per section
+class CCC_LocalPropsStats : public IConsole_Command
+{
+public:
+    CCC_LocalPropsStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
+    virtual void Execute(LPCSTR args)
+    {
+        if (g_pGameLevel)
+            Level().local_props().dump_stats();
+        else
+            Msg("! local_props_stats: no level");
+    }
+};
 
 class CCC_MemStats : public IConsole_Command
 {
@@ -266,7 +291,26 @@ public:
             }
         }
 
-        /*
+        
+        CStringTable().ReloadLanguage();
+
+        Device.seqUIReset.Process(rp_UIReset);
+
+        if (!g_pGameLevel)
+            return;
+
+        
+        for (u16 id = 0; id < 0xffff; id++)
+        {
+            auto* gameObj = Level().Objects.net_Find(id);
+            if (gameObj)
+            {
+                if (CInventoryItem* invItem = smart_cast<CInventoryItem*>(gameObj))
+                    invItem->ReloadNames();
+            }
+        }
+		
+		/*
         CStringTable().ReloadLanguage();
 
         if (IsMainMenuActive())
@@ -1474,6 +1518,14 @@ public:
     }
 };
 
+class CCC_UIRestart : public IConsole_Command
+{
+public:
+    CCC_UIRestart(LPCSTR name) : IConsole_Command(name) { bEmptyArgsHandled = TRUE; }
+
+    void Execute(LPCSTR args) override { Device.seqUIReset.Process(rp_UIReset); }
+};
+
 struct CCC_StartTimeSingle : public IConsole_Command
 {
     CCC_StartTimeSingle(LPCSTR N) : IConsole_Command(N) {};
@@ -1824,17 +1876,6 @@ public:
     }
 };
 
-class CCC_UI_Reload : public IConsole_Command
-{
-public:
-    CCC_UI_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR args) override
-    {
-        if (g_pGamePersistent && g_pGameLevel && Level().game)
-            HUD().OnScreenResolutionChanged();
-    }
-};
-
 #ifdef USE_MEMORY_VALIDATOR
 
 class CCC_DbgMemoryDump : public IConsole_Command
@@ -1918,6 +1959,8 @@ void CCC_RegisterCommands()
 
     CMD4(CCC_Float, "hud_fov", &psHUD_FOV_def, 0.1f, 0.99f);
     CMD4(CCC_Float, "fov", &g_fov, 5.0f, 180.0f);
+
+    CMD3(CCC_Mask, "g_3d_scopes", &psActorFlags, AF_3D_SCOPES);
 
     // Demo
     CMD1(CCC_DemoPlay, "demo_play");
@@ -2018,6 +2061,8 @@ void CCC_RegisterCommands()
     CMD1(CCC_TuneAttachableItem, "dbg_adjust_attachable_item");
     CMD1(CCC_TuneAttachableItemInSlot, "dbg_adjust_attachable_item_in_slot");
 
+    CMD4(CCC_Integer, "g_car_manual_gearbox", &g_car_manual_gearbox, 0, 1); // cars: shift gears by hand (Shift up, Ctrl down)
+
     // adjust mode support
     CMD4(CCC_Integer, "hud_adjust_mode", &g_bHudAdjustMode, 0, 11);
     CMD4(CCC_Float, "hud_adjust_delta_value", &g_bHudAdjustDeltaPos, 0.00005f, 1.f);
@@ -2052,7 +2097,6 @@ void CCC_RegisterCommands()
         CMD3(CCC_Mask, "g_unlimitedammo", &psActorFlags, AF_UNLIMITEDAMMO);
         CMD1(CCC_TimeFactor, "time_factor");
         CMD1(CCC_SetWeather, "set_weather");
-        CMD1(CCC_UI_Reload, "ui_reload");
         CMD3(CCC_Mask, "g_zones_dbg", &psActorFlags, AF_ZONES_DBG);
         CMD3(CCC_Mask, "g_vertex_dbg", &psActorFlags, AF_VERTEX_DBG);
     }
@@ -2233,6 +2277,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "con_sensitive", &g_console_sensitive, 0.01f, 1.0f);
     CMD4(CCC_Integer, "wpn_aim_toggle", &b_toggle_weapon_aim, 0, 1);
     //	CMD4(CCC_Integer,	"hud_old_style",			&g_old_style_ui_hud, 0, 1);
+    CMD1(CCC_UIRestart, "ui_restart");
 
 #ifdef DEBUG
     CMD4(CCC_Float, "ai_smart_cover_animation_speed_factor", &g_smart_cover_animation_speed_factor, .1f, 10.f);
@@ -2241,8 +2286,7 @@ void CCC_RegisterCommands()
 
     CMD4(CCC_Integer, "g_sleep_time", &psActorSleepTime, 1, 24);
 
-#pragma todo("SIMP: см. комментарии в CEntityAlive::get_new_local_point_on_mesh")
-//    CMD4(CCC_Integer, "ai_use_old_vision", &g_ai_use_old_vision, 0, 1);
+    CMD4(CCC_Integer, "ai_use_old_vision", &g_ai_use_old_vision, 0, 1);
 
     CMD4(CCC_Float, "ai_aim_predict_time", &g_aim_predict_time, 0.f, 10.f);
 
@@ -2281,6 +2325,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "g_cam_lookout_speed", &cam_LookoutSpeed, 1.0f, 4.0f);
 
     CMD3(CCC_Mask, "g_actor_shadow", &psActorFlags, AF_ACTOR_SHADOW);
+    CMD3(CCC_Mask, "g_car_driver_hands", &psActorFlags, AF_CAR_DRIVER_HANDS);
 
     CMD3(CCC_String, "slot_0", g_quick_use_slots[0], 32);
     CMD3(CCC_String, "slot_1", g_quick_use_slots[1], 32);
@@ -2300,4 +2345,20 @@ void CCC_RegisterCommands()
 
     extern BOOL bSenvironmentXrExport;
     CMD4(CCC_Integer, "senvironment_xr_export", &bSenvironmentXrExport, FALSE, TRUE);
+
+    // 3D models in UI (ui/UIModel.h) and 3D item icons in inventory cells (CUICellItem::Update3DIcon; also [ui3d_cell_icons] enabled)
+    CMD2(CCC_Bool, "g_3d_static_debug", &m_b3dStaticDebug);
+    CMD4(CCC_Integer, "ui3d_static_per_frame", &g_ui3d_static_per_frame, 1, 256);
+    CMD3(CCC_Token, "ui3d_projection", &g_ui3d_projection, ui3d_projection_token);
+    CMD2(CCC_Bool, "ui3d_tile_cache", &g_ui3d_tile_cache);
+    //CMD2(CCC_Bool, "ui3d_cell_icons", &g_ui3d_cell_icons);
+    CMD4(CCC_Float, "ui3d_cell_icons_scale", &g_ui3d_cell_icons_scale, 0.25f, 4.f);
+
+    // client-only props (LocalProp.h) and the 3D cases (WeaponShells.h)
+    CMD4(CCC_Integer, "g_local_props_max", &g_local_props_max, 1, 512);
+    CMD1(CCC_LocalPropsStats, "local_props_stats");
+    CMD4(CCC_Integer, "g_shells_3d", &g_shells_3d, 0, 1);
+    CMD4(CCC_Integer, "g_shells_3d_npc", &g_shells_3d_npc, 0, 1);
+    CMD4(CCC_Float, "g_shells_3d_npc_dist", &g_shells_3d_npc_dist, 0.f, 200.f);
+    CMD4(CCC_Integer, "g_shells_3d_max", &g_shells_3d_max, 1, 512);
 }

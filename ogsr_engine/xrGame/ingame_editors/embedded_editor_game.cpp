@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "embedded_editor_game.h"
 #include "imgui.h"
+#include "ui_base.h"
 
 //-- main rt game rt
 void CImGuiGameWnd::Render()
@@ -23,7 +24,11 @@ void CImGuiGameWnd::Render()
         imgSize.y = avail.x / texAspect;
     }
 
+    const ImVec2 imgPos = ImGui::GetCursorScreenPos();
     ::Render->DrawMainRTTexture(imgSize.x, imgSize.y);
+
+    //-- UI Editor window rects go over the game image, not over the whole ImGui viewport
+    UI().Debugger().DrawRects(imgPos, ImVec2{imgPos.x + imgSize.x, imgPos.y + imgSize.y});
 
     ImGui::End();
 }

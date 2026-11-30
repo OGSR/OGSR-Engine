@@ -14,7 +14,7 @@ CUICustomEdit::CUICustomEdit()
     TextItemControl()->SetVTextAlignment(valCenter);
     TextItemControl()->SetTextComplexMode(false);
     TextItemControl()->SetColoringMode(false);
-    TextItemControl()->SetCutWordsMode(true);
+    //TextItemControl()->SetCutWordsMode(true);
     TextItemControl()->SetUseNewLineMode(false);
 
     m_out_str[0] = NULL;

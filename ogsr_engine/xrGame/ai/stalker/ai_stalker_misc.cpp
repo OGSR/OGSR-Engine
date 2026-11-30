@@ -199,6 +199,9 @@ void CAI_Stalker::process_enemies()
             continue;
         }
 
+        if (!memory().visual().visible_now(member))
+            continue;
+
         memory().make_object_visible_somewhen(member->memory().enemy().selected());
         found = true;
         break;

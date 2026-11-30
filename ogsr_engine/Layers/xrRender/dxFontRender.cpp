@@ -18,7 +18,6 @@ void dxFontRender::Initialize(LPCSTR cShader, LPCSTR cTexture)
 }
 
 extern ENGINE_API BOOL g_bRendering;
-extern ENGINE_API Fvector2 g_current_font_scale;
 
 void dxFontRender::RenderFragment(CGameFont& owner, u32& i, bool shadow_mode, float dX, float dY, u32 length, u32 last)
 {
@@ -39,10 +38,10 @@ void dxFontRender::RenderFragment(CGameFont& owner, u32& i, bool shadow_mode, fl
 
         if (len)
         {
-            float X = float(iFloor(PS.x)) + dX;
-            float Y = float(iFloor(PS.y)) + dY;
+            float X = static_cast<float>(iFloor(PS.x)) + dX;
+            float Y = static_cast<float>(iFloor(PS.y)) + dY;
 
-            float S = PS.height * g_current_font_scale.y * owner.GetHeightScale(); // g_current_font_scale это еще один скейлинг шрифтов для pp эффектов похоже
+            const float S = PS.height * owner.GetCurrentHeightScale();
 
             float Y2 = Y + S;
             float fSize = 0;
@@ -54,8 +53,12 @@ void dxFontRender::RenderFragment(CGameFont& owner, u32& i, bool shadow_mode, fl
 
             switch (PS.align)
             {
-            case CGameFont::alCenter: X -= (iFloor(fSize * 0.5f)) * g_current_font_scale.x; break;
-            case CGameFont::alRight: X -= iFloor(fSize) * g_current_font_scale.x; break;
+            case CGameFont::alCenter:
+                X -= iFloor(fSize * 0.5f);
+                break;
+            case CGameFont::alRight:
+                X -= iFloor(fSize);
+                break;
             }
 
             u32 clr, clr2;
@@ -90,9 +93,9 @@ void dxFontRender::RenderFragment(CGameFont& owner, u32& i, bool shadow_mode, fl
 
             for (u32 j = 0; j < len; j++)
             {
-                const Fvector l = owner.IsMultibyte() ? owner.GetCharTC(wsStr[1 + j]) : owner.GetCharTC((u8)PS.string[j]);
+                const Fvector l = owner.IsMultibyte() ? owner.GetCharTC(wsStr[1 + j]) : owner.GetCharTC(static_cast<u8>(PS.string[j]));
 
-                const float scw = l.z * g_current_font_scale.x * owner.GetWidthScale();
+                const float scw = l.z * owner.GetCurrentWidthScale();
 
                 const float fTCWidth = l.z / owner.vTS.x;
 
@@ -117,14 +120,14 @@ void dxFontRender::RenderFragment(CGameFont& owner, u32& i, bool shadow_mode, fl
                 if (owner.IsMultibyte())
                 {
                     if (IsSpaceCharacter(wsStr[1 + j]))
-                        X += owner.GetfXStep() * owner.GetInterval().x * owner.GetWidthScale();
+                        X += owner.GetfXStep() * owner.GetInterval().x * owner.GetCurrentWidthScale();
                 }
             }
         }
     }
 
     // Unlock and draw
-    const u32 vCount = (u32)(v - start);
+    const u32 vCount = static_cast<u32>(v - start);
     RImplementation.Vertex.Unlock(vCount, pGeom.stride());
     if (vCount)
     {
@@ -146,8 +149,8 @@ void dxFontRender::OnRender(CGameFont& owner)
     if (!(owner.uFlags & CGameFont::fsValid))
     {
         CTexture* T = RCache.get_ActiveTexture(0);
-        owner.vTS.set((int)T->get_Width(), (int)T->get_Height());
-        owner.fTCHeight = owner.fHeight / float(owner.vTS.y);
+        owner.vTS.set(static_cast<int>(T->get_Width()), static_cast<int>(T->get_Height()));
+        owner.fTCHeight = owner.fHeight / static_cast<float>(owner.vTS.y);
         owner.uFlags |= CGameFont::fsValid;
     }
 
@@ -155,6 +158,7 @@ void dxFontRender::OnRender(CGameFont& owner)
     {
         // calculate first-fit
         int count = 1;
+
         u32 length = owner.SmartLength(owner.strings[i].string);
         while (i + count < owner.strings.size())
         {

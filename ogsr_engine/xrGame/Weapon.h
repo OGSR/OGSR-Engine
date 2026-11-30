@@ -11,6 +11,7 @@
 #include "firedeps.h"
 #include "game_cl_single.h"
 #include "first_bullet_controller.h"
+#include "..\Include/xrRender/Kinematics.h"
 
 #include "CameraRecoil.h"
 
@@ -23,6 +24,15 @@ class CParticlesObject;
 class CUIWindow;
 class CBinocularsVision;
 class CNightVisionEffector;
+
+using BlockedByAddonsSet = string_unordered_set<shared_str>;
+
+struct AttachableParams
+{
+    int x{};
+    int y{};
+    BlockedByAddonsSet blocked_by_addons;
+};
 
 class CWeapon : public CHudItemObject, public CShootingObject
 {
@@ -93,6 +103,7 @@ protected:
     ALife::_TIME_ID m_dwWeaponIndependencyTime;
 
     virtual bool IsHudModeNow() override;
+    void LoadScope(const shared_str& section);
 
 public:
     void signal_HideComplete();
@@ -106,6 +117,7 @@ public:
         eMisfire,
         eMagEmpty,
         eSwitch,
+        eFireMode,
     };
     enum EWeaponSubStates
     {
@@ -138,13 +150,17 @@ protected:
     BOOL m_bAutoSpawnAmmo;
 
 public:
-    bool IsGrenadeLauncherAttached() const;
-    bool IsScopeAttached() const;
-    bool IsSilencerAttached() const;
+    bool IsAddonAttached(ALife::EWeaponAddonStatus addon_status, int addon_state) const;
 
-    virtual bool GrenadeLauncherAttachable();
-    virtual bool ScopeAttachable();
-    virtual bool SilencerAttachable();
+    bool IsGrenadeLauncherAttached() const { return IsAddonAttached(m_eGrenadeLauncherStatus, m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher); }
+    bool IsScopeAttached() const { return IsAddonAttached(m_eScopeStatus, m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope); }
+    bool IsSilencerAttached() const { return IsAddonAttached(m_eSilencerStatus, m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer); }
+
+    virtual bool AddonAttachable(ALife::EWeaponAddonStatus addon_status) const;
+
+    virtual bool GrenadeLauncherAttachable() const { return AddonAttachable(m_eGrenadeLauncherStatus); }
+    virtual bool ScopeAttachable() const { return AddonAttachable(m_eScopeStatus); }
+    virtual bool SilencerAttachable() const { return AddonAttachable(m_eSilencerStatus); }
 
     ALife::EWeaponAddonStatus get_GrenadeLauncherStatus() const { return m_eGrenadeLauncherStatus; }
     ALife::EWeaponAddonStatus get_ScopeStatus() const { return m_eScopeStatus; }
@@ -152,48 +168,131 @@ public:
 
     virtual bool IsGrenadeMode() const { return false; }
 
-    virtual bool UseScopeTexture() { return true; };
+    virtual bool UseScopeTexture() { return !Is3dssEnabled() && m_UIScope; };
 
     // обновление видимости для косточек аддонов
     void UpdateAddonsVisibility();
     void UpdateHUDAddonsVisibility();
+
+    void UpdateAimOffsets();
+
+    // the addons stay on through a mechanic's upgrade (vanilla took them off into the inventory, where the grid pockets may have no room):
+    // Keep before the upgrade (flags off, nothing spawned), Restore after it (back on when still compatible, else into the inventory)
+    void UpgradeKeepAddons();
+    void UpgradeRestoreAddons();
+
+    void UpdateAddonsTransform(bool for_hud = false) override;
+    bool LoadScopeAttachParams(LPCSTR scope_section);
+
+    IC Fmatrix GetAddonMatrix(Fvector pos, Fvector rot)
+    {
+        Fmatrix buffer;
+        Fvector ypr = rot;
+        ypr.mul(PI / 180.f);
+        buffer.setHPB(ypr.x, ypr.y, ypr.z);
+        buffer.translate_over(pos);
+        return buffer;
+    }
+
+    IC void CalcAddonOffset(Fmatrix base_model_trans, IKinematics& base_model, shared_str bone_name, Fmatrix offset, Fmatrix& dest, float scale)
+    {
+        u16 bone_id = base_model.LL_BoneID(bone_name);
+        // a bone the model lacks (a mount named for the HUD model on the world one): the root, not a random matrix
+        if (bone_id == BI_NONE)
+            bone_id = base_model.LL_GetBoneRoot();
+        Fmatrix bone_trans = base_model.LL_GetTransform(bone_id);
+
+        Fmatrix base_trans;
+        base_trans.mul(base_model_trans, bone_trans);
+        dest.mul(base_trans, offset);
+        dest.mul(dest, Fmatrix().scale(scale, scale, scale));
+    }
+
     // инициализация свойств присоединенных аддонов
     virtual void InitAddons();
 
     // для отоброажения иконок апгрейдов в интерфейсе
-    int GetScopeX() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_x"); }
-    int GetScopeY() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_y"); }
-    int GetSilencerX() { return m_iSilencerX; }
-    int GetSilencerY() { return m_iSilencerY; }
-    int GetGrenadeLauncherX() { return m_iGrenadeLauncherX; }
-    int GetGrenadeLauncherY() { return m_iGrenadeLauncherY; }
+    int GetScopeX() const { return m_iScopeX * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
+    int GetScopeY() const { return m_iScopeY * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
+    int GetSilencerX() const { return m_iSilencerX * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
+    int GetSilencerY() const { return m_iSilencerY * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
+    int GetGrenadeLauncherX() const { return m_iGrenadeLauncherX * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
+    int GetGrenadeLauncherY() const { return m_iGrenadeLauncherY * (UI().inv_grid_kx() / UI().inv_grid_50_kx()); }
 
     const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
-    const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
+	// !!! cari0us -- проверить, есть ли смысл проверять m_scopes.size() или это бред, тем более есть ли смысл возвращать nullptr
+    const shared_str GetScopeName() const { return (m_scopes.size() ? pSettings->r_string(m_scopes[m_cur_scope], "scope_name") : nullptr); }
     const shared_str& GetSilencerName() const { return m_sSilencerName; }
 
     IC void ForceUpdateAmmo() { m_BriefInfo_CalcFrame = 0; }
 
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
-protected:
-    // состояние подключенных аддонов
-    u8 m_flagsAddOnState;
-
-    // возможность подключения различных аддонов
-    ALife::EWeaponAddonStatus m_eScopeStatus;
-    ALife::EWeaponAddonStatus m_eSilencerStatus;
-    ALife::EWeaponAddonStatus m_eGrenadeLauncherStatus;
 
     // названия секций подключаемых аддонов
     shared_str m_sScopeName;
     shared_str m_sSilencerName;
     shared_str m_sGrenadeLauncherName;
 
+    // Блокируется ли установка глушителя или ПГ какими-либо аддонами
+    BlockedByAddonsSet silencer_blocked_by_addons;
+    BlockedByAddonsSet grenade_launcher_blocked_by_addons;
+
+    string_unordered_map<shared_str, AttachableParams> m_sScopeParams;
+
+    shared_str m_sWpn_scope_bone;
+    shared_str m_sWpn_silencer_bone;
+    shared_str m_sWpn_launcher_bone;
+    shared_str m_sHud_wpn_scope_bone;
+    shared_str m_sHud_wpn_silencer_bone;
+    shared_str m_sHud_wpn_launcher_bone;
+
+    // Addon Attachments
+    bool m_scopeAttach{};
+    bool m_bNeedUpdateAddonsHudParams{};
+
+    Fvector m_scopeAttachOffset[2]{}, m_scopeHUDAttachOffset[2]{}; // pos, rot / world
+
+    float m_scopeAttachScale{}, m_scopeHUDAttachScale{};
+
+    shared_str m_scopeAttachVisual{}, m_scopeHUDAttachVisual{};
+    shared_str m_scopeAttachBone{}, m_scopeHUDAttachBone{};
+
+    IKinematics* m_scopeVisual{};
+    IKinematics* m_scopeHUDVisual{};
+    Fmatrix m_scopeAttachOffsetMatrix{}, m_scopeHUDAttachOffsetMatrix{};
+    Fmatrix m_scopeAttachTransform{}, m_scopeHUDAttachTransform{};
+    xr_vector<shared_str> m_cur_scope_hide_bones, m_cur_scope_show_bones, m_all_scope_bones;
+
+private:
+    xr_vector<shared_str> hidden_bones, shown_bones;
+    xr_vector<shared_str> hud_hidden_bones, hud_shown_bones;
+
+protected:
+    // состояние подключенных аддонов
+    u8 m_flagsAddOnState;
+    shared_str m_upgrade_scope, m_upgrade_silencer, m_upgrade_launcher; // addons kept through an upgrade (UpgradeKeepAddons)
+
+    // возможность подключения различных аддонов
+    ALife::EWeaponAddonStatus m_eScopeStatus;
+    ALife::EWeaponAddonStatus m_eSilencerStatus;
+    ALife::EWeaponAddonStatus m_eGrenadeLauncherStatus;
+
     // смещение иконов апгрейдов в инвентаре
     int m_iScopeX, m_iScopeY;
     int m_iSilencerX, m_iSilencerY;
     int m_iGrenadeLauncherX, m_iGrenadeLauncherY;
+
+public:
+    // Параметры ДОФа из секции оружия. Само управление ДОФом - в CActor::UpdateDof.
+    float GetDofTransitionTime() const { return m_dof_transition_time; }
+    const Fvector4& GetDofZoomParams() const { return Is3dssEnabled() ? m_dof_params_reload : m_dof_params_zoom; }
+    const Fvector4& GetDofReloadParams() const { return m_dof_params_reload; }
+
+private:
+    float m_dof_transition_time{0.6f};
+    Fvector4 m_dof_params_zoom{};
+    Fvector4 m_dof_params_reload{};
 
 protected:
     struct SZoomParams
@@ -208,6 +307,7 @@ protected:
         float m_fIronSightZoomFactor; // коэффициент увеличения прицеливания
         float m_fScopeZoomFactor; // коэффициент увеличения прицела
 
+        float m_fScopeInertionFactor{};
         //		Fvector			m_ZoomDof;
         //		Fvector4		m_ReloadDof;
         BOOL m_bUseDynamicZoom;
@@ -215,8 +315,38 @@ protected:
         shared_str m_sUseBinocularVision;
         CBinocularsVision* m_pVision;
         CNightVisionEffector* m_pNight_vision;
-
+		
+        bool m_bUseScopeZoom = false;
+        bool m_bUseScopeGrenadeZoom = false;
+        bool m_bScopeShowIndicators = true;
+        bool m_bIgnoreScopeTexture = false;
     } m_zoom_params;
+
+    struct S3DSSparams
+    {
+        //Если ноль, 3дсс прицел считается отключенным.
+        float m_f3dssHudFov{};
+
+        float reticle_size{4.f};
+        float eye_relief{4.f};
+        float exit_pupil{0.3f};
+        float ffp{0.f};
+        float min_zoom{0.f};
+        float zoom_factor{2.f};
+        float reflection_hue{0.f};
+        float image_type{0.f};
+        float reticle_type{0.f};
+        float dirt_intensity{0.f};
+        float chroma_power{0.02f};
+        float mark_number{0.f};
+        Fvector3 lens_color{1.f, 1.f, 1.f};
+
+        bool NVG_BLUR{false};
+        bool PARALLAX_SHADOW{true};
+        bool SEE_THROUGH{true};
+        bool THERMAL_PIXELATION{true};
+        bool CHROMATISM{true};
+    } m_3dss_params;
 
     // разрешить инерцию оружия в режиме прицеливания
     bool m_bZoomInertionAllow;
@@ -227,29 +357,32 @@ protected:
     CUIWindow* m_UIScope;
 
 public:
+    const char* saved_3dss_section{};
+    S3DSSparams& get_3dss_params() { return m_3dss_params; }
+
     IC bool IsZoomEnabled() const { return m_zoom_params.m_bZoomEnabled; }
     virtual void ZoomInc();
     virtual void ZoomDec();
     virtual void OnZoomIn();
     virtual void OnZoomOut();
     bool IsZoomed() const override { return m_zoom_params.m_bIsZoomModeNow; };
-    CUIWindow* ZoomTexture();
 
-    bool ZoomHideCrosshair() { return (m_zoom_params.m_bHideCrosshairInZoom || ZoomTexture()) && !psActorFlags.test(AF_CROSSHAIR_DBG); }
+    bool ZoomHideCrosshair() { return (m_zoom_params.m_bHideCrosshairInZoom || UseScopeTexture()) && !psActorFlags.test(AF_CROSSHAIR_DBG); }
 
     IC float GetZoomFactor() const { return m_zoom_params.m_fCurrentZoomFactor; }
     IC void SetZoomFactor(float f) { m_zoom_params.m_fCurrentZoomFactor = f; }
 
     virtual float CurrentZoomFactor();
     // показывает, что оружие находится в соостоянии поворота для приближенного прицеливания
-    bool IsRotatingToZoom() const { return m_fZoomRotationFactor < 1.f; }
-    float GetZRotatingFactor() const { return m_fZoomRotationFactor; } //--#SM+#--
+    bool IsRotatingToZoom() const { return (m_fZoomRotationFactor < 1.f); }
+    bool IsRotatingFromZoom() const { return m_fZoomRotationFactor > 0.f; }
 
     u8 GetCurrentHudOffsetIdx() const override;
     float GetHudFov() override;
 
     virtual float Weight() const;
     virtual u32 Cost() const;
+    float GetControlInertionFactor() const override;
 
 public:
     virtual EHandDependence HandDependence() const { return eHandDependence; }
@@ -279,7 +412,7 @@ public:
     Fvector vLoadedFirePoint2;
 
 private:
-    firedeps m_current_firedeps;
+    firedeps m_current_firedeps{};
 
 protected:
     virtual void UpdateFireDependencies_internal();
@@ -431,6 +564,7 @@ protected:
 
 public:
     IC int GetAmmoElapsed() const { return /*int(m_magazine.size())*/ iAmmoElapsed; }
+    virtual int GetAmmoElapsed2() const { return 0; }
     IC int GetAmmoMagSize() const { return iMagazineSize; }
     int GetSuitableAmmoTotal(bool use_item_to_spawn = false) const;
 
@@ -461,23 +595,8 @@ protected:
 
 public:
     xr_vector<shared_str> m_ammoTypes;
-    /*
-        struct SScopes
-        {
-            shared_str			m_sScopeName;
-            int					m_iScopeX;
-            int					m_iScopeY;
-        };
-        DEFINE_VECTOR(SScopes*, SCOPES_VECTOR, SCOPES_VECTOR_IT);
-        SCOPES_VECTOR			m_scopes;
 
-        u8						cur_scope;
-    */
-
-    using SCOPES_VECTOR = xr_vector<shared_str>;
-    using SCOPES_VECTOR_IT = SCOPES_VECTOR::iterator;
-
-    SCOPES_VECTOR m_scopes;
+    xr_vector<shared_str> m_scopes;
     u8 m_cur_scope;
 
     CWeaponAmmo* m_pCurrentAmmo;
@@ -530,6 +649,8 @@ private:
 
 
 public:
+    float GetZRotatingFactor() const { return m_fZoomRotationFactor; } //--#SM+#--
+    float GetZRotateTime() const { return m_fZoomRotateTime; }
     void on_a_hud_attach() override;
     void on_b_hud_detach() override;
 	
@@ -553,4 +674,7 @@ public:
     virtual void SetActivationSpeedOverride(Fvector const& speed);
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
+
+    bool Is3dssEnabled() const;
+    void Apply3dssParams() const;
 };

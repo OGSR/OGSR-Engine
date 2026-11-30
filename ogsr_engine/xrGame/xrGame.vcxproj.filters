@@ -1372,6 +1372,9 @@
     <Filter Include="AI\AScript\ScriptClasses\ScriptRenderDevice">
       <UniqueIdentifier>{ab9046cc-c09a-4d1f-85a4-47f00501e319}</UniqueIdentifier>
     </Filter>
+    <Filter Include="AI\AScript\ScriptClasses\RayQueryResult">
+      <UniqueIdentifier>{b1e1f5e8-30e0-4f6b-bc12-5e0d3d8ea2a1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="AI\AScript\ScriptClasses\ScriptSoundInfo">
       <UniqueIdentifier>{5361a80b-95e8-4aba-8e56-2e5b5c73fe26}</UniqueIdentifier>
     </Filter>
@@ -2328,6 +2331,12 @@
     </Filter>
     <Filter Include="Core\Client\Objects\zones\AmebaZone">
       <UniqueIdentifier>{83f26a1a-3c80-4d22-89e2-6ab7eb7d2f18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UI\3D">
+      <UniqueIdentifier>{a542ea40-146f-469c-9383-626f52c04193}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InGame Editors\3D_Icons Editor">
+      <UniqueIdentifier>{49d03dab-168c-44de-9bec-9db3ca4d0b46}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -4920,6 +4929,9 @@
     <ClInclude Include="script_render_device.h">
       <Filter>AI\AScript\ScriptClasses\ScriptRenderDevice</Filter>
     </ClInclude>
+    <ClInclude Include="script_rq_result.h">
+      <Filter>AI\AScript\ScriptClasses\RayQueryResult</Filter>
+    </ClInclude>
     <ClInclude Include="script_sound_info.h">
       <Filter>AI\AScript\ScriptClasses\ScriptSoundInfo</Filter>
     </ClInclude>
@@ -5460,6 +5472,12 @@
     <ClInclude Include="RocketLauncher.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher</Filter>
     </ClInclude>
+    <ClInclude Include="LocalProp.h">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
+    </ClInclude>
+    <ClInclude Include="WeaponShells.h">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
+    </ClInclude>
     <ClInclude Include="WeaponMagazined.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
     </ClInclude>
@@ -5734,6 +5752,9 @@
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClInclude>
     <ClInclude Include="CarLights.h">
+      <Filter>Core\Client\Objects\vehicles\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="car_gauges.h">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClInclude>
     <ClInclude Include="CarWeapon.h">
@@ -6587,6 +6608,22 @@
     </ClInclude>
     <ClInclude Include="graph_abstract_inline.h">
       <Filter>AI\ANavigation\GraphAbstract</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\UIIconParams.h">
+      <Filter>UI\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\UIMultiElement.h">
+      <Filter>UI\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="indoor_rooms.hpp" />
+    <ClInclude Include="ui\UI3dStatic.h">
+      <Filter>UI\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\UIModel.h">
+      <Filter>UI\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="ingame_editors\embedded_editor_ui3d.h">
+      <Filter>InGame Editors\3D_Icons Editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -7925,6 +7962,9 @@
     <ClCompile Include="script_render_device_script.cpp">
       <Filter>AI\AScript\ScriptClasses\ScriptRenderDevice</Filter>
     </ClCompile>
+    <ClCompile Include="script_rq_result.cpp">
+      <Filter>AI\AScript\ScriptClasses\RayQueryResult</Filter>
+    </ClCompile>
     <ClCompile Include="script_sound_info_script.cpp">
       <Filter>AI\AScript\ScriptClasses\ScriptSoundInfo</Filter>
     </ClCompile>
@@ -8432,6 +8472,12 @@
     <ClCompile Include="RocketLauncher.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher</Filter>
     </ClCompile>
+    <ClCompile Include="LocalProp.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
+    </ClCompile>
+    <ClCompile Include="WeaponShells.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
+    </ClCompile>
     <ClCompile Include="WeaponMagazined.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
     </ClCompile>
@@ -8768,6 +8814,9 @@
     <ClCompile Include="CarLights.cpp">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClCompile>
+    <ClCompile Include="car_gauges.cpp">
+      <Filter>Core\Client\Objects\vehicles\Car</Filter>
+    </ClCompile>
     <ClCompile Include="CarScript.cpp">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClCompile>
@@ -8775,6 +8824,12 @@
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClCompile>
     <ClCompile Include="CarWheels.cpp">
+      <Filter>Core\Client\Objects\vehicles\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="CarSuspension.cpp">
+      <Filter>Core\Client\Objects\vehicles\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="CarParts.cpp">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClCompile>
     <ClCompile Include="DBG_Car.cpp">
@@ -9338,6 +9393,9 @@
     <ClCompile Include="ui\UICellItemFactory.cpp">
       <Filter>UI\UIWindows\DragDrop</Filter>
     </ClCompile>
+    <ClCompile Include="ui\UICellItem_script.cpp">
+      <Filter>UI\UIWindows\DragDrop</Filter>
+    </ClCompile>
     <ClCompile Include="ui\UIDragDropListEx.cpp">
       <Filter>UI\UIWindows\DragDrop</Filter>
     </ClCompile>
@@ -9637,6 +9695,22 @@
     </ClCompile>
     <ClCompile Include="AmebaZone.cpp">
       <Filter>Core\Client\Objects\zones\AmebaZone</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\UIIconParams.cpp">
+      <Filter>UI\Common</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\UIMultiElement.cpp">
+      <Filter>UI\Common</Filter>
+    </ClCompile>
+    <ClCompile Include="indoor_rooms.cpp" />
+    <ClCompile Include="ui\UI3dStatic.cpp">
+      <Filter>UI\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\UIModel.cpp">
+      <Filter>UI\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="ingame_editors\embedded_editor_ui3d.cpp">
+      <Filter>InGame Editors\3D_Icons Editor</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

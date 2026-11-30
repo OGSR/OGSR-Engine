@@ -26,6 +26,8 @@
 
 #include "UIInventoryUtilities.h"
 #include "UIActorMenu.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include "UIItemInfo.h"
 #include "UIFrameLineWnd.h"
 #include "UI3tButton.h"
@@ -93,6 +95,8 @@ void CUIInventoryUpgradeWnd::Init()
 
     m_btn_repair = UIHelper::Create3tButton(uiXml, "repair_button", this);
 
+    m_condition_text = UIHelper::CreateTextWnd(uiXml, "condition_text", this, false); // Survivor
+
     LoadCellsBacks(uiXml);
     LoadSchemes(uiXml);
 }
@@ -100,42 +104,61 @@ void CUIInventoryUpgradeWnd::Init()
 void CUIInventoryUpgradeWnd::InitInventory(CInventoryItem* item, bool can_upgrade)
 {
     m_inv_item = item;
-    bool is_shader = false;
-    // Загружаем картинку
-    if (smart_cast<CWeapon*>(item))
-    {
-        is_shader = true;
-        m_item->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
-        if (smart_cast<CWeaponRPG7*>(item))
-            m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
-    }
-    else if (smart_cast<CCustomOutfit*>(item) || smart_cast<CHelmet*>(item))
-    {
-        is_shader = true;
-        m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
-    }
 
-    if (m_item && is_shader)
+    static const bool enabled_3d = READ_IF_EXISTS(pSettings, r_bool, "ui3d_cell_icons", "enabled_for_upgrades", false);
+    if (enabled_3d)
     {
-        Irect item_upgrade_grid_rect = item->GetUpgrIconRect();
-        Frect texture_rect;
-        texture_rect.lt.set(item_upgrade_grid_rect.x1, item_upgrade_grid_rect.y1);
-        texture_rect.rb.set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
-        texture_rect.rb.add(texture_rect.lt);
-        m_item->GetUIStaticItem().SetTextureRect(texture_rect);
-        m_item->TextureOn();
-        m_item->SetStretchTexture(true);
-        Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
-        if (UI().is_widescreen())
-            v_r.x *= 0.8f;
-
-        m_item->GetUIStaticItem().SetSize(v_r);
-        m_item->SetWidth(v_r.x);
-        m_item->SetHeight(v_r.y);
-        m_item->Show(true);
+        //
+        // the item's cell in icon mode (its 3D model with the attached addons, or the 2D icon)
+        m_item->DetachAll();
+        if (item)
+        {
+            CUICellItem* cell = create_icon_cell_item(item);
+            cell->SetAutoDelete(true);
+            cell->SetWindowName(item_icon_cell_name);
+            cell->InitIcon(m_item);
+        }
+        m_item->Show(item != nullptr);
     }
     else
-        m_item->Show(false);
+    {
+        bool is_shader = false;
+        // Загружаем картинку
+        if (smart_cast<CWeapon*>(item))
+        {
+            is_shader = true;
+            m_item->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
+            if (smart_cast<CWeaponRPG7*>(item))
+                m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
+        }
+        else if (smart_cast<CCustomOutfit*>(item) || smart_cast<CHelmet*>(item))
+        {
+            is_shader = true;
+            m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
+        }
+
+        if (m_item && is_shader)
+        {
+            Irect item_upgrade_grid_rect = item->GetUpgrIconRect();
+            Frect texture_rect;
+            texture_rect.lt.set(item_upgrade_grid_rect.x1, item_upgrade_grid_rect.y1);
+            texture_rect.rb.set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
+            texture_rect.rb.add(texture_rect.lt);
+            m_item->GetUIStaticItem().SetTextureRect(texture_rect);
+            m_item->TextureOn();
+            m_item->SetStretchTexture(true);
+            Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
+            if (UI().is_widescreen())
+                v_r.x *= 0.8f;
+
+            m_item->GetUIStaticItem().SetSize(v_r);
+            m_item->SetWidth(v_r.x);
+            m_item->SetHeight(v_r.y);
+            m_item->Show(true);
+        }
+        else
+            m_item->Show(false);
+    }
 
     m_scheme_wnd->DetachAll();
     m_scheme_wnd->Show(false);
@@ -160,7 +183,22 @@ void CUIInventoryUpgradeWnd::Show(bool status)
     UpdateAllUpgrades();
 }
 
-void CUIInventoryUpgradeWnd::Update() { inherited::Update(); }
+void CUIInventoryUpgradeWnd::Update()
+{
+    inherited::Update();
+    if (m_condition_text) // Survivor: item condition under the repair button
+    {
+        const int cond = m_inv_item ? iFloor(m_inv_item->GetCondition() * 100.0f + 0.5f) : -1;
+        if (cond != m_condition_value)
+        {
+            m_condition_value = cond;
+            string64 buf{};
+            if (cond >= 0)
+                xr_sprintf(buf, "%s %d%%", CStringTable().translate("st_surv_condition").c_str(), cond);
+            m_condition_text->SetText(buf);
+        }
+    }
+}
 
 void CUIInventoryUpgradeWnd::Reset()
 {

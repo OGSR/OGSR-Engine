@@ -10,6 +10,7 @@
 CWeaponShotgun::CWeaponShotgun()
 {
     m_eSoundClose = ESoundTypes(SOUND_TYPE_WEAPON_SHOOTING);
+    m_eSoundOpen = ESoundTypes(SOUND_TYPE_WEAPON_SHOOTING);
     m_eSoundAddCartridge = ESoundTypes(SOUND_TYPE_WEAPON_SHOOTING);
 }
 
@@ -28,10 +29,10 @@ void CWeaponShotgun::Load(LPCSTR section)
     if (m_bTriStateReload)
     {
         m_sounds.LoadSound(section, "snd_open_weapon", "sndOpen", false, m_eSoundOpen);
-
         m_sounds.LoadSound(section, "snd_add_cartridge", "sndAddCartridge", false, m_eSoundAddCartridge);
-
         m_sounds.LoadSound(section, "snd_close_weapon", "sndClose", false, m_eSoundClose);
+        if (pSettings->line_exist(section, "snd_open_weapon_empty"))
+            m_sounds.LoadSound(section, "snd_open_weapon_empty", "sndOpenEmpty", false, m_eSoundOpen);
     };
 }
 
@@ -48,8 +49,9 @@ bool CWeaponShotgun::Action(u16 cmd, u32 flags)
 
     if (m_bTriStateReload && GetState() == eReload && cmd == kWPN_FIRE && flags & CMD_START && m_sub_state == eSubstateReloadInProcess) // остановить перезагрузку
     {
-        AddCartridge(1);
-        m_sub_state = eSubstateReloadEnd;
+        //AddCartridge(1);
+        //m_sub_state = eSubstateReloadEnd;
+        m_bIsCancelReloadNow = true;
         return true;
     }
     return false;
@@ -69,7 +71,7 @@ void CWeaponShotgun::OnAnimationEnd(u32 state)
     break;
 
     case eSubstateReloadInProcess: {
-        if (0 != AddCartridge(1))
+        if (0 != AddCartridge(1) || m_bIsCancelReloadNow)
         {
             m_sub_state = eSubstateReloadEnd;
         }
@@ -80,6 +82,7 @@ void CWeaponShotgun::OnAnimationEnd(u32 state)
     case eSubstateReloadEnd: {
         m_sub_state = eSubstateReloadBegin;
         SwitchState(eIdle);
+        m_bIsCancelReloadNow = false;
     }
     break;
     };
@@ -137,7 +140,11 @@ void CWeaponShotgun::OnStateSwitch(u32 S, u32 oldState)
 
 void CWeaponShotgun::switch2_StartReload()
 {
-    PlaySound("sndOpen", get_LastFP());
+    if ((iAmmoElapsed == 0) && m_sounds.FindSoundItem("sndOpenEmpty", false))
+        PlaySound("sndOpenEmpty", get_LastFP());
+    else
+        PlaySound("sndOpen", get_LastFP());
+
     PlayAnimOpenWeapon();
     SetPending(TRUE);
 }
@@ -158,44 +165,18 @@ void CWeaponShotgun::switch2_EndReload()
 
 void CWeaponShotgun::PlayAnimOpenWeapon()
 {
-    VERIFY(GetState() == eReload);
-    PlayHUDMotion("anm_open", FALSE, this, GetState());
+    if (GetState() == eReload)
+        PlayHUDMotionSuffix({"anm_open"}, false, GetState());
 }
 void CWeaponShotgun::PlayAnimAddOneCartridgeWeapon()
 {
-    VERIFY(GetState() == eReload);
-    PlayHUDMotion("anm_add_cartridge", FALSE, this, GetState());
+    if (GetState() == eReload)
+        PlayHUDMotionSuffix({"anm_add_cartridge"}, false, GetState());
 }
 void CWeaponShotgun::PlayAnimCloseWeapon()
 {
-    VERIFY(GetState() == eReload);
-
-    PlayHUDMotion("anm_close", FALSE, this, GetState());
-}
-
-bool CWeaponShotgun::HaveCartridgeInInventory(u8 cnt)
-{
-    if (unlimited_ammo())
-        return true;
-    if (!m_pInventory)
-        return false;
-
-    u32 ac = GetAmmoCount(m_ammoType);
-    if (ac < cnt)
-    {
-        for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
-        {
-            if (m_ammoType == i)
-                continue;
-            ac += GetAmmoCount(i);
-            if (ac >= cnt)
-            {
-                m_ammoType = i;
-                break;
-            }
-        }
-    }
-    return ac >= cnt;
+    if (GetState() == eReload)
+        PlayHUDMotionSuffix({"anm_close_weapon", "anm_close"}, false, GetState());
 }
 
 u8 CWeaponShotgun::AddCartridge(u8 cnt)

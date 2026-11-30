@@ -3,6 +3,7 @@
 #include "Weapon.h"
 #include "HudSound.h"
 #include "ai_sounds.h"
+#include "WeaponShells.h"
 
 class ENGINE_API CMotionDef;
 
@@ -41,6 +42,7 @@ protected:
     virtual void switch2_Idle();
     virtual void switch2_Fire();
     virtual void switch2_Empty();
+    virtual void switch2_FireMode();
     virtual void switch2_Reload();
     virtual void switch2_Hiding();
     virtual void switch2_Hidden();
@@ -92,13 +94,23 @@ public:
     virtual bool CanAttach(PIItem pIItem);
     virtual bool CanDetach(const char* item_section_name);
 
+    virtual bool AttachIsBlockedByAnotherAddon(const shared_str& addon_name);
+
     virtual void InitAddons();
+    virtual void InitZoomParams(LPCSTR section, bool useTexture);
+    void Load3dssParams(LPCSTR section);
 
     virtual bool Action(u16 cmd, u32 flags);
     bool IsAmmoAvailable();
     virtual void UnloadMagazine(bool spawn_ammo = true);
 
     virtual bool GetBriefInfo(II_BriefInfo& info);
+
+    bool HaveCartridgeInInventory(u8 cnt, u8 ammo_type = undefined_ammo_type);
+    u8 GetAvailableCartridgesToLoad(bool full_reload, u8 ammo_type = undefined_ammo_type);
+			
+    std::string AddSuffixName(std::string M, std::string suffix, std::string test_suffix = "");
+    std::string NeedAddSuffix(const char* M) override;
 
 public:
     virtual bool SwitchMode();
@@ -144,31 +156,62 @@ protected:
     // Использовать ли 2D гильзы в виде партиклов
     bool m_bUse2DShells;
 
+    // 3D cases (WeaponShells.h): a local prop per shot for ammo with shell3d_sect, instead of the shell particles
+    shell3d::eject_params m_shell3d_world;
+    shell3d::eject_params m_shell3d_hud;
+    bool m_shell3d_enable{true};
+    bool m_shell3d_drop_on_reload{}; // no case on the shot: the spent cases fall at the reload (break action, revolvers)
+    u32 m_shell3d_timeout{}; // ms from the shot to the eject (bolt / pump action)
+    u32 m_shell3d_reload_delay{}; // ms from the reload start to the drop of the spent cases
+    bool m_shell3d_drop_on_unjam{};
+    u32 m_shell3d_timeout_unjam{};
+
+    struct shell3d_pending
+    {
+        u32 time;
+        shared_str section;
+    };
+    xr_vector<shell3d_pending> m_shell3d_queue; // timed ejects, launched by UpdateShells3d
+    xr_vector<shared_str> m_shell3d_spent; // shell3d_drop_on_reload: cases of the shots since the last reload (not saved)
+
+    void LoadShells3d(LPCSTR section);
+    // true: a case went or is pending (or the NPC gate skipped it), the particles are not played
+    bool LaunchShell3d(const Fvector& play_pos);
+    bool EjectShell3d(LPCSTR shell_sect);
+    void UpdateShells3d();
+    void OnStateSwitchShells3d(u32 S);
+
+    // Добавлять ли к имени анимаций число оставшихся патронов (_2, _1, _0)
+    bool m_bSuffixMagSize;
+
 public:
     virtual void OnZoomIn();
     virtual void OnZoomOut();
     void OnNextFireMode(bool opt = false);
     void OnPrevFireMode(bool opt = false);
-    bool HasFireModes() { return m_bHasDifferentFireModes; };
-    virtual int GetCurrentFireMode() { return m_aFireModes[m_iCurFireMode]; };
+    bool HasFireModes() const { return m_bHasDifferentFireModes; };
+    virtual int GetCurrentFireMode() { return HasFireModes() ? m_aFireModes[m_iCurFireMode] : 1; };
+    virtual bool GetSuffixMagSize() { return m_bSuffixMagSize; };
 
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);
 
 protected:
     virtual bool install_upgrade_impl(LPCSTR section, bool test);
-
-protected:
     virtual bool AllowFireWhileWorking() { return false; }
 
     // виртуальные функции для проигрывания анимации HUD
     virtual void PlayAnimShow();
     virtual void PlayAnimHide();
     virtual void PlayAnimReload();
-    virtual void PlayAnimIdle();
+
+    bool AutoreloadingEnabled{};
+    bool CartridgeInTheChamberEnabled{};
+    bool ZoomOutAfterShoot{};
+    u32 CartridgeInTheChamber{};
+
     virtual void PlayAnimShoot();
     virtual void PlayReloadSound();
-    virtual void PlayAnimAim();
 
     virtual int ShotsFired() { return m_iShotNum; }
     virtual float GetWeaponDeterioration();

@@ -64,6 +64,39 @@ void CCarDamageParticles::Play2(CCar* car)
     }
 }
 
+// by name: a bone listed in both particle_bones1 and particle_bones2 keeps the other effect
+void CCarDamageParticles::Stop1(CCar* car)
+{
+    if (*m_car_damage_particles1)
+    {
+        BIDS_I i = bones1.begin(), e = bones1.end();
+        for (; e != i; ++i)
+            car->StopParticles(m_car_damage_particles1, *i, false);
+    }
+}
+
+void CCarDamageParticles::Stop2(CCar* car)
+{
+    if (*m_car_damage_particles2)
+    {
+        BIDS_I i = bones2.begin(), e = bones2.end();
+        for (; e != i; ++i)
+            car->StopParticles(m_car_damage_particles2, *i, false);
+    }
+}
+
+void CCarDamageParticles::StopWheel1(CCar* car, u16 bone_id)
+{
+    if (*m_wheels_damage_particles1)
+        car->StopParticles(m_wheels_damage_particles1, bone_id, false);
+}
+
+void CCarDamageParticles::StopWheel2(CCar* car, u16 bone_id)
+{
+    if (*m_wheels_damage_particles2)
+        car->StopParticles(m_wheels_damage_particles2, bone_id, false);
+}
+
 void CCarDamageParticles::PlayWheel1(CCar* car, u16 bone_id)
 {
     VERIFY(!physics_world()->Processing());

@@ -7,6 +7,7 @@
 #include "../CustomOutfit.h"
 #include "../ActorHelmet.h"
 #include "../Inventory.h"
+#include "../Car.h"
 #include "../RadioactiveZone.h"
 
 #include "UIStatic.h"
@@ -16,6 +17,8 @@
 #include "UIHelper.h"
 #include "ui_arrow.h"
 #include "UIInventoryUtilities.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
 #include "CustomDetector.h"
 #include "../ai/monsters/basemonster/base_monster.h"
 #include "../PDA.h"
@@ -314,16 +317,24 @@ void CUIHudStatesWnd::UpdateHealth(CActor* actor)
 void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 {
     PIItem item = actor->inventory().ActiveItem();
-    if (item)
+    // in a car with the turret on: the turret's ammo (the rounds in the trunk) instead of the hidden weapon's
+    CCar* car = smart_cast<CCar*>(actor->Holder());
+    const bool turret = car && car->GetTurretBriefInfo(m_item_info);
+    if (turret)
+        item = nullptr;
+    if (turret || item)
     {
-        if (m_b_force_update)
+        if (item)
         {
-            if (item->cast_weapon())
-                item->cast_weapon()->ForceUpdateAmmo();
-            m_b_force_update = false;
-        }
+            if (m_b_force_update)
+            {
+                if (item->cast_weapon())
+                    item->cast_weapon()->ForceUpdateAmmo();
+                m_b_force_update = false;
+            }
 
-        item->GetBriefInfo(m_item_info);
+            item->GetBriefInfo(m_item_info);
+        }
 
         //		UIWeaponBack.SetText		( str_name.c_str() );
         if (m_ui_weapon_icon)
@@ -422,31 +433,38 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 
 void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)
 {
-    if (!sect_name.size())
+    if (sect_name.empty())
     {
         m_ui_weapon_icon->Show(false);
         return;
     }
     m_ui_weapon_icon->Show(true);
+    // the same icon: kept (called every frame)
+    if (sect_name == m_ammo_icon_section)
+        return;
+    m_ammo_icon_section = sect_name;
 
-    Frect texture_rect;
-    texture_rect.x1 = pSettings->r_float(sect_name, "inv_grid_x") * INV_GRID_WIDTH;
-    texture_rect.y1 = pSettings->r_float(sect_name, "inv_grid_y") * INV_GRID_HEIGHT;
-    texture_rect.x2 = pSettings->r_float(sect_name, "inv_grid_width") * INV_GRID_WIDTH;
-    texture_rect.y2 = pSettings->r_float(sect_name, "inv_grid_height") * INV_GRID_HEIGHT;
-    texture_rect.rb.add(texture_rect.lt);
-    m_ui_weapon_icon->GetUIStaticItem().SetTextureRect(texture_rect);
-    m_ui_weapon_icon->SetStretchTexture(true);
+    // properties used by inventory menu
+    CIconParams icon_params(sect_name);
 
-    float h = texture_rect.height() * 0.8f;
-    float w = texture_rect.width() * 0.8f;
+    const float iGridWidth = icon_params.grid_width;
 
-    // now perform only width scale for ammo, which (W)size >2
-    if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-        w = INV_GRID_WIDTH * 1.5f;
+    const float w = (std::clamp(iGridWidth, 1.f, 2.f) * UI().inv_grid_50_kx()) * UI().get_current_kx() * 0.8;
+    const float h = UI().inv_grid_50_kx() * 0.8;
+    m_ui_weapon_icon->SetWndSize(Fvector2().set(w, h));
 
-    m_ui_weapon_icon->SetWidth(w * UI().get_current_kx());
-    m_ui_weapon_icon->SetHeight(h);
+    // the icon is the section's cell in icon mode (its 3D model or 2D icon), fitted into the static; a section that is not an item: the 2D icon
+    m_ui_weapon_icon->DetachAll();
+    if (is_cell_item_section(sect_name.c_str()))
+    {
+        m_ui_weapon_icon->TextureOff();
+        CUICellItem* cell = create_cell_item(sect_name);
+        cell->SetAutoDelete(true);
+        cell->SetWindowName(item_icon_cell_name);
+        cell->InitIcon(m_ui_weapon_icon);
+    }
+    else
+        icon_params.set_shader(m_ui_weapon_icon);
 }
 // ------------------------------------------------------------------------------------------------
 void CUIHudStatesWnd::UpdateZones()
@@ -633,7 +651,7 @@ void CUIHudStatesWnd::UpdateIndicatorType(CActor* actor, ALife::EInfluenceType t
     protect += (helmet) ? helmet->GetDefHitTypeProtection(hit_type) : 0.0f;
     protect += actor->GetProtection_ArtefactsOnBelt(hit_type);
 
-    CEntityCondition::BOOSTER_MAP cur_booster_influences = actor->conditions().GetCurBoosterInfluences();
+    auto& cur_booster_influences = actor->conditions().GetCurBoosterInfluences();
     CEntityCondition::BOOSTER_MAP::const_iterator it;
     if (hit_type == ALife::eHitTypeChemicalBurn)
     {
@@ -789,7 +807,7 @@ void CUIHudStatesWnd::FakeUpdateIndicatorType(u8 t, float power)
     protect += (helmet) ? helmet->GetDefHitTypeProtection(hit_type) : 0.0f;
     protect += actor->GetProtection_ArtefactsOnBelt(hit_type);
 
-    CEntityCondition::BOOSTER_MAP cur_booster_influences = actor->conditions().GetCurBoosterInfluences();
+    auto& cur_booster_influences = actor->conditions().GetCurBoosterInfluences();
     CEntityCondition::BOOSTER_MAP::const_iterator it;
     if (hit_type == ALife::eHitTypeChemicalBurn)
     {

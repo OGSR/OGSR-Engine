@@ -34,6 +34,7 @@
 #include "../PDA.h"
 
 #include "../actor_defs.h"
+#include "../WeaponMagazinedWGrenade.h"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id);
 
@@ -771,7 +772,7 @@ bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
 {
     PIItem iitem = (PIItem)itm->m_pData;
     CEatableItemObject* eat_item = smart_cast<CEatableItemObject*>(iitem);
-    if (!eat_item)
+    if (!eat_item || !eat_item->m_bQuickSlotAllowed)
         return false;
 
     Ivector2 iWH = iitem->GetInvGridRect().rb;
@@ -780,8 +781,12 @@ bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
 
     if (m_pQuickSlot)
     {
-        u8 slot_idx = u8(m_pQuickSlot->PickCell(GetUICursor().GetCursorPosition()).x);
+        u8 slot_idx = u8(b_quick_vert ? m_pQuickSlot->PickCell(GetUICursor().GetCursorPosition()).y : m_pQuickSlot->PickCell(GetUICursor().GetCursorPosition()).x);
+
         if (slot_idx == 255)
+            return false;
+
+        if (!m_pQuickSlot->CanSetItem(itm))
             return false;
 
         m_pQuickSlot->SetItem(create_cell_item(iitem), GetUICursor().GetCursorPosition());
@@ -939,15 +944,23 @@ void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, b
 
     if (smart_cast<CWeaponMagazined*>(pWeapon))
     {
-        bool ammo_present = (pWeapon->GetAmmoElapsed() != 0);
+        auto WpnMagazWgl = smart_cast<CWeaponMagazinedWGrenade*>(pWeapon);
+        bool b = pWeapon->GetAmmoElapsed() > 0 || (WpnMagazWgl && !WpnMagazWgl->m_magazine2.empty());
 
-        for (u32 i = 0; !ammo_present && i < cell_item->ChildsCount(); ++i)
+        if (!b)
         {
-            CWeaponMagazined* weap_mag = smart_cast<CWeaponMagazined*>((CWeapon*)cell_item->Child(i)->m_pData);
-            ammo_present = weap_mag && weap_mag->GetAmmoElapsed() != 0;
+            for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
+            {
+                auto pWeaponChild = static_cast<CWeaponMagazined*>(cell_item->Child(i)->m_pData);
+                auto WpnMagazWglChild = smart_cast<CWeaponMagazinedWGrenade*>(pWeaponChild);
+                if (pWeaponChild->GetAmmoElapsed() > 0 || (WpnMagazWglChild && !WpnMagazWglChild->m_magazine2.empty()))
+                {
+                    b = true;
+                    break; // for
+                }
+            }
         }
-
-        if (ammo_present)
+        if (b)
         {
             m_UIPropertiesBox->AddItem("st_unload_magazine", nullptr, INVENTORY_UNLOAD_MAGAZINE);
             b_show = true;

@@ -80,7 +80,7 @@ void CArtefact::Load(LPCSTR section)
     }
     m_bCanSpawnZone = !!pSettings->line_exist("artefact_spawn_zones", section);
     m_af_rank = READ_IF_EXISTS(pSettings, r_u8, section, "af_rank", 0);
-    m_additional_weight = pSettings->r_float(section, "additional_inventory_weight");
+    m_additional_weight = READ_IF_EXISTS(pSettings, r_float, section, "additional_inventory_weight", 0.0f);
 }
 
 BOOL CArtefact::net_Spawn(CSE_Abstract* DC)
@@ -89,6 +89,7 @@ BOOL CArtefact::net_Spawn(CSE_Abstract* DC)
         m_detectorObj = xr_new<SArtefactDetectorsSupport>(this);
 
     BOOL result = inherited::net_Spawn(DC);
+
     SwitchAfParticles(true);
 
     if (m_bLightsEnabled)
@@ -101,7 +102,7 @@ BOOL CArtefact::net_Spawn(CSE_Abstract* DC)
 
     m_CarringBoneID = u16(-1);
     IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
-    if (K)
+    if (K && K->ID_Cycle_Safe("idle"))
         K->PlayCycle("idle");
 
     o_fastmode = true; // start initially with fast-mode enabled
@@ -129,7 +130,9 @@ void CArtefact::OnH_A_Chield()
     inherited::OnH_A_Chield();
 
     StopLights();
+
     SwitchAfParticles(false);
+
     if (m_detectorObj)
     {
         m_detectorObj->m_currPatrolPath = nullptr;
@@ -244,11 +247,11 @@ void CArtefact::StartLights()
     if (!m_bLightsEnabled)
         return;
 
-    bool const b_light_shadow = !!pSettings->r_bool(cNameSect(), "idle_light_shadow");
-
+    bool const b_light_shadow = !!READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "idle_light_shadow", false);
     m_pTrailLight->set_shadow(b_light_shadow);
 
     m_pTrailLight->set_color(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b);
+
     m_pTrailLight->set_range(m_fTrailLightRange);
     m_pTrailLight->set_position(Position());
     m_pTrailLight->set_active(true);
@@ -397,15 +400,16 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
     switch (S)
     {
     case eShowing: {
-        PlayHUDMotion("anm_show", FALSE, this, S);
+        PlayHUDMotion({"anm_show"}, false, S);
     }
     break;
     case eHiding: {
-        PlayHUDMotion("anm_hide", FALSE, this, S);
+        if (oldState != eHiding)
+            PlayHUDMotion({"anm_hide"}, false, S);
     }
     break;
     case eActivating: {
-        PlayHUDMotion("anm_activate", FALSE, this, S);
+        PlayHUDMotion({"anm_activate"}, false, S);
     }
     break;
     case eIdle: {
@@ -415,7 +419,7 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
     };
 }
 
-void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", FALSE, nullptr, eIdle); }
+void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", false, eIdle); }
 
 void CArtefact::OnAnimationEnd(u32 state)
 {
@@ -499,19 +503,25 @@ void SArtefactDetectorsSupport::SetVisible(bool b)
 
     if (b)
     {
-        LPCSTR curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_particles" : "det_hide_particles");
+        LPCSTR curr = nullptr;
 
-        IKinematics* K = smart_cast<IKinematics*>(m_parent->Visual());
-        R_ASSERT2(K, m_parent->cNameSect().c_str());
-        LPCSTR bone = pSettings->r_string(m_parent->cNameSect().c_str(), "particles_bone");
-        u16 bone_id = K->LL_BoneID(bone);
-        R_ASSERT2(bone_id != BI_NONE, bone);
+        if (pSettings->line_exist(m_parent->cNameSect().c_str(), (b) ? "det_show_particles" : "det_hide_particles"))
+            curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_particles" : "det_hide_particles");
 
-        m_parent->CParticlesPlayer::StartParticles(curr, bone_id, Fvector().set(0, 1, 0), m_parent->ID());
+        if (curr)
+        {
+            IKinematics* K = smart_cast<IKinematics*>(m_parent->Visual());
+            R_ASSERT2(K, m_parent->cNameSect().c_str());
+            LPCSTR bone = pSettings->r_string(m_parent->cNameSect().c_str(), "particles_bone");
+            u16 bone_id = K->LL_BoneID(bone);
+            R_ASSERT2(bone_id != BI_NONE, bone);
 
-        curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_snd" : "det_hide_snd");
-        m_sound.create(curr, st_Effect, sg_SourceType);
-        m_sound.play_at_pos(0, m_parent->Position(), 0);
+            m_parent->CParticlesPlayer::StartParticles(curr, bone_id, Fvector().set(0, 1, 0), m_parent->ID());
+
+            curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_snd" : "det_hide_snd");
+            m_sound.create(curr, st_Effect, sg_SourceType);
+            m_sound.play_at_pos(0, m_parent->Position(), 0);
+        }
     }
 
     m_parent->setVisible(b);
@@ -520,7 +530,13 @@ void SArtefactDetectorsSupport::SetVisible(bool b)
 
 void SArtefactDetectorsSupport::Blink()
 {
-    LPCSTR curr = pSettings->r_string(m_parent->cNameSect().c_str(), "det_show_particles");
+    LPCSTR curr = nullptr;
+
+    if (pSettings->line_exist(m_parent->cNameSect().c_str(), "det_show_particles"))
+        curr = pSettings->r_string(m_parent->cNameSect().c_str(), "det_show_particles");
+
+    if (!curr)
+        return;
 
     IKinematics* K = smart_cast<IKinematics*>(m_parent->Visual());
     R_ASSERT2(K, m_parent->cNameSect().c_str());

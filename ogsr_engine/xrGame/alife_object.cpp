@@ -31,11 +31,13 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
         for (u32 k = 0, j; ini.r_line("spawn", k, &N, &V); k++)
         {
             VERIFY(xr_strlen(N));
+            if (!pSettings->section_exist(N))
+                continue;
 
-            float f_cond = 1.0f;
-            bool bScope = false;
-            bool bSilencer = false;
-            bool bLauncher = false;
+            shared_str scope_name{};
+            bool bScope{}, bSilencer{}, bLauncher{};
+
+            float f_cond = 1.f;
 
             j = 1;
             p = 1.f;
@@ -47,9 +49,26 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                 if (!j)
                     j = 1;
 
-                bScope = (nullptr != strstr(V, "scope"));
+                bScope = (nullptr != strstr(V, "scope")) && pSettings->r_u8(N, "scope_status") == ALife::eAddonAttachable;
                 bSilencer = (nullptr != strstr(V, "silencer"));
                 bLauncher = (nullptr != strstr(V, "launcher"));
+
+                if (bScope && nullptr != strstr(V, "scope="))
+                    scope_name = (strstr(V, "scope=") + 6);
+                else if (bScope)
+                {
+                    LPCSTR S = pSettings->r_string(N, "scopes_sect");
+                    string128 _scopeItem;
+                    if (S && S[0])
+                    {
+                        const int cnt = _GetItemCount(S);
+                        _GetItem(S, Random.randI(cnt), _scopeItem);
+                        scope_name = pSettings->r_string(_scopeItem, "scope_name");
+                    }
+                    else if (pSettings->line_exist(N, "scope_name"))
+                        scope_name = pSettings->r_string(N, "scope_name");
+                }
+
                 // probability
                 if (nullptr != strstr(V, "prob="))
                     p = (float)atof(strstr(V, "prob=") + 5);
@@ -67,8 +86,8 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                     CSE_ALifeItemWeapon* W = smart_cast<CSE_ALifeItemWeapon*>(E);
                     if (W)
                     {
-                        if (W->m_scope_status == ALife::eAddonAttachable)
-                            W->m_addon_flags.set(CSE_ALifeItemWeapon::eWeaponAddonScope, bScope);
+                        if (bScope && !scope_name.empty())
+                            W->m_addon_flags.set(CSE_ALifeItemWeapon::eWeaponAddonScope, true);
                         if (W->m_silencer_status == ALife::eAddonAttachable)
                             W->m_addon_flags.set(CSE_ALifeItemWeapon::eWeaponAddonSilencer, bSilencer);
                         if (W->m_grenade_launcher_status == ALife::eAddonAttachable)

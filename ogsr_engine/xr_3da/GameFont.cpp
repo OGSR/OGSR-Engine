@@ -5,8 +5,6 @@
 
 extern ENGINE_API BOOL g_bRendering;
 
-ENGINE_API Fvector2 g_current_font_scale = {1.f, 1.f};
-
 ENGINE_API float g_fontWidthScale = 1.f;
 ENGINE_API float g_fontHeightScale = 1.f;
 
@@ -263,10 +261,10 @@ u16 CGameFont::GetCutLengthPos(float fTargetWidth, const char* pszText)
 
     for (; i <= len; i++)
     {
-        fDelta = (GetCharTC(wsStr[i]).z * GetWidthScale());
+        fDelta = (GetCharTC(wsStr[i]).z * GetCurrentWidthScale());
 
         if (IsSpaceCharacter(wsStr[i]))
-            fDelta += GetfXStep() * GetWidthScale();
+            fDelta += GetfXStep() * GetCurrentWidthScale();
 
         if ((fCurWidth + fDelta) > fTargetWidth)
             break;
@@ -291,10 +289,10 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
 
     for (u16 i = 1; i <= len; i++)
     {
-        fDelta = GetCharTC(wsStr[i]).z * GetWidthScale();
+        fDelta = GetCharTC(wsStr[i]).z * GetCurrentWidthScale();
 
         if (IsSpaceCharacter(wsStr[i]))
-            fDelta += GetfXStep() * GetWidthScale();
+            fDelta += GetfXStep() * GetCurrentWidthScale();
 
         if (fCurWidth + fDelta > fTargetWidth && // overlength
             !IsBadStartCharacter(wsStr[i]) && // can start with this character
@@ -365,7 +363,7 @@ float CGameFont::SizeOf_(const char cChar)
     float x = GetCharTC((u16)(u8)(cChar)).z;
     if (IsMultibyte() && IsSpaceCharacter((u16)(u8)(cChar)))
         x += GetfXStep();
-    return x * vInterval.x * GetWidthScale();
+    return x * vInterval.x * GetCurrentWidthScale();
 }
 
 float CGameFont::SizeOf_(const u16 cChar)
@@ -373,7 +371,7 @@ float CGameFont::SizeOf_(const u16 cChar)
     float x = GetCharTC(cChar).z;
     if (IsMultibyte() && IsSpaceCharacter(cChar))
         x += GetfXStep();
-    return x * vInterval.x * GetWidthScale();
+    return x * vInterval.x * GetCurrentWidthScale();
 }
 
 float CGameFont::SizeOf_(LPCSTR s)
@@ -396,7 +394,7 @@ float CGameFont::SizeOf_(LPCSTR s)
         for (int j = 0; j < len; j++)
             X += GetCharTC((u16)(u8)s[j]).z;
 
-    return (X * vInterval.x) * GetWidthScale();
+    return (X * vInterval.x) * GetCurrentWidthScale();
 }
 
 float CGameFont::SizeOf_(const wide_char* wsStr)
@@ -417,10 +415,10 @@ float CGameFont::SizeOf_(const wide_char* wsStr)
             X += fDelta;
         }
 
-    return (X * vInterval.x) * GetWidthScale();
+    return (X * vInterval.x) * GetCurrentWidthScale();
 }
 
-float CGameFont::CurrentHeight_() { return fCurrentHeight * vInterval.y * GetHeightScale(); }
+float CGameFont::CurrentHeight_() { return fCurrentHeight * vInterval.y * GetCurrentHeightScale(); }
 
 void CGameFont::SetHeightI(float S)
 {
@@ -430,18 +428,18 @@ void CGameFont::SetHeightI(float S)
 
 void CGameFont::SetHeight(float S)
 {
-    VERIFY(!uFlags & fsDeviceIndependent);
+    VERIFY(!(uFlags & fsDeviceIndependent));
     fCurrentHeight = S;
 };
 
-float CGameFont::GetWidthScale() const
+float CGameFont::GetCurrentWidthScale() const
 {
     if (uFlags & fsDeviceIndependent)
         return 1.f;
 
     return g_fontWidthScale * (!fis_zero(fXScale) ? fXScale : 1);
 }
-float CGameFont::GetHeightScale() const
+float CGameFont::GetCurrentHeightScale() const
 {
     if (uFlags & fsDeviceIndependent)
         return 1.f;

@@ -15,6 +15,11 @@
 #include "UIScrollView.h"
 #include "UIHelper.h"
 #include "UIInventoryUtilities.h"
+#include "UICellItem.h"
+#include "UICellItemFactory.h"
+#include "UICellCustomItems.h"
+#include "UI3dStatic.h"
+#include "../UICursor.h"
 
 #include "../Actor.h"
 #include "../ai_space.h"
@@ -139,6 +144,17 @@ void CUIRankingWnd::Init()
     m_monster_background = UIHelper::CreateFrameWindow(xml, "monster_background", this);
     m_monster_over = UIHelper::CreateFrameWindow(xml, "monster_over", this);
 
+    if (READ_IF_EXISTS(pSettings, r_bool, "ui3d_cell_icons", "enabled_for_pda_monster_icon", false))
+    {
+        // the model over the whole picture: its section is set by get_best_monster
+        m_monster_model = xr_new<CUI3dStatic>();
+        m_monster_model->SetAutoDelete(true);
+        m_monster_model->SetWndRect(Frect().set(0.f, 0.f, m_monster_icon_back->GetWidth(), m_monster_icon_back->GetHeight()));
+        m_monster_model->AllowMouseControl(true);
+        m_monster_model->Show(false);
+        m_monster_icon_back->AttachChild(m_monster_model);
+    }
+
     m_favorite_weapon_bckgrnd = UIHelper::CreateStatic(xml, "favorite_weapon_back", this);
     m_favorite_weapon_icon = UIHelper::CreateStatic(xml, "favorite_weapon_icon", this);
     m_favorite_weapon_ramka = UIHelper::CreateFrameWindow(xml, "favorite_weapon_ramka", this);
@@ -213,31 +229,65 @@ void CUIRankingWnd::get_statistic()
         m_stat_info[i]->SetTextST(str);
     }
 }
+
 void CUIRankingWnd::get_best_monster()
 {
     luabind::functor<LPCSTR> funct;
-    R_ASSERT(ai().script_engine().functor("pda.get_monster_back", funct));
-    LPCSTR str = funct();
-    if (!xr_strcmp(str, ""))
-        return;
 
-    if (xr_strcmp(str, m_last_monster_icon_back))
+    if (m_monster_model)
     {
-        m_monster_icon_back->TextureOn();
-        m_monster_icon_back->InitTexture(str);
-        m_last_monster_icon_back = str;
+        // the mutant's animated model (a creature section, optional pda.get_monster_section), else its picture below
+        if (ai().script_engine().functor("pda.get_monster_section", funct))
+        {
+            const shared_str section = funct();
+            if (section != m_last_monster_section)
+            {
+                m_last_monster_section = section;
+                CUIModel& m = m_monster_model->Model();
+                m.ModelClear();
+                if (is_cell_item_section(section.c_str()))
+                {
+                    setup_creature_model(m, section.c_str());
+                    if (m.HasVisual())
+                        m_monster_model_hpb = m.GetHPB();
+                }
+                m_monster_model->Show(m.HasVisual());
+            }
+        }
+        if (m_monster_model->IsShown())
+        {
+            m_monster_icon_back->TextureOff();
+            m_monster_icon->TextureOff();
+            m_last_monster_icon_back = "";
+            m_last_monster_icon = "";
+            return;
+        }
     }
 
-    R_ASSERT(ai().script_engine().functor("pda.get_monster_icon", funct));
-    str = funct();
-    if (!xr_strcmp(str, ""))
-        return;
-
-    if (xr_strcmp(str, m_last_monster_icon))
     {
-        m_monster_icon->TextureOn();
-        m_monster_icon->InitTexture(str);
-        m_last_monster_icon = str;
+        R_ASSERT(ai().script_engine().functor("pda.get_monster_back", funct));
+        LPCSTR str = funct();
+        if (!xr_strcmp(str, ""))
+            return;
+
+        if (xr_strcmp(str, m_last_monster_icon_back))
+        {
+            m_monster_icon_back->TextureOn();
+            m_monster_icon_back->InitTexture(str);
+            m_last_monster_icon_back = str;
+        }
+
+        R_ASSERT(ai().script_engine().functor("pda.get_monster_icon", funct));
+        str = funct();
+        if (!xr_strcmp(str, ""))
+            return;
+
+        if (xr_strcmp(str, m_last_monster_icon))
+        {
+            m_monster_icon->TextureOn();
+            m_monster_icon->InitTexture(str);
+            m_last_monster_icon = str;
+        }
     }
 }
 void CUIRankingWnd::get_favorite_weapon()
@@ -249,28 +299,64 @@ void CUIRankingWnd::get_favorite_weapon()
     if (!xr_strcmp(str, ""))
         return;
 
-    if (xr_strcmp(str, m_last_weapon_icon))
+    static const bool enabled_3d = READ_IF_EXISTS(pSettings, r_bool, "ui3d_cell_icons", "enabled_for_favorite_weapon", false);
+    if (enabled_3d)
     {
-        if (pSettings->section_exist(str) && pSettings->line_exist(str, "upgr_icon_x"))
+        if (xr_strcmp(str, m_last_weapon_icon.c_str()))
         {
-            m_favorite_weapon_icon->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
-            if (!xr_strcmp(str, "wpn_rpg7"))
-                m_favorite_weapon_icon->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
-
-            Frect tex_rect;
-            tex_rect.x1 = float(pSettings->r_u32(str, "upgr_icon_x"));
-            tex_rect.y1 = float(pSettings->r_u32(str, "upgr_icon_y"));
-            tex_rect.x2 = float(pSettings->r_u32(str, "upgr_icon_width"));
-            tex_rect.y2 = float(pSettings->r_u32(str, "upgr_icon_height"));
-            tex_rect.rb.add(tex_rect.lt);
-            m_favorite_weapon_icon->SetTextureRect(tex_rect);
-            m_favorite_weapon_icon->TextureOn();
-            m_favorite_weapon_icon->SetTextureColor(color_rgba(255, 255, 255, 255));
-            m_favorite_weapon_icon->SetWndSize(Fvector2().set((tex_rect.x2 - tex_rect.x1) * UI().get_current_kx() * 0.8, (tex_rect.y2 - tex_rect.y1) * 0.8));
-            m_favorite_weapon_icon->SetStretchTexture(true);
+            m_last_weapon_icon = str;
+            m_favorite_weapon_icon->DetachAll();
+            if (is_cell_item_section(str))
+            {
+                CUICellItem* cell = create_cell_item(m_last_weapon_icon);
+                cell->SetAutoDelete(true);
+                cell->SetWindowName(item_icon_cell_name);
+                cell->InitIcon(m_favorite_weapon_icon);
+            }
         }
-        m_last_weapon_icon = str;
     }
+    else
+    {
+        if (xr_strcmp(str, m_last_weapon_icon))
+        {
+            if (pSettings->section_exist(str) && pSettings->line_exist(str, "upgr_icon_x"))
+            {
+                m_favorite_weapon_icon->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
+                if (!xr_strcmp(str, "wpn_rpg7"))
+                    m_favorite_weapon_icon->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
+
+                Frect tex_rect;
+                tex_rect.x1 = float(pSettings->r_u32(str, "upgr_icon_x"));
+                tex_rect.y1 = float(pSettings->r_u32(str, "upgr_icon_y"));
+                tex_rect.x2 = float(pSettings->r_u32(str, "upgr_icon_width"));
+                tex_rect.y2 = float(pSettings->r_u32(str, "upgr_icon_height"));
+                tex_rect.rb.add(tex_rect.lt);
+                m_favorite_weapon_icon->SetTextureRect(tex_rect);
+                m_favorite_weapon_icon->TextureOn();
+                m_favorite_weapon_icon->SetTextureColor(color_rgba(255, 255, 255, 255));
+                m_favorite_weapon_icon->SetWndSize(Fvector2().set((tex_rect.x2 - tex_rect.x1) * UI().get_current_kx() * 0.8, (tex_rect.y2 - tex_rect.y1) * 0.8));
+                m_favorite_weapon_icon->SetStretchTexture(true);
+            }
+            m_last_weapon_icon = str;
+        }
+    }
+}
+
+bool CUIRankingWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
+{
+    // the wheel over the monster's model turns it round (as the actor's in the inventory); dragging it - CUI3dStatic
+    if (m_monster_model && m_monster_model->IsShown() && (mouse_action == WINDOW_MOUSE_WHEEL_UP || mouse_action == WINDOW_MOUSE_WHEEL_DOWN))
+    {
+        Frect r;
+        m_monster_model->GetAbsoluteRect(r);
+        if (r.in(GetUICursor().GetCursorPosition()))
+        {
+            m_monster_model_hpb.x += deg2rad(mouse_action == WINDOW_MOUSE_WHEEL_UP ? 15.f : -15.f);
+            m_monster_model->SetHPB(m_monster_model_hpb);
+            return true;
+        }
+    }
+    return inherited::OnMouseAction(x, y, mouse_action);
 }
 
 void CUIRankingWnd::ResetAll()
@@ -278,9 +364,16 @@ void CUIRankingWnd::ResetAll()
     m_last_monster_icon_back = "";
     m_last_monster_icon = "";
     m_last_weapon_icon = "";
+    m_last_monster_section = "";
+    if (m_monster_model)
+    {
+        m_monster_model->Model().ModelClear();
+        m_monster_model->Show(false);
+    }
     m_monster_icon_back->TextureOff();
     m_monster_icon->TextureOff();
-    m_favorite_weapon_icon->TextureOff();
+    m_monster_icon->DetachAll();
+    m_favorite_weapon_icon->DetachAll();
     ACHIEVES_VEC_IT b = m_achieves_vec.begin(), e = m_achieves_vec.end();
     for (; b != e; b++)
         (*b)->Reset();

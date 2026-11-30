@@ -30,31 +30,45 @@ void SCarLight::Init(CCarLights* holder) { m_holder = holder; }
 
 void SCarLight::ParseDefinitions(LPCSTR section)
 {
-    light_render = ::Render->light_create();
-    light_render->set_type(IRender_Light::SPOT);
-    light_render->set_shadow(true);
-    light_render->set_moveable(true);
-    //	lanim					= 0;
-    //	time2hide				= 0;
-
     // set bone id
-    IKinematics* pKinematics = smart_cast<IKinematics*>(m_holder->PCar()->Visual());
-    CInifile* ini = pKinematics->LL_UserData();
+    IKinematics* K = smart_cast<IKinematics*>(m_holder->PCar()->Visual());
+    CInifile* ini = K->LL_UserData();
+
+    light_render = ::Render->light_create();
+
+    // light_render->set_type(IRender_Light::SPOT);
+    const auto type = static_cast<IRender_Light::LT>(READ_IF_EXISTS(ini, r_u8, section, "type", IRender_Light::SPOT));
+    light_render->set_type(type);
+    // a small point light sits inside the lamp (stop / reverse lights, the glow of the headlight glass): with shadows the lamp's own
+    // housing hid all of it. Spots (the headlights' beams) keep them
+    light_render->set_shadow(READ_IF_EXISTS(ini, r_bool, section, "shadow", type == IRender_Light::SPOT));
+    // offset from the bone in its space (the car pack sets it, the engine used the bone's origin)
+    m_offset = READ_IF_EXISTS(ini, r_fvector3, section, "position", Fvector().set(0.f, 0.f, 0.f));
+    light_render->set_moveable(true);
 
     Fcolor clr;
-    clr.set(ini->r_fcolor(section, "color"));
-    // clr.mul_rgb				(torch->spot_brightness);
-    // fBrightness				= torch->spot_brightness;
-    light_render->set_range(ini->r_float(section, "range"));
+    clr.set(READ_IF_EXISTS(ini, r_fcolor, section, "color", Fcolor({0.f, 0.f, 0.f, 0.f})));
+
+    light_render->set_range(READ_IF_EXISTS(ini, r_float, section, "range", 25.0f));
     light_render->set_color(clr);
-    light_render->set_cone(deg2rad(ini->r_float(section, "cone_angle")));
-    light_render->set_texture(ini->r_string(section, "spot_texture"));
+    light_render->set_cone(deg2rad(READ_IF_EXISTS(ini, r_float, section, "cone_angle", 80.0f)));
+    light_render->set_texture(READ_IF_EXISTS(ini, r_string, section, "spot_texture", nullptr));
 
-    bone_id = pKinematics->LL_BoneID(ini->r_string(section, "bone"));
+    light_render->set_volumetric(READ_IF_EXISTS(ini, r_bool, section, "volumetric", false));
+    light_render->set_volumetric_intensity(0.2f);
+    light_render->set_volumetric_distance(1.0);
+
+    if (ini->line_exist(section, "flare"))
+        light_render->set_flare(true);
+
     light_render->set_active(false);
-    pKinematics->LL_SetBoneVisible(bone_id, FALSE, TRUE);
 
-    // lanim					= LALib.FindItem(ini->r_string(section,"animator"));
+    LPCSTR bone = ini->r_string(section, "bone");
+    bone_id = K->LL_BoneID(bone);
+    ASSERT_FMT(bone_id != BI_NONE, "car light [%s]: no bone [%s] in the visual [%s]", section, bone, m_holder->PCar()->cNameVisual().c_str());
+    K->LL_SetBoneVisible(bone_id, false, true);
+    K->CalculateBones_Invalidate();
+    K->CalculateBones();
 }
 
 void SCarLight::Switch()
@@ -102,7 +116,9 @@ void SCarLight::Update()
     Fmatrix M;
     M.mul(pcar->XFORM(), BI.mTransform);
     light_render->set_rotation(M.k, M.i);
-    light_render->set_position(M.c);
+    Fvector pos;
+    M.transform_tiny(pos, m_offset);
+    light_render->set_position(pos);
 }
 
 CCarLights::CCarLights()
@@ -114,32 +130,52 @@ CCarLights::CCarLights()
 void CCarLights::Init(CCar* pcar)
 {
     m_pcar = pcar;
-    m_lights.clear();
+    Clear(); // a second net_Spawn of the same car kept the old lights (and their render lights) alive
 }
 
-void CCarLights::ParseDefinitions()
+void CCarLights::Clear()
+{
+    for (LIGHTS_STORAGE* lights : {&m_lights, &m_stopLights, &m_reverseLights, &m_indoorLights})
+    {
+        for (SCarLight*& l : *lights)
+            xr_delete(l);
+        lights->clear();
+    }
+    m_is_on = false;
+    m_indoor_on = false;
+}
+
+void CCarLights::ParseLights(LPCSTR key, LIGHTS_STORAGE& lights)
 {
     CInifile* ini = smart_cast<IKinematics*>(m_pcar->Visual())->LL_UserData();
-    if (!ini->section_exist("lights"))
+    if (!ini->section_exist("lights") || !ini->line_exist("lights", key))
         return;
-    LPCSTR S = ini->r_string("lights", "headlights");
+    LPCSTR S = ini->r_string("lights", key);
     string64 S1;
     int count = _GetItemCount(S);
     for (int i = 0; i < count; ++i)
     {
         _GetItem(S, i, S1);
-        m_lights.push_back(xr_new<SCarLight>());
-        m_lights.back()->Init(this);
-        m_lights.back()->ParseDefinitions(S1);
+        lights.push_back(xr_new<SCarLight>());
+        lights.back()->Init(this);
+        lights.back()->ParseDefinitions(S1);
     }
+}
+
+void CCarLights::ParseDefinitions()
+{
+    ParseLights("headlights", m_lights);
+    ParseLights("stoplights", m_stopLights);
+    ParseLights("reverselights", m_reverseLights);
+    ParseLights("indoorlights", m_indoorLights);
 }
 
 void CCarLights::Update()
 {
     VERIFY(!physics_world()->Processing());
-    LIGHTS_I i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        (*i)->Update();
+    for (LIGHTS_STORAGE* lights : {&m_lights, &m_stopLights, &m_reverseLights, &m_indoorLights})
+        for (SCarLight* l : *lights)
+            l->Update();
 }
 
 void CCarLights::SwitchHeadLights()
@@ -194,10 +230,58 @@ bool CCarLights::findLight(u16 bone_id, SCarLight*& light)
     else
         return false;
 }
-CCarLights::~CCarLights()
+void CCarLights::TurnOnStopLights()
 {
-    LIGHTS_I i = m_lights.begin(), e = m_lights.end();
-    for (; i != e; ++i)
-        xr_delete(*i);
-    m_lights.clear();
+    VERIFY(!physics_world()->Processing());
+    for (SCarLight* l : m_stopLights)
+        l->TurnOn();
 }
+
+void CCarLights::TurnOffStopLights()
+{
+    VERIFY(!physics_world()->Processing());
+    for (SCarLight* l : m_stopLights)
+        l->TurnOff();
+}
+
+void CCarLights::TurnOnReverseLights()
+{
+    VERIFY(!physics_world()->Processing());
+    for (SCarLight* l : m_reverseLights)
+        l->TurnOn();
+}
+
+void CCarLights::TurnOffReverseLights()
+{
+    VERIFY(!physics_world()->Processing());
+    for (SCarLight* l : m_reverseLights)
+        l->TurnOff();
+}
+
+void CCarLights::SwitchIndoorLights(bool on)
+{
+    VERIFY(!physics_world()->Processing());
+    if (m_indoor_on == on)
+        return;
+    m_indoor_on = on;
+    for (SCarLight* l : m_indoorLights)
+        on ? l->TurnOn() : l->TurnOff();
+}
+
+// spawn: every light off and its bone hidden, whatever the switches think (a car spawned from the console showed all its lamp bones)
+void CCarLights::ResetOff()
+{
+    IKinematics* K = smart_cast<IKinematics*>(m_pcar->Visual());
+    for (LIGHTS_STORAGE* lights : {&m_lights, &m_stopLights, &m_reverseLights, &m_indoorLights})
+        for (SCarLight* l : *lights)
+        {
+            l->light_render->set_active(false);
+            K->LL_SetBoneVisible(l->bone_id, FALSE, TRUE);
+        }
+    K->CalculateBones_Invalidate();
+    K->CalculateBones();
+    m_is_on = false;
+    m_indoor_on = false;
+}
+
+CCarLights::~CCarLights() { Clear(); }

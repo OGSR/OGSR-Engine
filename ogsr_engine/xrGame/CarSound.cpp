@@ -38,6 +38,11 @@ void CCar::SCarSound::Init()
         {
             snd_transmission.create(ini->r_string("car_sound", "transmission_switch"), st_Effect, sg_SourceType);
         }
+        LPCSTR fail_snd = READ_IF_EXISTS(ini, r_string, "car_sound", "engine_start_fail", READ_IF_EXISTS(pSettings, r_string, "car_parts", "start_fail_sound", nullptr));
+        if (fail_snd && xr_strlen(fail_snd))
+            snd_engine_start_fail.create(fail_snd, st_Effect, sg_SourceType);
+        if (ini->line_exist("car_sound", "horn_sound"))
+            snd_horn.create(ini->r_string("car_sound", "horn_sound"), st_Effect, sg_SourceType);
     }
     else
     {
@@ -92,7 +97,7 @@ void CCar::SCarSound::UpdateStalling()
 void CCar::SCarSound::UpdateDrive()
 {
     VERIFY(!physics_world()->Processing());
-    float scale = 0.5f + 0.5f * pcar->m_current_rpm / pcar->m_torque_rpm;
+    float scale = fis_zero(pcar->m_torque_rpm) ? 0.5f : 0.5f + 0.5f * pcar->m_current_rpm / pcar->m_torque_rpm;
     clamp(scale, 0.5f, 1.25f);
     snd_engine.set_frequency(scale);
     SetSoundPosition(snd_engine);
@@ -105,6 +110,7 @@ void CCar::SCarSound::SwitchState(ESoundState new_state)
 void CCar::SCarSound::Update()
 {
     VERIFY(!physics_world()->Processing());
+    SetSoundPosition(snd_horn); // also with the engine off
     if (eCarSound == sndOff)
         return;
 
@@ -120,9 +126,13 @@ void CCar::SCarSound::Update()
 void CCar::SCarSound::SwitchOn() { pcar->processing_activate(); }
 void CCar::SCarSound::Destroy()
 {
-    SwitchOff();
+    // SwitchOff undoes the processing_activate of SwitchOn, which ran only if the sound is not off
+    if (eCarSound != sndOff)
+        SwitchOff();
     snd_engine.destroy();
     snd_transmission.destroy();
+    snd_engine_start_fail.destroy();
+    snd_horn.destroy();
     snd_engine_stop.destroy();
     snd_engine_start.destroy();
 }
@@ -183,4 +193,30 @@ void CCar::SCarSound::TransmissionSwitch()
         snd_transmission.play(pcar);
         SetSoundPosition(snd_transmission);
     }
+}
+void CCar::SCarSound::StartFail()
+{
+    VERIFY(!physics_world()->Processing());
+    if (eCarSound != sndOff)
+        return;
+    ref_sound& snd = snd_engine_start_fail._handle() ? snd_engine_start_fail : snd_engine_stop;
+    if (snd._feedback())
+        return;
+    snd.play(pcar);
+    SetSoundPosition(snd);
+}
+
+// [car_sound] horn_sound: looped while the horn key is held
+void CCar::SCarSound::HornStart()
+{
+    if (!snd_horn._handle() || snd_horn._feedback())
+        return;
+    snd_horn.play(pcar, sm_Looped);
+    SetSoundPosition(snd_horn);
+}
+
+void CCar::SCarSound::HornStop()
+{
+    if (snd_horn._feedback())
+        snd_horn.stop();
 }

@@ -329,7 +329,8 @@ void CDetailManager::UpdateVisibleM()
                         continue;
                     }
 
-                    S.frame = Device.dwFrame + Random.randI(15, 30);
+                    // next to the car the actor drives: every frame, the grass the moving car covers would flash in its cabin
+                    S.frame = vehicle_cabin.close_to(S.vis.sphere.P, S.vis.sphere.R) ? Device.dwFrame : Device.dwFrame + Random.randI(15, 30);
 
                     const float alpha = (dist_sqr < fade_start_sqr) ? 0.f : (dist_sqr - fade_start_sqr) / fade_range;
                     const float alpha_i = 1.f - alpha;
@@ -370,12 +371,8 @@ void CDetailManager::UpdateVisibleM()
                             else
                             {
 
-                                bool should_add = true;
-                                if (!fis_zero(ps_r2_no_details_radius))
-                                {
-                                    if ((dist_sqr < ps_r2_no_details_radius * ps_r2_no_details_radius))
-                                        should_add = false;
-                                }
+                                // not inside the car the actor drives (through its floor and cabin)
+                                const bool should_add = !vehicle_cabin.contains(M.c);
 
                                 if (should_add)
                                 {
