@@ -21,9 +21,9 @@
 #include "../../xr_3da/irenderable.h"
 #include "../../xr_3da/fmesh.h"
 
-struct render_main /*: public i_render_phase*/
+struct render_main
 {
-    render_main() /*: i_render_phase("main_render")*/ {}
+    render_main() {}
 
     void init();
 
@@ -74,7 +74,9 @@ public:
         u32 disasm : 1;
 
         u32 dx11_enable_tessellation : 1;
-    } o;
+    } 
+    o;
+
     struct _stats
     {
         u32 l_total, l_visible;
@@ -82,7 +84,8 @@ public:
         s32 s_used, s_merged, s_finalclip;
         u32 o_queries, o_culled;
         u32 ic_total, ic_culled;
-    } stats;
+    } 
+    stats;
 
 public:
     // Sector detection and visibility
@@ -125,8 +128,6 @@ public:
     CLight_DB Lights;
 
     xr_vector<light*> Lights_LastFrame;
-    //SMAP_Allocator LP_smap_pool;
-    //light_Package LP_normal;
 
     xr_vector<Fbox3> main_coarse_structure;
 
@@ -318,6 +319,7 @@ public:
     // Main
     virtual void Calculate();
     virtual void Render();
+    virtual void RenderMenu();
 
     virtual void Screenshot(ScreenshotMode mode = SM_NORMAL, LPCSTR name = nullptr);
 

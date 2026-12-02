@@ -63,8 +63,6 @@ void CRender::main_pass_static(R_dsgraph_structure& dsgraph)
         // Detect camera-sector
         if (RESET_SECTORS_HACK || !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L))
         {
-            //if (RESET_SECTORS_HACK)
-            //    Msg("~~Reset sectors after game load!");
             RESET_SECTORS_HACK = false;
 
             const auto sector_id = detect_sector(main_xrc, Device.vCameraPosition);
@@ -109,8 +107,7 @@ void CRender::main_pass_static(R_dsgraph_structure& dsgraph)
         }
 
         // Calculate sector(s) and their objects
-        if (last_sector_id != IRender_Sector::INVALID_SECTOR_ID
-            && last_sector_id != largest_sector_id)
+        if (last_sector_id != IRender_Sector::INVALID_SECTOR_ID && last_sector_id != largest_sector_id)
         {
             constexpr int options = CPortalTraverser::VQ_HOM + CPortalTraverser::VQ_SSA + CPortalTraverser::VQ_FADE;
 
@@ -262,6 +259,55 @@ void CRender::main_pass_dynamic(R_dsgraph_structure& dsgraph, bool fill_lights)
     }
 }
 
+void CRender::RenderMenu() 
+{
+    PIX_EVENT(MENU_RENDER);
+    //	Globals
+    RCache.set_CullMode(CULL_CCW);
+    RCache.set_Stencil(FALSE);
+    RCache.set_ColorWriteEnable();
+
+    // Main Render
+    {
+        Target->u_setrt(RCache, Target->rt_Generic_0, nullptr, nullptr, Target->get_base_zb()); // LDR RT
+        g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+    }
+
+    // Distort
+    {
+        Target->u_setrt(RCache, Target->rt_Generic_1, nullptr, nullptr, Target->get_base_zb()); // Now RT is a distortion mask
+        RCache.ClearRT(Target->rt_Generic_1->pRT, color_rgba(127, 127, 0, 127));
+        g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
+    }
+
+    // Actual Display
+    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+    RCache.set_Shader(Target->s_menu);
+    RCache.set_Geometry(Target->g_menu);
+
+    Fvector2 p0, p1;
+    u32 Offset;
+    constexpr u32 C = color_rgba(255, 255, 255, 255);
+    float _w = float(Device.dwWidth);
+    float _h = float(Device.dwHeight);
+    constexpr float d_Z = EPS_S;
+    constexpr float d_W = 1.f;
+    p0.set(.5f / _w, .5f / _h);
+    p1.set((_w + .5f) / _w, (_h + .5f) / _h);
+
+    FVF::TL* pv = (FVF::TL*)Vertex.Lock(4, Target->g_menu->vb_stride, Offset);
+    pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
+    pv++;
+    pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
+    pv++;
+    pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
+    pv++;
+    pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
+    pv++;
+    Vertex.Unlock(4, Target->g_menu->vb_stride);
+    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+}
+
 void CRender::Render()
 {
     ZoneScoped;
@@ -278,58 +324,6 @@ void CRender::Render()
     Target->BeginTemporalUpscaleInput();
     Target->u_setrt(cmd_list, Target->GetRenderWidth(), Target->GetRenderHeight(), nullptr, nullptr, nullptr, nullptr);
     rmNormal(cmd_list);
-
-    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
-    if (_menu_pp)
-    {
-        PIX_EVENT(MENU_RENDER);
-        //	Globals
-        cmd_list.set_CullMode(CULL_CCW);
-        cmd_list.set_Stencil(FALSE);
-        cmd_list.set_ColorWriteEnable();
-
-        // Main Render
-        {
-            Target->u_setrt(cmd_list, Target->rt_Generic_0, 0, 0, Target->rt_Base_Depth); // LDR RT
-            g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
-        }
-
-        // Distort
-        {
-            const Fcolor ColorRGBA = {127.0f / 255.0f, 127.0f / 255.0f, 0.0f, 127.0f / 255.0f};
-            Target->u_setrt(cmd_list, Target->rt_Generic_1, 0, 0, Target->rt_Base_Depth); // Now RT is a distortion mask
-            cmd_list.ClearRT(Target->rt_Generic_1, ColorRGBA);
-            g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
-        }
-
-        // Actual Display
-        Target->u_setrt(cmd_list, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
-        cmd_list.set_Shader(Target->s_menu);
-        cmd_list.set_Geometry(Target->g_menu);
-
-        Fvector2 p0, p1;
-        u32 Offset;
-        constexpr u32 C = color_rgba(255, 255, 255, 255);
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
-        constexpr float d_Z = EPS_S;
-        constexpr float d_W = 1.f;
-        p0.set(.5f / _w, .5f / _h);
-        p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-
-        FVF::TL* pv = (FVF::TL*)Vertex.Lock(4, Target->g_menu->vb_stride, Offset);
-        pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-        pv++;
-        pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-        pv++;
-        pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-        pv++;
-        pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-        pv++;
-        Vertex.Unlock(4, Target->g_menu->vb_stride);
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        return;
-    }
 
     if (ShouldSkipRender())
     {

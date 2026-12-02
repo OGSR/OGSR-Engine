@@ -303,7 +303,7 @@ void CMainMenu::OnRender()
     if (g_pGameLevel)
         Render->Calculate();
 
-    Render->Render();
+    Render->RenderMenu();
 
     ::Render->ui_is_rendering = true;
 
@@ -346,11 +346,9 @@ void CMainMenu::OnRenderPPUI_PP()
 
     UI()->pp_start();
 
-    xr_vector<CUIWindow*>::iterator it = m_pp_draw_wnds.begin();
-    for (; it != m_pp_draw_wnds.end(); ++it)
-    {
-        (*it)->Draw();
-    }
+    for (auto& window : m_pp_draw_wnds)
+        window->Draw();
+
     UI()->pp_stop();
 }
 

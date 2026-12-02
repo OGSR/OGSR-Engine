@@ -11,10 +11,8 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
 
     //*** exposure-pipeline
     {
-        // if (t_LUM_src != rt_LUM_pool[0]->pTexture)
-            t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
-        // if (t_LUM_dest != rt_LUM_pool[1]->pTexture)
-            t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
+        t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
+        t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
     }
 
     u_setrt(cmd_list, rt_Generic_0, nullptr, nullptr, nullptr, rt_Base_Depth->pZRT[cmd_list.context_id]);
@@ -29,113 +27,120 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
 
     cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
 
+    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
+
     // Draw full-screen quad textured with our scene image
+    if (!_menu_pp)
     {
-        PIX_EVENT(combine_1);
-
-        // Compute params
-        CEnvDescriptorMixer& envdesc = *g_pGamePersistent->Environment().CurrentEnv;
-        const float minamb = ps_pnv_mode == 1 ? 0.005f : 0.001f;
-        Fvector4 ambclr = {std::max(envdesc.ambient.x * 2, minamb), std::max(envdesc.ambient.y * 2, minamb), std::max(envdesc.ambient.z * 2, minamb), 0};
-        ambclr.mul(ps_r2_sun_lumscale_amb);
-
-        Fvector4 envclr;
-
-        if (g_pGamePersistent->Environment().USED_COP_WEATHER)
-            envclr = {envdesc.hemi_color_unmodded.x * 2 + EPS, envdesc.hemi_color_unmodded.y * 2 + EPS, envdesc.hemi_color_unmodded.z * 2 + EPS, envdesc.weight};
-        else
-            envclr = {envdesc.sky_color.x * 2 + EPS, envdesc.sky_color.y * 2 + EPS, envdesc.sky_color.z * 2 + EPS, envdesc.weight};
-
-        Fvector4 fogclr = {envdesc.fog_color.x, envdesc.fog_color.y, envdesc.fog_color.z, 0};
-        envclr.x *= 2 * ps_r2_sun_lumscale_hemi;
-        envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
-        envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
-        Fvector4 sunclr, sundir;
-
-        // sun-params
         {
-            light* fuckingsun = smart_cast<light*>(RImplementation.Lights.sun_adapted._get());
-            Fvector L_dir, L_clr;
-            float L_spec;
-            L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
-            L_spec = u_diffuse2s(L_clr);
-            Device.mView.transform_dir(L_dir, fuckingsun->direction);
-            L_dir.normalize();
+            PIX_EVENT(combine_1);
 
-            sunclr.set(L_clr.x, L_clr.y, L_clr.z, L_spec);
-            sundir.set(L_dir.x, L_dir.y, L_dir.z, 0);
+            // Compute params
+            CEnvDescriptorMixer& envdesc = *g_pGamePersistent->Environment().CurrentEnv;
+            const float minamb = ps_pnv_mode == 1 ? 0.005f : 0.001f;
+            Fvector4 ambclr = {std::max(envdesc.ambient.x * 2, minamb), std::max(envdesc.ambient.y * 2, minamb), std::max(envdesc.ambient.z * 2, minamb), 0};
+            ambclr.mul(ps_r2_sun_lumscale_amb);
+
+            Fvector4 envclr;
+
+            if (g_pGamePersistent->Environment().USED_COP_WEATHER)
+                envclr = {envdesc.hemi_color_unmodded.x * 2 + EPS, envdesc.hemi_color_unmodded.y * 2 + EPS, envdesc.hemi_color_unmodded.z * 2 + EPS, envdesc.weight};
+            else
+                envclr = {envdesc.sky_color.x * 2 + EPS, envdesc.sky_color.y * 2 + EPS, envdesc.sky_color.z * 2 + EPS, envdesc.weight};
+
+            Fvector4 fogclr = {envdesc.fog_color.x, envdesc.fog_color.y, envdesc.fog_color.z, 0};
+            envclr.x *= 2 * ps_r2_sun_lumscale_hemi;
+            envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
+            envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
+            Fvector4 sunclr, sundir;
+
+            // sun-params
+            {
+                light* fuckingsun = smart_cast<light*>(RImplementation.Lights.sun_adapted._get());
+                Fvector L_dir, L_clr;
+                float L_spec;
+                L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
+                L_spec = u_diffuse2s(L_clr);
+                Device.mView.transform_dir(L_dir, fuckingsun->direction);
+                L_dir.normalize();
+
+                sunclr.set(L_clr.x, L_clr.y, L_clr.z, L_spec);
+                sundir.set(L_dir.x, L_dir.y, L_dir.z, 0);
+            }
+
+            dxEnvDescriptorMixerRender& envdescren = *smart_cast<dxEnvDescriptorMixerRender*>(&*envdesc.m_pDescriptorMixer);
+
+            // Setup textures
+            ID3DBaseTexture* e0 = envdescren.sky_r_textures_env[0].second->surface_get();
+            ID3DBaseTexture* e1 = envdescren.sky_r_textures_env[1].second->surface_get();
+            t_envmap_0->surface_set(e0);
+            t_envmap_1->surface_set(e1);
+
+            // Draw
+            cmd_list.set_Element(s_combine->E[0]);
+            cmd_list.set_Geometry(TriangleGeom);
+
+            cmd_list.set_c("m_inv_v", Device.mInvView);
+
+            cmd_list.set_c("m_v2w", Device.mInvView);
+            cmd_list.set_c("L_ambient", ambclr);
+
+            cmd_list.set_c("Ldynamic_color", sunclr);
+            cmd_list.set_c("Ldynamic_dir", sundir);
+
+            cmd_list.set_c("env_color", envclr);
+            cmd_list.set_c("fog_color", fogclr);
+
+            cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1);
         }
 
-        dxEnvDescriptorMixerRender& envdescren = *smart_cast<dxEnvDescriptorMixerRender*>(&*envdesc.m_pDescriptorMixer);
+        // Copy rt_Generic_0 to new RT
+        HW.get_context(cmd_list.context_id)->CopyResource(rt_Generic_0_temp->pSurface, rt_Generic_0->pSurface);
 
-        // Setup textures
-        ID3DBaseTexture* e0 = envdescren.sky_r_textures_env[0].second->surface_get();
-        ID3DBaseTexture* e1 = envdescren.sky_r_textures_env[1].second->surface_get();
-        t_envmap_0->surface_set(e0);
-        t_envmap_1->surface_set(e1);
-
-        // Draw
-        cmd_list.set_Element(s_combine->E[0]);
-        cmd_list.set_Geometry(TriangleGeom);
-
-        cmd_list.set_c("m_inv_v", Device.mInvView);
-
-        cmd_list.set_c("m_v2w", Device.mInvView);
-        cmd_list.set_c("L_ambient", ambclr);
-
-        cmd_list.set_c("Ldynamic_color", sunclr);
-        cmd_list.set_c("Ldynamic_dir", sundir);
-
-        cmd_list.set_c("env_color", envclr);
-        cmd_list.set_c("fog_color", fogclr);
-
-        cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1);
-    }
-
-    // Copy rt_Generic_0 to new RT
-    HW.get_context(cmd_list.context_id)->CopyResource(rt_Generic_0_temp->pSurface, rt_Generic_0->pSurface);
-
-    if (ps_r2_ls_flags_ext.test(R2FLAGEXT_SSLR) && !fis_zero(g_pGamePersistent->Environment().wetness_factor))
-    {
-        PIX_EVENT(PHASE_SSR_BLUR);
-
-        Fmatrix m_previous{}, m_current{};
+        if (ps_r2_ls_flags_ext.test(R2FLAGEXT_SSLR) && !fis_zero(g_pGamePersistent->Environment().wetness_factor))
         {
-            static Fmatrix m_saved_viewproj;
+            PIX_EVENT(PHASE_SSR_BLUR);
 
-            m_previous.mul(m_saved_viewproj, Device.mInvView);
-            m_current.set(Device.mProject);
-            m_saved_viewproj.set(Device.mFullTransform);
+            Fmatrix m_previous{}, m_current{};
+            {
+                static Fmatrix m_saved_viewproj;
+
+                m_previous.mul(m_saved_viewproj, Device.mInvView);
+                m_current.set(Device.mProject);
+                m_saved_viewproj.set(Device.mFullTransform);
+            }
+
+            RenderScreenTriangle(cmd_list, rt_ssr2, s_ssr->E[0], [&]() 
+            {
+                cmd_list.set_c("ssr_setup", ps_ssfx_ssr_1);
+                cmd_list.set_c("ssfx_ssr_2", ps_ssfx_ssr_2);
+                cmd_list.set_c("m_current", m_current);
+                cmd_list.set_c("m_previous", m_previous);
+            });
+
+            HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_ssr1->pSurface, rt_ssr2->pSurface);
+
+            RenderScreenTriangle(cmd_list, rt_Generic_scene_scratch, s_ssr->E[1], [&]() 
+            {
+                cmd_list.set_c("ssr_setup", ps_ssfx_ssr_1);
+                cmd_list.set_c("ssfx_ssr_2", ps_ssfx_ssr_2);
+            });
+
+            HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_Generic_0->pSurface, rt_Generic_scene_scratch->pSurface);
         }
 
-        RenderScreenTriangle(cmd_list, rt_ssr2, s_ssr->E[0], [&]() {
-            cmd_list.set_c("ssr_setup", ps_ssfx_ssr_1);
-            cmd_list.set_c("ssfx_ssr_2", ps_ssfx_ssr_2);
-            cmd_list.set_c("m_current", m_current);
-            cmd_list.set_c("m_previous", m_previous);
-        });
+        // Forward rendering
+        {
+            PIX_EVENT(render_forward);
 
-        HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_ssr1->pSurface, rt_ssr2->pSurface);
+            u_setrt(cmd_list, rt_Generic_0, rt_heat, nullptr, nullptr, rt_Base_Depth->pZRT[cmd_list.context_id]); // LDR RT
 
-        RenderScreenTriangle(cmd_list, rt_Generic_scene_scratch, s_ssr->E[1], [&]() {
-            cmd_list.set_c("ssr_setup", ps_ssfx_ssr_1);
-            cmd_list.set_c("ssfx_ssr_2", ps_ssfx_ssr_2);
-        });
+            cmd_list.set_CullMode(CULL_CCW);
+            cmd_list.set_Stencil(FALSE);
+            cmd_list.set_ColorWriteEnable();
 
-        HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_Generic_0->pSurface, rt_Generic_scene_scratch->pSurface);
-    }
-
-    // Forward rendering
-    {
-        PIX_EVENT(render_forward);
-
-        u_setrt(cmd_list, rt_Generic_0, rt_heat, nullptr, nullptr, rt_Base_Depth->pZRT[cmd_list.context_id]); // LDR RT
-
-        cmd_list.set_CullMode(CULL_CCW);
-        cmd_list.set_Stencil(FALSE);
-        cmd_list.set_ColorWriteEnable();
-
-        RImplementation.render_forward();
+            RImplementation.render_forward();
+        }
     }
 
     auto& dsgraph = RImplementation.get_imm_context();
@@ -149,7 +154,7 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
         phase_combine_volumetric(cmd_list);
 
     // Distortion filter
-    if (RImplementation.o.distortion_enabled && !dsgraph.mapDistort.empty())
+    if (RImplementation.o.distortion_enabled && !dsgraph.mapDistort.empty() && !_menu_pp)
     {
         {
             PIX_EVENT(render_distort_objects);
@@ -180,8 +185,8 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
         HW.get_context(cmd_list.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic_scene_scratch->pSurface);
     }
 
-    const bool need_heatvision = (ps_pnv_mode == 2 || ps_pnv_mode == 3);
-    const bool need_3dss = !dsgraph.mapScopeHUDSorted.empty();
+    const bool need_heatvision = (ps_pnv_mode == 2 || ps_pnv_mode == 3) && !_menu_pp;
+    const bool need_3dss = !dsgraph.mapScopeHUDSorted.empty() && !_menu_pp;
 
     // Stable false-color at render resolution so DLSS/FSR can reconstruct heat shapes.
     if (need_heatvision)
@@ -190,7 +195,7 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     const bool upscaled_3dss = (need_3dss && Phase3DSSUpscale(cmd_list));
 
     bool temporalOutput{false};
-    if (ps_r_pp_aa_mode) // должно быть перед 3DSS
+    if (ps_r_pp_aa_mode && !_menu_pp) // должно быть перед 3DSS
     {
         temporalOutput = PhaseAA(cmd_list); // anti - aliasing
     }
@@ -202,7 +207,7 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     }
 
     //Костыль для 3DSS. Там юзается текстура из rt_Generic_combine, а она приходит из DLSS/FSR, а если они выключены, то изображение брать не откуда.
-    if (need_3dss && !upscaled_3dss && !temporalOutput)
+    if (need_3dss && !upscaled_3dss && !temporalOutput && !_menu_pp)
     {
         HW.get_context(cmd_list.context_id)->CopyResource(rt_Generic_combine->pSurface, rt_Postprocess_0->pSurface);
     }
@@ -238,13 +243,13 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     phase_blur(cmd_list);
 
 #pragma todo("Simp: Если отключить новый блум, то старый, который рендерится до прицела, багует, потому что рендрится очень рано. Пока запретил отключение нового блума.")
-    if (ps_r2_ls_flags.test(R2FLAG_SSFX_BLOOM))
+    if (ps_r2_ls_flags.test(R2FLAG_SSFX_BLOOM) && !_menu_pp)
         phase_ssfx_bloom(cmd_list);
 
-    if (!need_heatvision)
+    if (!need_heatvision && !_menu_pp)
         phase_dof(cmd_list);
 
-    if (!need_heatvision)
+    if (!need_heatvision && !_menu_pp)
         phase_lut(cmd_list);
 
 /*
@@ -287,7 +292,8 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
             m_blur_scale.set(scale, -scale).div(12.f);
         }
 
-        RenderScreenTriangle(cmd_list, rt_Generic_combine, s_combine->E[3], [&]() {
+        RenderScreenTriangle(cmd_list, rt_Generic_combine, s_combine->E[3], [&]() 
+		{
             cmd_list.set_c("m_current", m_current);
             cmd_list.set_c("m_previous", m_previous);
             cmd_list.set_c("m_blur", m_blur_scale.x, m_blur_scale.y, 0, 0);
@@ -299,7 +305,7 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
     {
         PIX_EVENT(RenderFlares);
         cmd_list.set_Stencil(FALSE);
-        g_pGamePersistent->Environment().RenderFlares(cmd_list, FALSE, ps_r2_ls_flags_ext.test(R2FLAGEXT_LENS_FLARE) && r_lens_flare_mode == old_style_flare, TRUE);
+        g_pGamePersistent->Environment().RenderFlares(cmd_list, FALSE, ps_r2_ls_flags_ext.test(R2FLAGEXT_LENS_FLARE) && r_lens_flare_mode == old_style_flare && !_menu_pp, TRUE);
     }
 
     //	PP-if required
@@ -364,11 +370,11 @@ void CRenderTarget::phase_combine(CBackend& cmd_list)
         saved_dbg_lines = dbg_lines;
     else
         dbg_lines = saved_dbg_lines;
-    if (1)
-        for (u32 it = 0; it < dbg_lines.size(); it++)
-        {
-            cmd_list.dbg_DrawLINE(Fidentity, dbg_lines[it].P0, dbg_lines[it].P1, dbg_lines[it].color);
-        }
+
+    for (u32 it = 0; it < dbg_lines.size(); it++)
+    {
+        cmd_list.dbg_DrawLINE(Fidentity, dbg_lines[it].P0, dbg_lines[it].P1, dbg_lines[it].color);
+    }
 #endif
 
 #ifdef DEBUG
@@ -420,7 +426,6 @@ void CRenderTarget::phase_flares(CBackend& cmd_list)
     {
         // initial setup
         dwFlareClearMark = Device.dwFrame;
-
         cmd_list.ClearRT(rt_flares->pRT, {});            
     }
 }
@@ -511,7 +516,7 @@ void CRenderTarget::render_flare(CBackend& cmd_list, light* L)
 
     Fcolor color = L->color;
     color.normalize_rgb();
-    color.mul_rgba(fGradientValue /* * L->fBlend*/);
+    color.mul_rgba(fGradientValue);
     u32 c = color.get();
 
     u32 VS_Offset;
@@ -541,10 +546,8 @@ void CRenderTarget::render_flare(CBackend& cmd_list, light* L)
     else
         intensity_invert = 1 - std::lerp(0.0f, 1.0f, cur_dist / 5.f);
 
-
     cmd_list.set_c("flare_params", intensity_invert, L->flags.bFlare ? 1.f : 0.f, 0.f, 0.f);
     cmd_list.set_c("flare_color", L->color.r, L->color.g, L->color.b, L->color.a);
-
 
     cmd_list.Render(D3DPT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
 }

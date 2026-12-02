@@ -226,6 +226,7 @@ public:
     // Main
     virtual void Calculate() = 0;
     virtual void Render() = 0;
+    virtual void RenderMenu() = 0;
     virtual void AfterWorldRender() = 0; //После рендеринга мира (перед UI ПДА)
     virtual void AfterUIRender() = 0; //После рендеринга UI. Вызывать только если нам нужно отрендерить кадр для пда.
     virtual void SetupDisplayBackbuffer() = 0;

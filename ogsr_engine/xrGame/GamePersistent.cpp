@@ -701,17 +701,9 @@ void CGamePersistent::OnAppDeactivate()
     bEntryFlag = FALSE;
 }
 
-bool CGamePersistent::OnRenderPPUI_query()
-{
-    return MainMenu()->OnRenderPPUI_query();
-    // enable PP or not
-}
+bool CGamePersistent::OnRenderPPUI_query() { return MainMenu()->OnRenderPPUI_query(); }
 
-void CGamePersistent::OnRenderPPUI_main()
-{
-    // always
-    MainMenu()->OnRenderPPUI_main();
-}
+void CGamePersistent::OnRenderPPUI_main() { MainMenu()->OnRenderPPUI_main(); }
 
 void CGamePersistent::OnRenderPPUI_PP() { MainMenu()->OnRenderPPUI_PP(); }
 
