@@ -1183,7 +1183,7 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
 
     typedef CActionPlannerActionScript<CAI_Stalker> planner_type;
     planner_type* planner = smart_cast<planner_type*>(&brain().current_action());
-    VERIFY(planner);
+    if (!planner || !planner->initialized()) return (false);
 
     switch (planner->current_action_id())
     {
@@ -1205,7 +1205,7 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
     case StalkerDecisionSpace::eWorldOperatorKillEnemyIfPlayerOnThePath:
     case StalkerDecisionSpace::eWorldOperatorKillWoundedEnemy:
     case StalkerDecisionSpace::eWorldOperatorCriticallyWounded: return (false);
-    default: NODEFAULT;
+    default: return (false);
     }
 #ifdef DEBUG
     return (false);
