@@ -14,6 +14,7 @@ Fork of the OGSR engine (S.T.A.L.K.E.R. Shadow of Chernobyl, C++/DX11), based on
 
 ## Documentation
 
+- [Branch changelog](CHANGELOG.md) and [engineering history](docs/BRANCHES.md) — start here for prior decisions, failed experiments and measured revisions. Check the pinned branch and commit before applying a finding to the current checkout.
 - `.github/README.md` — fork box at the top (keep it accurate), then the untouched upstream OGSR README below it.
 - `.github/PIP_DLSSG.md` — user-facing console commands, config keys, modding notes.
 - `docs/ARCHITECTURE.md` — developer guide to the fork internals (DLSS-G bridge, PiP render path, eyecup/pupil, ImmersionMotion rules, file map), with `path:line` citations.
