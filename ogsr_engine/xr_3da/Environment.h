@@ -267,6 +267,11 @@ private:
     bool b_wfx;
 
     CEnvDescriptor* wfx_end_desc[2]{};
+    // Descriptors taken out of use (Invalidate, a weather effect started or stopped) that still hold their sky / clouds textures: unloaded by
+    // unload_released once the next ones are picked, unless picked again. Main thread
+    xr_vector<CEnvDescriptor*> m_released;
+    void release(CEnvDescriptor* d);
+    void unload_released();
 
     shared_str CurrentName;
 

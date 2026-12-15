@@ -156,8 +156,34 @@ CEnvironment::~CEnvironment()
     destroy_mixer();
 }
 
+// Until 2026-12-15 a descriptor taken out of use here, by a weather effect or by a forced weather (scripts force one each game hour) kept its
+// sky textures for the session: ~18 MB a descriptor, 233 sky textures in the weather configs (agent/engine_REVIEW_memory.md F4)
+void CEnvironment::release(CEnvDescriptor* d)
+{
+    if (d && std::ranges::find(m_released, d) == m_released.end())
+        m_released.push_back(d);
+}
+
+void CEnvironment::unload_released()
+{
+    for (CEnvDescriptor* d : m_released)
+    {
+        const bool in_use = d == Current[0] || d == Current[1] || (b_wfx && (d == wfx_end_desc[0] || d == wfx_end_desc[1]));
+        if (!in_use)
+            d->on_unload();
+    }
+    m_released.clear();
+}
+
 void CEnvironment::Invalidate()
 {
+    release(Current[0]);
+    release(Current[1]);
+    if (b_wfx)
+    {
+        release(wfx_end_desc[0]);
+        release(wfx_end_desc[1]);
+    }
     b_wfx = false;
     Current[0] = nullptr;
     Current[1] = nullptr;
@@ -304,8 +330,11 @@ bool CEnvironment::SetWeatherFX(const shared_str& name)
         // sort wfx envs
         std::sort(CurrentWeather->begin(), CurrentWeather->end(), sort_env_pred);
 
+        release(Current[0]);
+        release(Current[1]);
         Current[0] = C0;
         Current[1] = C1;
+        unload_released();
 #ifdef WEATHER_LOGGING
         Msg("Starting WFX: '%s' - %3.2f sec. GameTime: %3.2f", *name, wfx_time, fGameTime);
         for (EnvIt l_it = CurrentWeather->begin(); l_it != CurrentWeather->end(); l_it++)
@@ -349,8 +378,11 @@ void CEnvironment::StopWeatherFX()
     VERIFY(CurrentCycleName.size());
     b_wfx = false;
     SetWeather(CurrentName, false);
+    release(Current[0]);
+    release(Current[1]);
     Current[0] = wfx_end_desc[0];
     Current[1] = wfx_end_desc[1];
+    unload_released();
 #ifdef WEATHER_LOGGING
     Msg("WFX - end. Weather: '%s' Desc: '%s'/'%s' GameTime: %3.2f", CurrentWeatherName.c_str(), Current[0]->m_identifier.c_str(), Current[1]->m_identifier.c_str(), fGameTime);
 #endif
@@ -407,6 +439,7 @@ void CEnvironment::SelectEnvs(float gt)
         VERIFY(!bWFX);
         // first or forced start
         SelectEnvs(CurrentWeather, Current[0], Current[1], gt);
+        unload_released();
         m_last_weather_shift = Device.dwFrame;
         g_pGameLevel->OnChangeCurrentWeather(Current[0]->m_identifier.c_str());
     }

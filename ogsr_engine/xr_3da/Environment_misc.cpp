@@ -1016,4 +1016,5 @@ void CEnvironment::unload()
     CurrentEnv->clear();
 
     Invalidate();
+    m_released.clear(); // deleted above
 }
