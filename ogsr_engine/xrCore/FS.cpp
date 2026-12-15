@@ -74,15 +74,18 @@ void CMemoryWriter::w(const void* ptr, size_t count)
 {
     if (position + count > mem_size)
     {
-        // reallocate
+        // the first write takes just what it needs (a writer kept after one write keeps its bytes, not more: 9000 particle definitions
+        // held 9 GB of commit with a 1 MB start), later ones double; large writers reserve()
         if (mem_size == 0)
-            mem_size = 1024 * 1024;
-        while (mem_size <= (position + count))
+            mem_size = position + count;
+
+        while (mem_size < (position + count))
             mem_size *= 2;
-        if (0 == data)
-            data = (BYTE*)xr_malloc(mem_size);
+
+        if (!data)
+            data = static_cast<BYTE*>(xr_malloc(mem_size));
         else
-            data = (BYTE*)xr_realloc(data, mem_size);
+            data = static_cast<BYTE*>(xr_realloc(data, mem_size));
     }
     CopyMemory(data + position, ptr, count);
     position += count;
@@ -92,6 +95,9 @@ void CMemoryWriter::w(const void* ptr, size_t count)
 
 void CMemoryWriter::reserve(const size_t count)
 {
+    // only on a fresh writer: over a buffer it would leak it and lose what was written (and a smaller count would let writes overrun)
+    R_ASSERT(data == nullptr, "CMemoryWriter::reserve on a writer that already has a buffer");
+
     mem_size = count;
     data = (BYTE*)xr_malloc(mem_size);
 }
