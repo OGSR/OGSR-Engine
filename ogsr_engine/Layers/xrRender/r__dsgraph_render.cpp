@@ -171,7 +171,9 @@ void R_dsgraph_structure::r_dsgraph_render_graph_dynamic(u32 _priority)
                 const mapMatrixItems& items = it.second;
                 for (auto& item : *items.items)
                 {
-                    const bool need_near_projection = item.pObject && item.pObject->renderable_ForceNearProjection();
+                    // The near-camera override must not replace a shadow light's projection
+                    // or viewport, which subsequent casters and details also inherit.
+                    const bool need_near_projection = phase == CRender::PHASE_NORMAL && item.pObject && item.pObject->renderable_ForceNearProjection();
 
                     if (need_near_projection)
                     {
