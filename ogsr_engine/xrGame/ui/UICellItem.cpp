@@ -113,6 +113,8 @@ void CUICellItem::InitIcon(CUIWindow* parent, const float max_scale)
     m_icon_fit = true;
     m_icon_max_scale = max_scale;
     FitToParent();
+    // HUD icons can be attached after their parent's Update: select the model (and hide 2D addons) before the first Draw.
+    Update();
 }
 
 void CUICellItem::FitToParent()
