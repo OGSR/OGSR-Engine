@@ -355,6 +355,27 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     PGO(Msg("PGO:DIP:%dv/%df", 3 * PC, PC));
 }
 
+IC void CBackend::RenderIndirect(ID3D11Buffer* args, const u32 offset)
+{
+    stat.calls++;
+
+    ApplyPrimitieTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+
+    ApplyVertexLayout();
+#ifndef TRACY_ENABLE // для билда в котором включен рендердок, эти ошибки должны быть видны
+    if (vs && !m_pInputLayout)
+        return;
+#endif
+
+    StateManager.Apply();
+    constants.flush();
+
+    HW.get_context(context_id)->DrawIndexedInstancedIndirect(args, offset);
+}
+
 IC void CBackend::Render(const u32 Vcount)
 {
     stat.calls++;

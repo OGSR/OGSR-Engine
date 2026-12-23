@@ -32,8 +32,16 @@ struct DetailVertData
     float data[6];
 };
 
+class DetailGPU;
+namespace sun
+{
+struct cascade;
+}
+
 class ECORE_API CDetailManager
 {
+    friend class DetailGPU;
+
 public:
     static constexpr float max_fade_distance = 99999.f;
 
@@ -137,6 +145,11 @@ private:
     std::atomic_bool async_started{};
     SpinLock check_lock;
 
+    // GPU grass (r__grass_gpu, DetailManager_GPU.h): null when unavailable; m_gpu_active is latched by MT_CALC for the frame
+    DetailGPU* m_gpu{};
+    bool m_gpu_active{};
+
+    void WaitCalculation();
     void MT_CALC();
 
     // get unpacked slot
@@ -166,5 +179,11 @@ public:
     void Load();
     void Unload();
     void Render(CBackend& cmd_list, bool shadows = false, light* L = nullptr);
+    // Immediate context, once per frame before the grass passes (the shadow passes on deferred contexts run later): the GPU grass compute,
+    // the generation before the scene, the culling after its opaque geometry (the depth target, unbound to be read)
+    void PrepareGPU(CBackend& cmd_list);
+    void CullGPU(CBackend& cmd_list, ID3D11ShaderResourceView* depth, u32 width, u32 height);
+    // After the sun of the frame (nullptr: none): its cascades, the sun shadows of the GPU grass in the next
+    void SunCascades(const sun::cascade* cascades);
     void Clear();
 };
