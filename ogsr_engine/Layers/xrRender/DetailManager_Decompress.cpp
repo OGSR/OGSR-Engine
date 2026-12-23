@@ -60,8 +60,6 @@ static void draw_obb(const Fmatrix& matrix, const u32& color)
 bool det_render_debug = false;
 #endif
 
-#include "../../xr_3da/gamemtllib.h"
-
 extern float ps_current_detail_scale;
 void CDetailManager::cache_Decompress(Slot* S)
 {
@@ -155,8 +153,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             for (u32 tid = 0; tid < triCount; tid++)
             {
                 CDB::TRI& T = tris[xrc.r_begin()[tid].id];
-                SGameMtl* mtl = GMLib.GetMaterialByIdx(T.material);
-                if (mtl->Flags.test(SGameMtl::flPassable))
+                if (!m_ground_mtl[T.material])
                     continue;
 
                 Fvector Tv[3] = {verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]};

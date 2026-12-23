@@ -114,6 +114,7 @@ private:
     DetailSlot DS_empty;
 
     xr_vector<CDetail> objects;
+    xr_vector<bool> m_ground_mtl; // per game material: the grass may stand on it (Load)
     xr_vector<vis_list_inner> m_visibles; // per object store vector of pointer to draw items
 
     xrXRC xrc;
