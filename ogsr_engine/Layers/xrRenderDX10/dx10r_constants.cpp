@@ -249,12 +249,24 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
             pTable = pReflection->GetConstantBufferByIndex(iBuf);
             if (pTable)
             {
+                // Structured buffers are listed here too (D3D_CT_RESOURCE_BIND_INFO): resources, bound by their code
+                D3D_SHADER_BUFFER_DESC BufDesc;
+                CHK_DX(pTable->GetDesc(&BufDesc));
+                if (BufDesc.Type != D3D_CT_CBUFFER)
+                    continue;
+
+                // The register of the buffer (the index, when not listed in register order)
+                u32 slot = iBuf;
+                D3D_SHADER_INPUT_BIND_DESC BindDesc;
+                if (SUCCEEDED(pReflection->GetResourceBindingDescByName(BufDesc.Name, &BindDesc)))
+                    slot = BindDesc.BindPoint;
+
                 //	Encode buffer index into destination
                 u32 updatedDest = destination;
-                updatedDest |= iBuf << dest_to_shift_value(destination);
+                updatedDest |= slot << dest_to_shift_value(destination);
 
                 //	Encode bind dest (pixel/vertex buffer) and bind point index
-                u32 uiBufferIndex = iBuf;
+                u32 uiBufferIndex = slot;
                 uiBufferIndex |= dest_to_cbuf_type(destination);
 
                 parseConstants(pTable, updatedDest);
