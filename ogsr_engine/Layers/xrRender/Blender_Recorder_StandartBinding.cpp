@@ -194,6 +194,30 @@ static class cl_wind_params_old : public R_constant_setup
     }
 } binder_wind_params_old;
 
+// The wind of the frame for ssfx_wind_setup (screenspace_wind.h), once per frame instead of per vertex: direction x, z, speed, its square root
+template <bool old>
+class cl_ssfx_wind_state final : public R_constant_setup
+{
+    u32 marker{};
+    Fvector4 result{};
+
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        if (marker != Device.dwFrame)
+        {
+            const CEnvDescriptor& E = *g_pGamePersistent->Environment().CurrentEnv;
+            const float direction = old ? E.wind_direction_old : E.wind_direction;
+            const float speed = std::max(ps_ssfx_wind_trees.w, std::clamp((old ? E.wind_velocity_old : E.wind_velocity) * 0.001f, 0.f, 1.f));
+            result.set(_sin(direction), _cos(direction), speed, std::min(_sqrt(speed * 1.66f), 1.f));
+
+            marker = Device.dwFrame;
+        }
+        cmd_list.set_c(C, result);
+    }
+};
+static cl_ssfx_wind_state<false> binder_ssfx_wind_state;
+static cl_ssfx_wind_state<true> binder_ssfx_wind_state_old;
+
 // times
 static class cl_times final : public R_constant_setup
 {
@@ -939,6 +963,8 @@ void CBlender_Compile::SetMapping() const
 
     r_Constant("ssfx_wind_anim", &ssfx_wind_anim);
     r_Constant("ssfx_wind_anim_old", &ssfx_wind_anim_old);
+    r_Constant("ssfx_wind_state", &binder_ssfx_wind_state);
+    r_Constant("ssfx_wind_state_old", &binder_ssfx_wind_state_old);
 
     r_Constant("ssfx_wsetup_grass", &ssfx_wind_grass);
     r_Constant("ssfx_wsetup_trees", &ssfx_wind_trees);

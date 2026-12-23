@@ -6,8 +6,8 @@
  * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
  */
 
-uniform float4 wind_params;
-uniform float4 wind_params_old;
+uniform float4 ssfx_wind_state; // OGSR: direction x, z, speed, its square root (of wind_params, by the engine once per frame)
+uniform float4 ssfx_wind_state_old;
 
 uniform float4 ssfx_wsetup_grass; // Anim Speed - Turbulence - Push - Wave
 uniform float4 ssfx_wsetup_trees; // Branches Speed - Trunk Speed - Bending - Min Wind Speed
@@ -42,13 +42,11 @@ wind_setup ssfx_wind_setup(const bool for_old_frame = false)
 {
     wind_setup wsetup;
 
-    // Direction. Radians to Vector
-    float r = -(for_old_frame ? wind_params_old.x : wind_params.x) + 1.57079f;
-    wsetup.direction = float2(cos(r), sin(r));
-
-    // Wind Speed
-    wsetup.speed = max(ssfx_wsetup_trees.w, saturate((for_old_frame ? wind_params_old.y : wind_params.y) * 0.001));
-    wsetup.sqrt_speed = saturate(sqrt(wsetup.speed * 1.66f));
+    // Direction, wind speed
+    const float4 state = for_old_frame ? ssfx_wind_state_old : ssfx_wind_state;
+    wsetup.direction = state.xy;
+    wsetup.speed = state.z;
+    wsetup.sqrt_speed = state.w;
 
     // Setup
     wsetup.grass_animspeed = ssfx_wsetup_grass.x;
