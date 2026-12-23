@@ -333,6 +333,9 @@ float dm_current_fade = 47.5; // float(2*dm_current_size)-.5f;
 float ps_current_detail_density = 0.6;
 float ps_current_detail_scale = 1.f;
 
+int ps_r__grass_gpu = 0;
+float ps_r__grass_gpu_fill = 0.f;
+
 float ps_r2_gloss_factor = 4.0f;
 
 int ps_pnv_mode = 0;
@@ -383,7 +386,8 @@ class CCC_detail_radius : public CCC_Integer
 public:
     void apply()
     {
-        dm_current_size = iFloor((float)ps_r__detail_radius / 4) * 2;
+        // The CPU grass up to 300 m (its cache grows as the square of it); the GPU grass (r__grass_gpu 1) uses the whole radius
+        dm_current_size = iFloor((float)std::min(ps_r__detail_radius, 300) / 4) * 2;
         dm_current_cache1_line = dm_current_size * 2 / 4; // assuming cache1_count = 4
         dm_current_cache_line = dm_current_size + 1 + dm_current_size;
         dm_current_cache_size = dm_current_cache_line * dm_current_cache_line;
@@ -759,9 +763,13 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.5f, 3.f);
     CMD4(CCC_Float, "r__lod_k", &ps_r__LOD_k, 0.1f, 10.f);
 
-    CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 70, 300);
+    CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 70, 1000);
     CMD4(CCC_detail_reset, "r__detail_density", &ps_current_detail_density, 0.2f, 0.9f);
     CMD4(CCC_detail_reset, "r__detail_scale", &ps_current_detail_scale, 0.7f, 2.0f);
+    // GPU grass (DetailManager_GPU.h): 1 = on; r__detail_density near, falling with the distance as far as the pool holds to r__detail_radius
+    CMD4(CCC_Integer, "r__grass_gpu", &ps_r__grass_gpu, 0, 1);
+    // the sparse slots of level.details filled: density d (1 + 4 fill) up to 1, 0 = as the level made them (regenerates the grass)
+    CMD4(CCC_Float, "r__grass_gpu_fill", &ps_r__grass_gpu_fill, 0.f, 1.f);
 
 
     CMD4(CCC_Integer, "r__tf_aniso", &ps_r__tf_Anisotropic, 1, 16);

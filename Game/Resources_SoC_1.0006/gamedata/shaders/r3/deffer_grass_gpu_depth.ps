@@ -1,0 +1,10 @@
+// GPU grass (details_gpu.s l_special): the depth of the blades by their alpha test in the shadow maps
+#include "common.h"
+#include "sload.h"
+
+struct p_grass_depth
+{
+    float2 tcdh : TEXCOORD0; // deffer_grass_gpu.vs
+};
+
+void main(p_grass_depth I) { calc_alpha_test(I.tcdh, tbase(I.tcdh).a); }

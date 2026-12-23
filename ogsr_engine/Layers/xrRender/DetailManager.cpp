@@ -4,6 +4,9 @@
 
 #include "stdafx.h"
 #include "DetailManager.h"
+#include "DetailManager_GPU.h"
+
+#include "../../xr_3da/gamemtllib.h"
 
 //--------------------------------------------------- Decompression
 constexpr int magic4x4[4][4] = {{0, 14, 3, 13}, {11, 5, 8, 6}, {12, 2, 15, 1}, {7, 9, 4, 10}};
@@ -67,6 +70,8 @@ CDetailManager::CDetailManager()
 
 CDetailManager::~CDetailManager()
 {
+    xr_delete(m_gpu);
+
     if (dtFS)
     {
         FS.r_close(dtFS);
@@ -201,6 +206,11 @@ void CDetailManager::Load()
     dtSlots = (DetailSlot*)m_slots->pointer();
     m_slots->close();
 
+    // The ground of the grass: not passable, not a tree (the collision of a trunk near the roots would hold the grass above the ground)
+    m_ground_mtl.clear();
+    for (auto it = GMLib.FirstMaterial(); it != GMLib.LastMaterial(); ++it)
+        m_ground_mtl.push_back(!(*it)->Flags.test(SGameMtl::flPassable) && !std::string_view{(*it)->m_Name.c_str()}.starts_with("materials\\tree"));
+
     // Initialize 'vis' and 'cache'
     m_visibles.resize(objects.size());
 
@@ -212,16 +222,10 @@ void CDetailManager::Load()
 
 void CDetailManager::Unload()
 {
-    {
-        check_lock.lock();
+    WaitCalculation();
 
-        if (awaiter.valid())
-            awaiter.wait();
-
-        async_started = false;
-
-        check_lock.unlock();
-    }
+    xr_delete(m_gpu);
+    m_gpu_active = false;
 
     for (auto& object : objects)
         object.Unload();
@@ -449,16 +453,7 @@ void CDetailManager::Render(CBackend& cmd_list, const bool shadows, light* L)
 
     ZoneScoped;
 
-    {
-        check_lock.lock();
-
-        if (awaiter.valid())
-            awaiter.wait();
-
-        async_started = false;
-
-        check_lock.unlock();
-    }
+    WaitCalculation();
 
     if (!shadows)
         Device.Statistic->RenderDUMP_DT_Render.Begin();
@@ -468,12 +463,58 @@ void CDetailManager::Render(CBackend& cmd_list, const bool shadows, light* L)
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_xform_world_old(Fidentity);
 
-    hw_Render(cmd_list, shadows, L);
+    {
+        // Tracy builds (r_tracy_gpu_zones 1): GPU time of the grass per pass
+        GPU_ZONE_STR(cmd_list, gpu_zone_grass, shadows ? (L ? "GRASS_LIGHT" : "GRASS_SUN") : "GRASS_MAIN");
+        if (m_gpu_active)
+            m_gpu->Render(cmd_list, shadows, L);
+        else
+            hw_Render(cmd_list, shadows, L);
+    }
 
     cmd_list.set_CullMode(CULL_CCW);
 
     if (!shadows)
         Device.Statistic->RenderDUMP_DT_Render.End();
+}
+
+void CDetailManager::WaitCalculation()
+{
+    check_lock.lock();
+
+    if (awaiter.valid())
+        awaiter.wait();
+
+    async_started = false;
+
+    check_lock.unlock();
+}
+
+void CDetailManager::PrepareGPU(CBackend& cmd_list)
+{
+    // Active still in the frame it is turned off in
+    if (!(ps_r__grass_gpu || m_gpu_active) || !dtFS || !psDeviceFlags.is(rsDetails) || CRender::ShouldSkipRender())
+        return;
+
+    WaitCalculation();
+
+    // Made the first time it is on (nothing of it while the CPU grass is used); failed: kept, not ok, the CPU grass
+    if (!m_gpu)
+        m_gpu = xr_new<DetailGPU>(*this);
+    if (m_gpu_active)
+        m_gpu->Prepare(cmd_list);
+}
+
+void CDetailManager::CullGPU(CBackend& cmd_list, ID3D11ShaderResourceView* depth, const u32 width, const u32 height)
+{
+    if (m_gpu_active && dtFS && psDeviceFlags.is(rsDetails) && !CRender::ShouldSkipRender())
+        m_gpu->Cull(cmd_list, depth, width, height);
+}
+
+void CDetailManager::SunCascades(const sun::cascade* cascades)
+{
+    if (m_gpu_active)
+        m_gpu->SunCascades(cascades);
 }
 
 u32 reset_frame = 0;
@@ -505,6 +546,20 @@ void CDetailManager::MT_CALC()
         return;
 
     ZoneScoped;
+
+    // GPU grass: the CPU cache is not kept up, rebuilt when the CPU grass is back
+    const bool gpu = ps_r__grass_gpu && m_gpu && m_gpu->ok();
+    if (gpu != m_gpu_active)
+    {
+        m_gpu_active = gpu;
+        if (!gpu)
+            need_init = true;
+    }
+    if (gpu)
+    {
+        m_gpu->Calc();
+        return;
+    }
 
     if (need_init)
     {

@@ -217,7 +217,8 @@ void CRender::OnFrame()
 {
     ZoneScoped;
 
-    if (Details)
+    // The GPU grass: once the camera of the frame is known (OnCameraUpdated)
+    if (Details && !ps_r__grass_gpu)
     {
         Details->StartCalculationAsync();
     }
@@ -944,6 +945,9 @@ void CRender::OnDeviceDestroy()
 void CRender::OnCameraUpdated(bool from_actor)
 {
     ::Render->ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+
+    if (Details)
+        Details->StartCalculationAsync(); // started by OnFrame already for the CPU grass
 
     if (from_actor)
     {
